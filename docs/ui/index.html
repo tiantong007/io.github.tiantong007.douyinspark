@@ -382,6 +382,14 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 覆盖安装不丢配置；**换签名或卸载会丢**（配置在 App 私有目录，可用 root 自行备份）。
 
+## 反馈与建议
+
+发现问题、想要新功能，欢迎到 GitHub Issues 提——这个模块是个人维护，看到都会回：
+
+- **GitHub Issues（推荐）**：<https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues>
+
+提 Issue 时尽量带上：机型 / 安卓版本 / 模块版本（「设置 → 关于」里能看到）、复现步骤、相关日志（「设置 → 运行日志」）。也欢迎直接来信提建议。
+
 ## 界面
 
 抽屉四个入口：**状态看板 / 模板 / 设置 / 使用文档**，右上角 ⚙ 直达设置。
@@ -971,6 +979,7 @@ function settings(){
     irow('info', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')") +
     irow('link', '源码', '', 'GitHub', "toast('浏览器里打开仓库')") +
     irow('book', '使用文档', '', '查看', "go('docs')") +
+    irow('link', '问题反馈', 'GitHub Issues · 欢迎提建议', '打开', "toast('浏览器里打开 Issues')") +
     '</div>';
 
   return h;

@@ -43,6 +43,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
 
     private companion object {
         const val REPO_URL = "https://github.com/tiantong007/io.github.tiantong007.douyinspark"
+        const val ISSUE_URL = REPO_URL + "/issues"
     }
 
     private val ctx = shell.context
@@ -233,6 +234,13 @@ class SettingsScreen(private val shell: Shell) : PageView {
                 addView(ctx.divider())
                 addView(
                     ctx.settingRow(Tokens.Icon.BOOK, "使用文档", "", "查看", onClick = { shell.go(Page.DOCS) }),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.LINK, "问题反馈", "GitHub Issues", "打开",
+                        onClick = { openUrl(ISSUE_URL) },
+                    ),
                 )
             },
         )
@@ -738,6 +746,16 @@ class SettingsScreen(private val shell: Shell) : PageView {
     }
 
     // ── 关于 ──────────────────────────────────────────────────────
+
+    private fun openUrl(url: String) {
+        runCatching {
+            ctx.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { ctx.tip("无法打开浏览器") }
+    }
+
 
     private fun showLicense() {
         shell.activity.let { activity ->
