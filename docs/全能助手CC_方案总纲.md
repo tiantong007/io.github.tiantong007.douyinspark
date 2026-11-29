@@ -19,6 +19,68 @@
 
 ---
 
+## 0.1 模块化架构（目标：续火花可随时单独提取）
+
+**硬目标：改造后既能出「全能助手」，也能随时单独出一个纯「续火花助手」APK，且不双维护、不漂移。** 做法 = 从第一天按"可分离"切模块 + product flavor 出双包。
+
+### 模块边界
+```
+新仓库（monorepo）
+├─ :core-lite      轻量底座：HostRuntime / Reflect(手写反射) / ModLog / 配置 / 日志
+├─ :ui-kit         通用 UI 组件（comp/nav/theme/sheet）—— 两版共用
+├─ :features-im    IM 桥：ImBridge / ImMsgBridge / 表情  —— 续火花和全能都要
+├─ :features-*     video / comment / publish / search / database  —— 仅全能要
+├─ :dexkit         DexKit 定位（重、体积大）—— 仅全能要
+├─ :spark          续火花：调度(675行)/RenewRunner/模板/Rhino/msgType=5/快照/看板
+└─ :app            壳
+    productFlavors {
+        spark     // 只依赖 :core-lite + :ui-kit + :features-im + :spark
+        allinone  // 再加 :features-* + :dexkit
+    }
+```
+
+### 依赖方向（单向，禁止反向/循环）
+```
+spark flavor   : :app → :spark → :features-im → :core-lite
+                              └→ :ui-kit
+allinone flavor: :app → :spark + :features-* + :dexkit （共享 :core-lite / :ui-kit / :features-im）
+```
+
+### 双包产出
+| 命令 | 产出 | 组成 | 体积预期 |
+|---|---|---|---|
+| `assembleSpark` | **续火花助手**（纯） | `:core-lite + :ui-kit + :features-im + :spark` | ~0.8MB 级（不含 DexKit/全能） |
+| `assembleAllinone` | **全能助手** | 全部模块 | 数 MB |
+
+### 可提取的命门（必须守死）
+1. **`:spark` 只向下依赖 `:core-lite + :features-im + :ui-kit`，绝不 import 任何全能专属模块**（哪怕一处）。
+2. `:dexkit` 独立成模块，spark flavor 不引它（保住轻量体积）。
+3. 续火花不调用"全能专属"全局单例 / 事件总线 / 注册表。
+4. 配置、`ConfigProvider` 契约、模板、UI 页自成一体，不反向依赖全能。
+5. 资源/字符串/图标按 flavor 隔离，避免全能被 spark 包带进去。
+
+### 会"抽不出来"的反例（改造时必须避免）
+- `:spark` 里 `import` 了 video/comment/publish/search/database 的类；
+- 续火花依赖全能专属的全局单例/注册表/事件总线；
+- 所有功能揉在一个大模块里，没按 flavor 分；
+- 模块之间反向依赖或循环。
+
+### 三种落地路径（按省心程度）
+| 方式 | 做法 | 优点 | 代价 |
+|---|---|---|---|
+| **① 单仓 + productFlavor（推荐）** | 上面这套模块 + `spark`/`allinone` 两 flavor，一仓出两 APK | 无跨仓同步、单一真源、随时可提 | 前期守住模块边界 |
+| ② 保留原仓库 + 共享 `:spark` 库 | `:spark` 抽独立 library，原续火花 App 与全能 App 用 `includeBuild` 依赖 | 真·两条独立产品线、零漂移 | 需 composite build 配置 |
+| ③ 两仓库各抄一份 | 原仓库=续火花版，新仓库=全能版，各维护 | 起步最快 | **续火花双维护会漂移**，不推荐长期 |
+
+> 补充：原 `douyinspark` 仓库本身即"续火花助手"现成产物——改造在新仓库做、原仓库不动，则续火花版永远在；上面讲的是"同一套改造代码内也能单独出 spark 包"。
+
+### 写进里程碑的守护项
+- **P0 就建好这套模块边界与两个 flavor**（而非事后拆）。
+- **CI/构建前加一条依赖断言**：`:spark` 的依赖图里不得出现 `:features-video/:features-comment/:features-publish/:features-search/:features-database/:dexkit`；违规即失败。
+- **P4 验收**：`assembleSpark` 与 `assembleAllinone` 均能出包，且 spark 包体积/权限（无 INTERNET、无 DexKit）达标。
+
+---
+
 ## 第 1 轮 · 盘点（全量原子能力）
 
 图例：S=来源（B=doumcp现成 / A=续火花引擎 / C=dy.js / ※=doumcp无·需自建）；已=本仓库现有。
