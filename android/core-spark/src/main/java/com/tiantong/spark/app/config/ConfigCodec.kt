@@ -33,6 +33,7 @@ object ConfigCodec {
     private const val KEY_ALARM_ASKED = "alarmAsked"
     private const val KEY_CHECK_AT_ALARM_ONLY = "checkAtAlarmOnly"
     private const val KEY_CHECK_WINDOW_MINUTES = "checkWindowMinutes"
+    private const val KEY_LAUNCH_MODE = "launchMode"
     private const val KEY_AFTER_RUN_ACTION = "afterRunAction"
     private const val KEY_MUTE_DURING_RUN = "muteDuringRun"
     private const val KEY_RETRY_ENABLED = "retryEnabled"
@@ -199,6 +200,7 @@ object ConfigCodec {
             .put(KEY_ALARM_ASKED, config.alarmAsked)
             .put(KEY_CHECK_AT_ALARM_ONLY, config.checkAtAlarmOnly)
             .put(KEY_CHECK_WINDOW_MINUTES, config.checkWindowMinutes)
+            .put(KEY_LAUNCH_MODE, config.launchMode)
             .put(KEY_AFTER_RUN_ACTION, config.afterRunAction)
             .put(KEY_MUTE_DURING_RUN, config.muteDuringRun)
             .put(KEY_RETRY_ENABLED, config.retryEnabled)
@@ -352,8 +354,8 @@ object ConfigCodec {
                     dailyCap = rulesObj.optInt("dailyCap", 0),
                     windowStart = rulesObj.optInt("windowStart", -1),
                     windowEnd = rulesObj.optInt("windowEnd", -1),
-                    sendGapMinSec = rulesObj.optInt("sendGapMinSec", 3),
-                    sendGapMaxSec = rulesObj.optInt("sendGapMaxSec", 8),
+                    sendGapMinSec = rulesObj.optInt("sendGapMinSec", 0),
+                    sendGapMaxSec = rulesObj.optInt("sendGapMaxSec", 0),
                     maxConsecutiveFailures = rulesObj.optInt("maxConsecutiveFailures", 2),
                     sendTimeoutSec = rulesObj.optInt("sendTimeoutSec", 15),
                 )
@@ -361,11 +363,14 @@ object ConfigCodec {
 
         val storedVersion = root.optInt(KEY_VERSION, 1)
         // v1 → v2：旧配置的 dailyCap=0 其实是「当时还没有这个字段」的默认值，迁移成新的默认上限 50。
-        val migratedRules =
+        var migratedRules =
             if (storedVersion < 2 && renewRules.dailyCap == 0) renewRules.copy(dailyCap = 50) else renewRules
+        // v2 → v3：v3.4.11 曾把「发送间隔」默认设成 3–8 秒（本人私自加的），实测拖慢续火花。
+        // 这里把旧配置的间隔统一归零，恢复成「连续发送、不额外等待」。用户想要间隔可在设置里自己调。
+        if (storedVersion < 3) migratedRules = migratedRules.copy(sendGapMinSec = 0, sendGapMaxSec = 0)
 
         return SparkConfig(
-            version = 2,
+            version = 3,
             enabled = root.optBoolean(KEY_ENABLED),
             groups = groups,
             conversations = conversations,
@@ -389,6 +394,7 @@ object ConfigCodec {
             alarmAsked = root.optBoolean(KEY_ALARM_ASKED),
             checkAtAlarmOnly = root.optBoolean(KEY_CHECK_AT_ALARM_ONLY, true),
             checkWindowMinutes = root.optInt(KEY_CHECK_WINDOW_MINUTES, 10),
+            launchMode = root.optString(KEY_LAUNCH_MODE, "auto").takeIf { it in setOf("auto", "root", "preload") } ?: "auto",
             afterRunAction = root.optString(KEY_AFTER_RUN_ACTION, "restore"),
             muteDuringRun = root.optBoolean(KEY_MUTE_DURING_RUN, true),
             retryEnabled = root.optBoolean(KEY_RETRY_ENABLED, false),

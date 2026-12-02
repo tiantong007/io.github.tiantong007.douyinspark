@@ -2,8 +2,8 @@
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.4.12 (34804) -->
-**v3.4.12**（versionCode 34804）· Android 9+ / Root / LSPosed 2.x · arm64-v8a
+<!-- version-anchor: v3.4.14 (34806) -->
+**v3.4.14**（versionCode 34806）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用（无 native 库）
 
 ## 界面预览
 
@@ -40,14 +40,14 @@
 
 | 版本 | 说明 | 产物 |
 | --- | --- | --- |
-| `standalone` | 只做续火花。Provider 只允许本模块 / 抖音 / root 访问，外部 App 与 adb shell 读不到 | `release/douyinspark-arm64-v8a.apk` |
-| `bridge` | 额外开放只读接口给 adb shell / AutoJs6，供 dy.js 等外部脚本取会话与火花数据；写操作仍只允许本模块 / 抖音 / root | `release/douyinspark-bridge-arm64-v8a.apk` |
+| `standalone` | 只做续火花。Provider 只允许本模块 / 抖音 / root 访问，外部 App 与 adb shell 读不到 | `release/douyinspark.apk` |
+| `bridge` | 额外开放只读接口给 adb shell / AutoJs6，供 dy.js 等外部脚本取会话与火花数据；写操作仍只允许本模块 / 抖音 / root | `release/douyinspark-bridge.apk` |
 
 两个版本 `applicationId` 相同，不能同时安装。外部脚本读取时先看 `Bundle.getInt("apiVersion")`，当前为 `1`；没有该键就是旧版或 standalone。构建：
 
 ```powershell
-.\build.ps1 -Arm64Only -Flavor standalone
-.\build.ps1 -Arm64Only -Flavor bridge
+.\build.ps1 -Flavor standalone   # → release/douyinspark.apk
+.\build.ps1 -Flavor bridge       # → release/douyinspark-bridge.apk
 ```
 
 ## 反馈与建议

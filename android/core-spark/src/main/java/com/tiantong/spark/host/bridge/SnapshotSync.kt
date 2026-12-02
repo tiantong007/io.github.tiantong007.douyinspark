@@ -135,6 +135,11 @@ fun installRefreshReceiver(context: Context) {
                         Thread({ sendNowAndNotify(context, targets) }, "spark-send").apply { isDaemon = true }.start()
                     }
 
+                    ConfigContract.ACTION_AUTO_RUN -> {
+                        // 定时唤醒「免 root / 后台进程」路径：界面不可见也能跑自动轮
+                        Thread({ runAutoRound(context) }, "spark-auto-run").apply { isDaemon = true }.start()
+                    }
+
                     else -> Thread({ refreshAndNotify(context) }, "spark-refresh").apply { isDaemon = true }.start()
                 }
             }
@@ -144,6 +149,7 @@ fun installRefreshReceiver(context: Context) {
         IntentFilter().apply {
             addAction(ConfigContract.ACTION_REFRESH_SNAPSHOT)
             addAction(ConfigContract.ACTION_SEND_NOW)
+            addAction(ConfigContract.ACTION_AUTO_RUN)
             addAction(ConfigContract.ACTION_PING_HOST)
         }
     runCatching {
@@ -170,6 +176,47 @@ internal fun refreshAndNotify(context: Context) {
     if (!outcome.ok) return
     runCatching { context.sendBroadcast(Intent(ConfigContract.ACTION_SNAPSHOT_UPDATED)) }
         .onFailure { ModLog.e("快照更新广播发送失败", it) }
+}
+
+/**
+ * 定时唤醒主动驱动的一轮自动续火花。
+ *
+ * 与 [scheduleOnAppStart] 的区别：**不判断界面是否可见、也不判断检查时间窗**，
+ * 因为这是模块进程在闹钟点明确下的指令（免 root / 后台进程启动后界面永远不可见）。
+ * 仍然遵守总开关（respectEnabled=true）、续火花规则、今日已发、每日上限。
+ */
+internal fun runAutoRound(context: Context) {
+    if (renewRunning.get()) return
+    Thread(
+        {
+            wakeModule(context)
+            HostTrace.add(context, "收到 AUTO_RUN：开始探测 IM")
+            var attempt = 0
+            var outcome = refreshSnapshot(context, light = true)
+            while (!outcome.ok && attempt < MAX_ATTEMPTS) {
+                attempt++
+                if (attempt % 4 == 0) HostTrace.add(context, "AUTO_RUN 第 $attempt 次探测未就绪：${outcome.detail}")
+                Thread.sleep(RETRY_DELAY_MS)
+                outcome = refreshSnapshot(context, light = true)
+            }
+            if (!outcome.ok) {
+                HostTrace.add(context, "AUTO_RUN 探测 $MAX_ATTEMPTS 次仍未就绪，本次跳过")
+                return@Thread
+            }
+            refreshSnapshot(context)
+            val summary = runRenew(context, respectEnabled = true)
+            if (summary.optBoolean("ok")) {
+                markRunDay(context, dayKey())
+                lastAutoRunMs = System.currentTimeMillis()
+                val sent = summary.optJSONArray("sent")?.length() ?: 0
+                HostTrace.add(context, "AUTO_RUN 完成：已发 $sent 个")
+            } else {
+                HostTrace.add(context, "AUTO_RUN 未执行：${summary.optString("error").ifBlank { "未知原因" }}")
+            }
+            pushSnapshotToModule(context, attempts = 2, syncMedia = true)
+        },
+        "spark-auto-run",
+    ).apply { isDaemon = true }.start()
 }
 
 // ------------------------------------------------------------ 跨天值守

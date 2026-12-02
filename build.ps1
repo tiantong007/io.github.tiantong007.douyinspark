@@ -1,9 +1,11 @@
 ﻿# build.ps1 — 一键：编译 → zipalign → 签名 → 输出到 release\
 #
 # 用法:
-#   .\build.ps1                arm64-v8a 与 armeabi-v7a 都签
-#   .\build.ps1 -Arm64Only     只签 arm64-v8a（日常真机联调用这个）
+#   .\build.ps1                    签 standalone 包 → release\douyinspark.apk
+#   .\build.ps1 -Flavor bridge     签 bridge 包    → release\douyinspark-bridge.apk
 #
+# 工程无 native 库，只出一个通用 APK（不再按 ABI 分包）。
+# -Arm64Only 仅为兼容旧脚本保留，无实际作用。
 # 本机专有配置（不入库）：keystore\local.env.ps1，示例：
 #   $env:JAVA_HOME         = 'C:\path\to\jdk21'
 #   $env:ANDROID_HOME      = 'C:\path\to\android-sdk'
@@ -53,7 +55,8 @@ if (-not $key)   { $key = $store }
 
 if (-not (Test-Path $ks)) { throw "找不到 keystore: $ks（用 SPARK_KS_FILE 指定）" }
 
-$abis = if ($Arm64Only) { @("arm64-v8a") } else { @("arm64-v8a", "armeabi-v7a") }
+# 工程无 native 库，只出一个通用 APK；-Arm64Only 保留为兼容旧脚本，无实际作用。
+$abis = @("universal")
 
 # 构建前自检：版本号同步（tools\prebuild-check.ps1；-SkipCheck 可跳过）
 $precheck = Join-Path $root "tools\prebuild-check.ps1"
@@ -71,23 +74,22 @@ Pop-Location
 
 $outDir = "$root\android\app\build\outputs\apk\$Flavor\release"
 
-foreach ($abi in $abis) {
-    $unsigned = "$outDir\app-$Flavor-$abi-release-unsigned.apk"
-    if (-not (Test-Path $unsigned)) { Write-Warning "跳过 $abi（没产物）"; continue }
-    $aligned = "$root\.tmp\aligned-$abi.apk"
-    $signed  = if ($Flavor -eq "bridge") { "$root\release\douyinspark-bridge-$abi.apk" } else { "$root\release\douyinspark-$abi.apk" }
-    New-Item -ItemType Directory -Force "$root\.tmp" | Out-Null
-    New-Item -ItemType Directory -Force "$root\release" | Out-Null
+# 单包：splits 关闭后产物名不带 ABI，形如 app-standalone-release-unsigned.apk
+$unsigned = "$outDir\app-$Flavor-release-unsigned.apk"
+if (-not (Test-Path $unsigned)) { throw "没找到产物：$unsigned" }
+$aligned = "$root\.tmp\aligned.apk"
+$signed  = if ($Flavor -eq "bridge") { "$root\release\douyinspark-bridge.apk" } else { "$root\release\douyinspark.apk" }
+New-Item -ItemType Directory -Force "$root\.tmp" | Out-Null
+New-Item -ItemType Directory -Force "$root\release" | Out-Null
 
-    Write-Host "[2/4] 对齐 $abi ..." -ForegroundColor Cyan
-    & "$bt\zipalign.exe" -p -f 4 $unsigned $aligned
+Write-Host "[2/4] 对齐 ..." -ForegroundColor Cyan
+& "$bt\zipalign.exe" -p -f 4 $unsigned $aligned
 
-    Write-Host "[3/4] 签名 $abi ..." -ForegroundColor Cyan
-    & "$bt\apksigner.bat" sign --ks $ks --ks-pass "pass:$store" --key-pass "pass:$key" --out $signed $aligned
+Write-Host "[3/4] 签名 ..." -ForegroundColor Cyan
+& "$bt\apksigner.bat" sign --ks $ks --ks-pass "pass:$store" --key-pass "pass:$key" --out $signed $aligned
 
-    Write-Host "[4/4] 校验 $abi ..." -ForegroundColor Cyan
-    & "$bt\apksigner.bat" verify --print-certs $signed | Select-Object -First 3
-    Get-Item $signed | Select-Object Name, Length
-}
+Write-Host "[4/4] 校验 ..." -ForegroundColor Cyan
+& "$bt\apksigner.bat" verify --print-certs $signed | Select-Object -First 3
+Get-Item $signed | Select-Object Name, Length
 
 Write-Host "`n完成，产物在 $root\release\" -ForegroundColor Green

@@ -123,10 +123,12 @@ class SettingsScreen(private val shell: Shell) : PageView {
                     addView(ctx.divider())
                     addView(
                         ctx.settingRow(
-                            Tokens.Icon.SHIELD, "权限检查", alarmPermSummary(), "去开启",
-                            onClick = { showAlarmPerm() },
+                            Tokens.Icon.REFRESH, "启动方式",
+                            "自动=有 root 就真正拉起抖音界面，没 root 才后台；root=只走 root；免root=只起后台进程",
+                            launchModeLabel(config.launchMode), onClick = { pickLaunchMode() },
                         ),
                     )
+                    addView(ctx.divider())
                     addView(ctx.divider())
                     addView(
                         ctx.settingRow(
@@ -268,8 +270,12 @@ class SettingsScreen(private val shell: Shell) : PageView {
                 addView(ctx.divider())
                 addView(
                     ctx.settingRow(
-                        Tokens.Icon.REFRESH, "发送间隔", "两条会话之间随机等待，避免整点齐发被风控",
-                        "${rules.sendGapMinSec}–${rules.sendGapMaxSec} 秒",
+                        Tokens.Icon.REFRESH, "发送间隔", "两条会话之间随机等待；默认关闭（0–0 秒），需要再自己调",
+                        if (rules.sendGapMinSec <= 0 && rules.sendGapMaxSec <= 0) {
+                            "关闭"
+                        } else {
+                            "${rules.sendGapMinSec}–${rules.sendGapMaxSec} 秒"
+                        },
                         onClick = {
                             editInt("发送间隔下限（秒）", rules.sendGapMinSec, 0, 120) { min ->
                                 editInt("发送间隔上限（秒）", rules.sendGapMaxSec.coerceAtLeast(min), 0, 120) { max ->
@@ -440,6 +446,27 @@ class SettingsScreen(private val shell: Shell) : PageView {
 
     private fun formatTime(hour: Int, minute: Int): String =
         (if (hour < 10) "0$hour" else "$hour") + ":" + (if (minute < 10) "0$minute" else "$minute")
+
+    private fun launchModeLabel(mode: String): String = when (mode) {
+        "root" -> "仅 root（拉开界面）"
+        "preload" -> "仅免root（后台）"
+        else -> "自动（有 root 用 root）"
+    }
+
+    private fun pickLaunchMode() {
+        val labels = arrayOf("自动（有 root 用 root，没 root 后台）", "仅 root（真正拉开界面）", "仅免root（后台进程、不打开界面）")
+        val values = arrayOf("auto", "root", "preload")
+        val current = values.indexOf(shell.state.config.launchMode).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle("启动方式")
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                shell.state.update { it.copy(launchMode = values[which]) }
+                dialog.dismiss()
+                shell.rebuild()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
 
     private fun pickTime() {
         val config = shell.state.config
@@ -666,7 +693,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
         val pre = entries.count { it.method == DailyAlarm.LaunchMethod.PRELOAD }
         val mon = entries.count { it.method == DailyAlarm.LaunchMethod.MONKEY }
         val fail = entries.count { it.method == DailyAlarm.LaunchMethod.FAILED }
-        return "共 ${entries.size} 次 · 免root $pre / root $mon / 失败 $fail"
+        return "共 ${entries.size} 次 · 免root后台 $pre / root拉界面 $mon / 失败 $fail"
     }
 
     private fun showWakeLog() {
@@ -677,8 +704,8 @@ class SettingsScreen(private val shell: Shell) : PageView {
         } else {
             entries.joinToString("\n") { e ->
                 fmt.format(java.util.Date(e.at)) + "  " + when (e.method) {
-                    DailyAlarm.LaunchMethod.PRELOAD -> "免 root（preload）"
-                    DailyAlarm.LaunchMethod.MONKEY -> "root + monkey"
+                    DailyAlarm.LaunchMethod.PRELOAD -> "免root·后台进程（无界面）"
+                    DailyAlarm.LaunchMethod.MONKEY -> "root·拉起界面"
                     DailyAlarm.LaunchMethod.FAILED -> "失败"
                 } + if (e.detail.isNotBlank()) " · ${e.detail}" else ""
             }
@@ -688,6 +715,13 @@ class SettingsScreen(private val shell: Shell) : PageView {
             b.addView(
                 ctx.mono(body, 12f, Tokens.INK).apply { setLineSpacing(ctx.dpF(4f), 1f) },
                 ctx.lp(MATCH, WRAP, top = 8),
+            )
+            b.addView(
+                ctx.text(
+                    "说明：免root 只能把抖音后台进程拉起来，不会打开界面、不会亮屏；root 才会真正打开抖音。",
+                    11f, Tokens.INK_FAINT,
+                ),
+                ctx.lp(MATCH, WRAP, top = 10),
             )
         }
     }

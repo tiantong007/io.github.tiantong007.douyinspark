@@ -38,8 +38,8 @@ android {
     defaultConfig {
         // 应用 id 与版本号唯一真源：发版只改这三行
         applicationId = "io.github.tiantong007.douyinspark"
-        versionCode = 34804
-        versionName = "v3.4.12"
+        versionCode = 34806
+        versionName = "v3.4.14"
         minSdk = 28
         targetSdk = 36
     }
@@ -61,12 +61,12 @@ android {
         }
     }
 
-    // 按 ABI 分包：arm64-v8a / armeabi-v7a 各出一个 APK
+    // 不按 ABI 分包：工程无 native 库，纯 Java/Kotlin，一个 APK 通吃所有设备。
+    // 之前开 splits.abi 会产出两份 MD5 相同的包（armeabi-v7a 是假的），已关闭。
     splits {
         abi {
-            isEnable = true
+            isEnable = false
             reset()
-            include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = false
         }
     }

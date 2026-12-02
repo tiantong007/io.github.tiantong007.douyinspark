@@ -38,10 +38,10 @@ data class RenewRules(
     val windowStart: Int = -1,
     /** 发送时段终点（当天分钟数，-1 = 不限）。 */
     val windowEnd: Int = -1,
-    /** 两条会话之间的随机发送间隔下限（秒），0 = 不等待。 */
-    val sendGapMinSec: Int = 3,
+    /** 两条会话之间的随机发送间隔下限（秒），0 = 不等待（默认关闭，按需在设置里开）。 */
+    val sendGapMinSec: Int = 0,
     /** 两条会话之间的随机发送间隔上限（秒），0 = 不等待。 */
-    val sendGapMaxSec: Int = 8,
+    val sendGapMaxSec: Int = 0,
     /** 连续发送失败达到这个数就中止本轮，避免风控雪崩；0 = 不中止。 */
     val maxConsecutiveFailures: Int = 2,
     /** 单条消息等待发送回调的超时（秒）。 */
@@ -68,7 +68,7 @@ data class RenewRules(
 
 data class SparkConfig(
     /** 配置 schema 版本。未来字段改语义时靠它做迁移，避免旧 JSON 被当成默认值静默丢数据。 */
-    val version: Int = 2,
+    val version: Int = 3,
     val enabled: Boolean = false,
     val groups: List<TemplateGroup> = emptyList(),
     val conversations: List<ConversationTemplate> = emptyList(),
@@ -128,6 +128,16 @@ data class SparkConfig(
      * 默认 10 分钟；旧实现固定 6 小时，导致用户设 00:00、白天打开抖音仍会补跑。
      */
     val checkWindowMinutes: Int = 10,
+    /**
+     * 拉起抖音的方式：
+     * - `auto`（默认）：有 root 就用 root 真正拉起界面；没有 root 才退回免 root 后台进程。
+     * - `root`：只用 root `monkey` 拉起，会真正打开抖音界面（可能亮屏）。
+     * - `preload`：只用免 root provider，只起后台进程、不打开界面（不亮屏）。
+     *
+     * 注意：免 root 的 `depths.pre.load` 只能把进程拉起来，**永远不会把 Activity 带到前台**，
+     * 所以唤醒日志里「免root 成功」只代表进程起来了，不代表界面打开了。
+     */
+    val launchMode: String = "auto",
     /** 任务跑完后的收尾：restore=回到运行前的应用 / kill=关闭抖音 / keep=保持不动。 */
     val afterRunAction: String = "restore",
     /** 运行期间把媒体 / 铃声 / 通知音量降到 0，跑完恢复原音量。 */

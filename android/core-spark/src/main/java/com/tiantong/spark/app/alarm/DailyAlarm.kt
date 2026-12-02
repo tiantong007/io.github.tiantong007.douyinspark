@@ -111,12 +111,32 @@ object DailyAlarm {
     }
 
     /**
-     * 拉起抖音：先试免 root 的 `depths.pre.load` 内容提供者（不弹窗、不需要 root），
-     * 失败再回退 root + monkey。
+     * 拉起抖音。
+     *
+     * [mode] 取值：
+     * - `auto`（默认）：有 root 就用 root `monkey` 真正拉起界面；没 root 才退回免 root 后台进程。
+     * - `root`：只用 root `monkey` 拉起，会真正打开抖音界面。
+     * - `preload`：只用免 root provider，只起后台进程、不打开界面（不亮屏）。
+     *
+     * 免 root 的 `depths.pre.load` 只能把进程拉起来，**永远不会把 Activity 带到前台**，
+     * 所以只有 PRELOAD 没有 MONKEY 时，你看不到抖音界面。
      */
-    fun launchDouyin(context: Context): LaunchMethod {
-        if (tryPreload(context)) return LaunchMethod.PRELOAD
-        return RootShell.monkeyLaunch(DOUYIN_PACKAGE) ?: LaunchMethod.FAILED
+    fun launchDouyin(context: Context, mode: String = "auto"): LaunchMethod {
+        val effective =
+            when (mode) {
+                "root" -> "root"
+                "preload" -> "preload"
+                else -> if (RootShell.hasRoot()) "root" else "preload"
+            }
+        return when (effective) {
+            "root" -> RootShell.monkeyLaunch(DOUYIN_PACKAGE) ?: LaunchMethod.FAILED
+            else ->
+                if (tryPreload(context)) {
+                    LaunchMethod.PRELOAD
+                } else {
+                    LaunchMethod.FAILED
+                }
+        }
     }
 
     private fun tryPreload(context: Context): Boolean {

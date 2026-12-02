@@ -88,6 +88,14 @@ object ConfigContract {
     /** 抖音进程 → 管理界面：手动发送结束，[EXTRA_SUMMARY] 是结果摘要。 */
     const val ACTION_SEND_DONE = "com.tiantong.spark.action.SEND_DONE"
 
+    /**
+     * 管理界面 → 抖音进程：执行一轮「自动续火花」。
+     *
+     * 和 [ACTION_SEND_NOW] 的区别：自动轮遵守总开关、续火花规则、今日已发、每日上限。
+     * 供定时唤醒在「免 root / 后台进程」启动后主动驱动宿主，不依赖界面 Activity 是否可见。
+     */
+    const val ACTION_AUTO_RUN = "com.tiantong.spark.action.AUTO_RUN"
+
     /** 手动发送的目标会话 id 列表（ArrayList&lt;String&gt;）。 */
     const val EXTRA_TARGETS = "targets"
 

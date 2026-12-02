@@ -7,6 +7,7 @@ import android.os.PowerManager
 import android.util.Log
 import com.tiantong.spark.app.config.ConfigStore
 import com.tiantong.spark.app.config.SparkConfig
+import com.tiantong.spark.app.provider.ConfigContract
 
 /**
  * 定时闹钟 / 补发闹钟 / 开机完成时被叫醒。只做四件事：
@@ -53,14 +54,27 @@ class AlarmReceiver : BroadcastReceiver() {
         val budgetMs = estimateBudgetMs(config)
         holdProcess(app, budgetMs)
         val baseline = RootShell.modifiedAt(DAY_FILE)
-        val method = DailyAlarm.launchDouyin(app)
+        val method = DailyAlarm.launchDouyin(app, config.launchMode)
         WakeLog.record(app, method, DailyAlarm.lastPreloadError.orEmpty())
         Log.i(TAG, "闹钟触发(isRetry=$isRetry)：拉起抖音 $method，基线 mtime=$baseline")
         if (method == DailyAlarm.LaunchMethod.FAILED) {
             if (config.muteDuringRun) VolumeGuard.restore(app)
             return
         }
-        watchAndClose(app, baseline, config, prevPkg, wasAwake, budgetMs)
+        val nudgeHost = method == DailyAlarm.LaunchMethod.PRELOAD
+        if (nudgeHost) nudgeHostAutoRun(app)
+        watchAndClose(app, baseline, config, prevPkg, wasAwake, budgetMs, nudgeHost)
+    }
+
+    /**
+     * 免 root / 后台进程启动后，宿主的 Activity 永远不会可见，AutoSparkBridge 的
+     * 前台生命周期值守不会触发。这里直接给宿主发 AUTO_RUN 广播，让它主动跑一轮自动续火花。
+     */
+    private fun nudgeHostAutoRun(app: Context) {
+        runCatching {
+            app.sendBroadcast(Intent(ConfigContract.ACTION_AUTO_RUN).setPackage(DOUYIN))
+            Log.i(TAG, "已向宿主发送 AUTO_RUN")
+        }.onFailure { Log.w(TAG, "发送 AUTO_RUN 失败", it) }
     }
 
     /** 按候选会话数动态估算本轮预算：每条 20s + 60s 冷启动余量，夹在 3–15 分钟。 */
@@ -95,6 +109,7 @@ class AlarmReceiver : BroadcastReceiver() {
         prevPkg: String?,
         wasAwake: Boolean,
         budgetMs: Long,
+        nudgeHost: Boolean,
     ) {
         Thread(
             {
@@ -102,6 +117,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 var finished = false
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(POLL_INTERVAL_MS)
+                    // 后台进程路径：宿主可能刚起来/IM 还没就绪，广播有可能石沉大海，按轮补发
+                    if (nudgeHost) nudgeHostAutoRun(app)
                     if (RootShell.modifiedAt(DAY_FILE) > baseline) {
                         Thread.sleep(SETTLE_MS) // 让 markSent 落完盘
                         finished = true
