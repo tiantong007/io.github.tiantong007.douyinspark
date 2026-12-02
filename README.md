@@ -2,8 +2,8 @@
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.4.8 (34800) -->
-**v3.4.8**（versionCode 34800）· Android 9+ / Root / LSPosed 2.x · arm64-v8a
+<!-- version-anchor: v3.4.11 (34803) -->
+**v3.4.11**（versionCode 34803）· Android 9+ / Root / LSPosed 2.x · arm64-v8a
 
 ## 界面预览
 
@@ -158,4 +158,4 @@ ctx.result.push({ type: "emoji", name: "续火花" });
 
 配置在 `/data/data/io.github.tiantong007.douyinspark/files/spark_config.json`，头像和表情图缓存在同 App 的 `cache/` 下。**不上报任何数据**。
 
-Apache-2.0，全文见 [LICENSE](LICENSE)。部分抖音 IM 协议细节参考了 [yfishyon/doumcp](https://github.com/yfishyon/doumcp)（Apache-2.0）的公开实现。
+Apache-2.0，全文见 [LICENSE](LICENSE)。部分进程内反射与宿主桥接代码（HostRuntime / Reflect / ModLog / DouToastHelper / SettingsInjector / ImMsgBridge）改编自 [yfishyon/doumcp](https://github.com/yfishyon/doumcp)（Apache-2.0），来源归属与修改声明见 [NOTICE](NOTICE)。

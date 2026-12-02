@@ -8,7 +8,7 @@ package com.tiantong.spark.app.config
  *
  * 这个对象只负责「名字 → content JSON」，不判断段落类型，也不做协议解析。
  */
-object EmojiCatalog {
+object BuiltinEmojiCatalog {
     /**
      * 表情名 → content JSON。
      *

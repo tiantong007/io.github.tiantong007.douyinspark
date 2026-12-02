@@ -279,12 +279,21 @@ class TemplatesScreen(private val shell: Shell) : PageView {
         // 七档火花分组（全部 + 6 种状态），与首页状态标签一一对应
         val groups: List<Pair<String, (com.tiantong.spark.app.config.model.ConversationSnapshot) -> Boolean>> = listOf(
             "全部" to { _ -> true },
-            "已燃" to { s -> s.hasSpark && s.state == 1 },
-            "重燃中" to { s -> s.hasSpark && s.state == 3 },
-            "待燃" to { s -> s.hasSpark && s.state == 2 && shell.state.sentToday(s.conversationId) },
-            "待续" to { s -> s.hasSpark && s.state == 2 && !shell.state.sentToday(s.conversationId) },
-            "可点亮" to { s -> !s.hasSpark && s.stateText == "可点亮" },
-            "无火花" to { s -> !s.hasSpark && s.stateText != "可点亮" },
+            "已燃" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.LIT },
+            "重燃中" to { s ->
+                s.kind() == com.tiantong.spark.app.config.model.SparkKind.RELIGHT ||
+                    s.kind() == com.tiantong.spark.app.config.model.SparkKind.RELIGHT_VANISH
+            },
+            "待燃" to {
+                s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.WAITING &&
+                    shell.state.sentToday(s.conversationId)
+            },
+            "待续" to {
+                s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.WAITING &&
+                    !shell.state.sentToday(s.conversationId)
+            },
+            "可点亮" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.LIGHTABLE },
+            "无火花" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.NONE },
         )
 
         val picked = LinkedHashSet<String>()

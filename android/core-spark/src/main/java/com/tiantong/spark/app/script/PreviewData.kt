@@ -106,7 +106,7 @@ object PreviewData {
      */
     private fun emojiPreview(): String {
         val array = JSONArray()
-        com.tiantong.spark.app.config.EmojiCatalog.names().forEach { name ->
+        com.tiantong.spark.app.config.BuiltinEmojiCatalog.names().forEach { name ->
             array.put(JSONObject().put("name", name).put("static", "").put("animate", ""))
         }
         return array.toString()

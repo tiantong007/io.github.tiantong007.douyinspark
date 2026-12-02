@@ -72,6 +72,7 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.junit)
     // Xposed API 只在注入进程里存在，编译期可见、不进 APK
     compileOnly(libs.libxposed.api)
     implementation(libs.rhino)

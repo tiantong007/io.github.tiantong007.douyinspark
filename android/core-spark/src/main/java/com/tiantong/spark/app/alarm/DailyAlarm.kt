@@ -25,6 +25,17 @@ object DailyAlarm {
 
     private const val DOUYIN_PACKAGE = "com.ss.android.ugc.aweme"
 
+    /**
+     * 最近一次免 root 拉起失败的原因。
+     *
+     * 以前 `tryPreload` 用 `runCatching` 静默吞掉异常，结果唤醒日志永远只有 MONKEY，
+     * 无法判断是 provider 不存在、未导出，还是被系统/抖音拒绝。现在把异常类名与
+     * message 留在这里，由 [WakeLog.record] 一并写入，设置页「唤醒日志」可见。
+     */
+    @Volatile
+    var lastPreloadError: String? = null
+        private set
+
     /** 今天 hour:minute 是否已经过了；过了就取明天。返回毫秒时间戳。 */
     fun nextTriggerAt(hour: Int, minute: Int, now: Long = System.currentTimeMillis()): Long {
         val calendar = Calendar.getInstance()
@@ -108,17 +119,23 @@ object DailyAlarm {
         return RootShell.monkeyLaunch(DOUYIN_PACKAGE) ?: LaunchMethod.FAILED
     }
 
-    private fun tryPreload(context: Context): Boolean =
-        runCatching {
+    private fun tryPreload(context: Context): Boolean {
+        lastPreloadError = null
+        return try {
             val uri = Uri.parse("content://$DOUYIN_PACKAGE.depths.pre.load")
             val client = context.contentResolver.acquireUnstableContentProviderClient(uri)
             if (client != null) {
                 runCatching { client.close() }
                 true
             } else {
+                lastPreloadError = "provider 返回 null（不存在 / 未导出 / 被系统限制）"
                 false
             }
-        }.getOrDefault(false)
+        } catch (error: Throwable) {
+            lastPreloadError = error.javaClass.simpleName + ": " + (error.message ?: "无 message")
+            false
+        }
+    }
 
     fun stopDouyin(): Boolean = RootShell.amKill(DOUYIN_PACKAGE)
 

@@ -14,7 +14,7 @@ import org.json.JSONObject
  *
  * 只做只读解析，不缓存到磁盘；进程内缓存一次，够用。
  */
-object EmojiCatalog {
+object HostEmojiCatalog {
     /** 一条表情目录项。 */
     data class Item(
         val name: String,

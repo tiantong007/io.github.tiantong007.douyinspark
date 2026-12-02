@@ -16,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.config.model.ConversationSnapshot
+import com.tiantong.spark.app.config.model.SparkKind
 import com.tiantong.spark.app.ui.common.AvatarLoader
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
@@ -81,6 +82,8 @@ class HomeScreen(private val shell: Shell) : PageView {
         val autoRows = state.autoRows()
         val autoN = autoRows.size
         val fixedIn = state.fixedSendCount()
+        val canLightIn = state.canLightInAutoCount()
+        val sparkIn = (autoN - fixedIn - canLightIn).coerceAtLeast(0)
         val noN = state.noSendCount()
         // 名单为空时退回全部会话，避免 hero 三个数字全为 0。
         val statRows = if (autoN > 0) autoRows else state.visible()
@@ -146,7 +149,8 @@ class HomeScreen(private val shell: Shell) : PageView {
             ctx.row().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(stat("固定发送", fixedIn), ctx.lp(WRAP, WRAP, right = 14))
-                addView(stat("有火花", autoN - fixedIn), ctx.lp(WRAP, WRAP, right = 14))
+                addView(stat("有火花", sparkIn), ctx.lp(WRAP, WRAP, right = 14))
+                if (canLightIn > 0) addView(stat("可点亮", canLightIn), ctx.lp(WRAP, WRAP, right = 14))
                 addView(stat("不会续", noN), ctx.lp(WRAP, WRAP))
             },
             ctx.lp(MATCH, WRAP, top = 8),
@@ -434,7 +438,7 @@ class HomeScreen(private val shell: Shell) : PageView {
                 },
                 ctx.lp(WRAP, WRAP, right = 6),
             )
-            if (snapshot.hasSpark) {
+            if (snapshot.hasSpark && snapshot.days > 0) {
                 nameRow.addView(ctx.icon(Tokens.Icon.FIRE, 12f, Tokens.ACCENT), ctx.lp(WRAP, WRAP, right = 3))
                 nameRow.addView(ctx.text("${snapshot.days}", 14.5f, Tokens.INK, bold = true))
                 nameRow.addView(ctx.text("天", 14.5f, Tokens.INK, bold = true))
@@ -449,17 +453,9 @@ class HomeScreen(private val shell: Shell) : PageView {
             if (state.noTextNeeded(snapshot)) {
                 subRow.addView(tag("无文案", Tokens.DANGER, 0x1AE5484D), ctx.lp(WRAP, WRAP, left = 5))
             }
-            val sub = subtitle(snapshot)
-            if (sub.isNotBlank()) {
-                subRow.addView(
-                    ctx.text("· $sub", 12f, Tokens.INK_DIM).apply {
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                    },
-                    ctx.lp(0, WRAP, 1f, left = 5),
-                )
-            }
+            // 状态一律由 [statusTag] 的整枚徽章表达，这一行不再拼「·」副标题（见 状态徽章规则.md）。
             who.addView(subRow, ctx.lp(MATCH, WRAP, top = 4))
+
             addView(who, ctx.lp(0, WRAP, 1f))
 
             // 名单档位也要能勾：全选/发送作用的是当前列表；行尾顺序与网页一致：规则按钮在内，勾选开关永远是最外侧最后一个。
@@ -546,24 +542,43 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
 
     /**
-     * 行内状态标签，和首页五档一一对应：
-     * 无火花 / 可点亮 / 重燃中 / 待燃 / 待续 / 已燃。
+     * 行内状态标签，和首页各档一一对应：
+     * 无火花 / 可点亮 / N 天后消失 / 重燃中 / 待燃 / 待续 / 已燃。
+     *
+     * 规则（定稿）：**到期必须是一整枚独立徽章**，徽章文案自带天数、自成一句
+     * （「5 天后消失」「3 天后消失」，取不到天数时「即将消失」），用 DANGER 红警示。
+     * 禁止写成「倒计时」徽章 + 「· 火花 N 天后消失」副标题这种“徽章+点号拼接”的两段式。
+     *
+     * 触发：火苗还在、但当前段 state<1（抖音给的是到期段）——以前这种段被算成无火花、
+     * 人会从默认名单掉出去，现在单列此档并留在默认名单。
      */
     private fun statusTag(snapshot: ConversationSnapshot): TextView {
         val state = shell.state
         val sent = state.sentToday(snapshot.conversationId)
         return when {
-            !snapshot.hasSpark && snapshot.stateText == "可点亮" -> tag("可点亮", Tokens.INFO, Tokens.INFO_SOFT)
-            !snapshot.hasSpark -> tag("无火花", Tokens.MUTED, Tokens.MUTED_SOFT)
+            snapshot.kind() == SparkKind.LIGHTABLE -> tag(SparkKind.LIGHTABLE.label, Tokens.INFO, Tokens.INFO_SOFT)
+            snapshot.kind() == SparkKind.NONE -> tag(SparkKind.NONE.label, Tokens.MUTED, Tokens.MUTED_SOFT)
             snapshot.state == 1 -> tag("已燃", Tokens.OK, Tokens.OK_SOFT)
+            snapshot.state == 3 && snapshot.expireText.isNotBlank() ->
+                tag(willVanishLabel(snapshot), Tokens.DANGER, Tokens.DANGER_SOFT)
             snapshot.state == 3 -> {
                 val m = Regex("(\\d+)\\s*/\\s*(\\d+)").find(snapshot.flameText)
                 val label = if (m != null) "重燃中 ${m.groupValues[1]}/${m.groupValues[2]}" else "重燃中"
                 tag(label, 0xFFB45309.toInt(), Tokens.WARN_SOFT)
             }
+            snapshot.hasSpark && snapshot.state < 1 -> tag(willVanishLabel(snapshot), Tokens.DANGER, Tokens.DANGER_SOFT)
             sent -> tag("待燃", Tokens.WARN, Tokens.WARN_SOFT)
             else -> tag("待续", Tokens.WARN, Tokens.WARN_SOFT)
         }
+    }
+
+    /**
+     * 到期徽章文案：整枚徽章就是「N 天后消失」，从 `expireText`（如「5 天后消失」）里抽天数，
+     * 自成一句、不再拼副标题；取不到天数就退化成「即将消失」。
+     */
+    private fun willVanishLabel(snapshot: ConversationSnapshot): String {
+        val days = Regex("(\\d+)\\s*天").find(snapshot.expireText)?.groupValues?.get(1)
+        return if (days != null) "$days 天后消失" else "即将消失"
     }
 
     private fun tag(label: String, color: Int, tint: Int): TextView =
@@ -572,22 +587,13 @@ class HomeScreen(private val shell: Shell) : PageView {
             background = ctx.shape(tint, 6)
         }
 
-    /** 第二行说明：只放状态类信息（火花异常 / 到期 / 需几天），天数不在这里重复。 */
     /**
-     * 副标题只说"补充信息"，状态已经由 [statusTag] 表达，这里绝不重复状态词。
-     *
-     * - 重燃中：只有宿主给了带进度的原生文案（含 `/`，如「重燃中 2/3」）才显示。
-     *   `recoverDays` / `recoverNeedDays` 是时间轴上的预测值，实测方向会反过来
-     *   （例：李金鹏 rd=3/rn=1，一一大王 rd=1/rn=3），拿去拼进度会和宿主界面矛盾，所以不用。
-     * - 到期提示：宿主给的「6 天后消失」这类未来段文案，前面补主语「火花」。
-     * - `stateText` 在 state=1/2 时是**天数数字**、state=3 时是**状态词**，语义不稳定，一律不当文案用。
+     * 副标题已停用：到期天数并进「N 天后消失」整枚徽章，状态一律由 [statusTag] 表达。
+     * 保留空实现仅为兼容旧调用点，规则见 docs/ui/状态徽章规则.md（禁止徽章 +「·」两段式）。
      */
+    @Suppress("UNUSED_PARAMETER")
     private fun subtitle(snapshot: ConversationSnapshot): String {
-        if (!shell.state.hasScript(snapshot.conversationId)) return ""
-        val parts = mutableListOf<String>()
-        // 重燃中的进度（如 1/3）已经并在状态徽章里，这里不再重复。
-        if (snapshot.expireText.isNotBlank()) parts += "火花${snapshot.expireText}"
-        return parts.joinToString(" · ")
+        return ""
     }
 
     /** 底部说明卡：名单四种归属各一句 + 一句「跟今天发没发过无关」。始终渲染。 */
@@ -596,7 +602,9 @@ class HomeScreen(private val shell: Shell) : PageView {
         box.addView(ctx.text("说明", Tokens.T_SECTION, Tokens.INK_DIM, bold = true))
         val lines = listOf(
             "无文案：没写脚本、也没挂宏的会话（模板正文不参与判定），自动发送会跳过，主页手动勾选发送同样跳过。",
-            "默认：只要还有火花（已燃 / 待燃 / 重燃中）就在名单里，每天自动续一次 —— 已燃只是今天续过了，明天照样续。",
+            "默认：已燃 / 待燃 一定在名单里，每天自动续一次 —— 已燃只是今天续过了，明天照样续。",
+            "到期：火苗已断、抖音给了「N 天后消失」，就挂一整枚红色「N 天后消失」徽章；是否把这类救回来，由设置里的「续火花规则」决定。",
+            "规则：待续 / 待重燃 / 可点亮 / 火花天数 / 群聊 / 每日上限 / 发送时段都可自定义，但只决定“谁被自动续”，徽章永远显示抖音的真实状态。",
             "固定发送：没火花也每天发 —— 想从头点亮没火花的人、或者已燃的大火花想额外兜底，都用这个。",
             "固定不发：永远不自动续，即使有火花、明天掉到待燃也不发；点「恢复默认」放回默认。",
             "自动发送名单只按火花和固定归属判定，跟今天发没发过无关，也不影响主页手动勾选发送。",

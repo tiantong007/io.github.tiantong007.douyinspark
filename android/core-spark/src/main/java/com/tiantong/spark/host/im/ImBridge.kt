@@ -260,51 +260,46 @@ object ImBridge {
 
         val nowSec = System.currentTimeMillis() / 1000
         val expireTime = root.optLong("expire_time")
+        // 只认时间轴上「真正覆盖当前时刻」的那一段；没有 flame_infos 或没有段覆盖 = 没有火花。
+        // expire_time 是服务端生成那一刻的缓存值，不是死亡时间，不能拿它判死。
         val current = root.optJSONArray("flame_infos")?.let { segmentAt(it, nowSec) }
-        if (current == null || (expireTime > 0 && nowSec >= expireTime)) {
+        if (current == null) {
             out.put("hasSpark", false)
+            out.put("state", -1)
+            out.put("days", 0)
+            out.put("flameText", "")
+            out.put("expireText", "")
             root.optJSONArray("biz_flame_infos")?.optJSONObject(0)?.optString("text")?.takeIf { it.isNotEmpty() }?.let {
                 out.put("stateText", it)
             }
+            out.put("expireTime", expireTime)
+            out.put("needsRenewal", false)
             return out
         }
 
         val state = current.optInt("state", -1)
+        val primaryText = current.optString("text")
         out.put("hasSpark", state >= 1)
         out.put("state", state)
+        // days / real_days 是火花年龄（170 天就是 170 天）；待重燃期间不会清零。
         out.put("days", current.optInt("real_days").takeIf { it > 0 } ?: current.optInt("days"))
-        out.put("stateText", current.optString("simplify_text").ifBlank { current.optString("text") })
+        out.put("stateText", primaryText.ifBlank { current.optString("simplify_text") })
         out.put("level", current.optString("level"))
         out.put("start", current.optLong("start"))
         out.put("end", current.optLong("end"))
         out.put("recoverDays", current.optInt("recover_days"))
         out.put("recoverNeedDays", current.optInt("recover_need_days", root.optInt("can_recover_days")))
-        // 抖音原生展示文案（如「重燃中 2/3」）。recover_days/recover_need_days 是时间轴上的预测值，
-        // 直接拼出来的进度会和宿主界面不一致（例：宿主显示 2/3，这两个字段却是 3/1）。
-        out.put("flameText", current.optString("text"))
-        // 未来时间段的提示（如「6 天后消失」），没有就空串
-        runCatching {
-            val segs = root.optJSONArray("flame_infos")
-            if (segs != null) {
-                for (i in 0 until segs.length()) {
-                    val seg = segs.optJSONObject(i) ?: continue
-                    if (seg.optLong("start") > nowSec) {
-                        val t = seg.optString("text")
-                        if (t.contains("消失")) {
-                            out.put("expireText", t)
-                            break
-                        }
-                    }
-                }
-            }
-        }
+        // 抖音原生展示文案：当前段就是「N 天后消失」或天数 / 重燃进度，直接用它。
+        out.put("flameText", primaryText)
+        // 到期提示只在当前段本身是「N 天后消失」时成立，不扫未来段（未来段会和今天的界面差一天）。
+        out.put("expireText", if (primaryText.contains("消失")) primaryText else "")
         out.put("expireTime", expireTime)
-        // 今天还没互动（火苗灰 / 待重燃）就要发；今天已互动则今天不用再发
+        // 今天还没互动（火苗灰 state=2 / 待重燃 state=3）就要发；今天已互动（state=1）今天不用再发。
         out.put("needsRenewal", state == 2 || state == 3)
         return out
     }
 
-    /** 时间轴上覆盖 [nowSec] 的那一段；都不覆盖时取第一段（时间轴以最近一次互动为起点）。 */
+    /** 时间轴上覆盖 [nowSec] 的那一段；都不覆盖时返回 null（不能瞎回退第一段）。 */
     private fun segmentAt(
         segments: JSONArray,
         nowSec: Long,
@@ -313,7 +308,7 @@ object ImBridge {
             val segment = segments.optJSONObject(index) ?: continue
             if (segment.optLong("start") <= nowSec && nowSec < segment.optLong("end")) return segment
         }
-        return segments.optJSONObject(0)
+        return null
     }
 
     /** Map<String,String> → JSON 对象（空返回 null）。 */

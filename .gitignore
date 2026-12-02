@@ -25,6 +25,7 @@ keystore/
 # 真机截图（本地排查用，不入库）
 /s*.png
 /shot*.png
+/docs/ui/real-*.png
 
 # 本地抓取的配置快照（含真实昵称）
 /.cfg*.json

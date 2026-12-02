@@ -143,8 +143,8 @@ class AppState(context: Context) {
     /** 根本没有火花。 */
     fun deadCount(): Int = visible().count { !it.hasSpark }
 
-    /** 有火花但今天还没续。 */
-    fun todoCount(): Int = visible().count { it.hasSpark && needsRenew(it) && !sentToday(it.conversationId) }
+    /** 今天还没续（含规则纳入的可点亮）。 */
+    fun todoCount(): Int = visible().count { needsRenew(it) && !sentToday(it.conversationId) }
 
     /** 联动模板的会话数（去重）—— hero 两个比值的分母。 */
     fun templateCount(): Int =
@@ -252,13 +252,14 @@ class AppState(context: Context) {
      * 会不会进「自动发送名单」。
      *
      * 口径与主页、与 [SparkConfig.needsRenewal] 分层：这里回答的是「只要今天还没发、会不会自动续」，
-     * 所以**有火花就算进**（已燃只是今天续过了，明天照样续）；固定不发永远不进，固定发送没火花也进。
+     * 所以已燃也算进（今天续过了，明天照样续）；具体哪些状态进，交给 [SparkConfig.ruleEligible]。
+     * 固定不发永远不进，固定发送没火花也进。
      */
     fun inAutoList(snapshot: ConversationSnapshot): Boolean =
         when (membershipOf(snapshot.conversationId)) {
             Membership.SKIP -> false
             Membership.RENEW -> true
-            Membership.AUTO -> snapshot.hasSpark
+            Membership.AUTO -> config.ruleEligible(snapshot)
         }
 
     fun autoRows(): List<ConversationSnapshot> = visible().filter { inAutoList(it) }
@@ -272,6 +273,10 @@ class AppState(context: Context) {
 
     /** 手动固定发送的人数（hero 小字「固定发送 N」）。 */
     fun fixedSendCount(): Int = autoRows().count { membershipOf(it.conversationId) == Membership.RENEW }
+
+    /** 自动名单里「没有火花但可点亮」的人数（hero 小字「可点亮 N」）。 */
+    fun canLightInAutoCount(): Int =
+        autoRows().count { !it.hasSpark && membershipOf(it.conversationId) == Membership.AUTO }
 
     /** 这个会话有没有文案（没写脚本、也没挂宏 = 没有）。 */
     fun hasScript(id: String): Boolean = noBodyCount(listOf(id)) == 0

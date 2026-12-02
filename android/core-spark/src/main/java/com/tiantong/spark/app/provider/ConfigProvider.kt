@@ -5,10 +5,20 @@ import android.content.Context
 import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
+import android.os.Binder
 import android.os.Bundle
+import android.os.Process
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 import com.tiantong.spark.app.config.ConfigCodec
 import com.tiantong.spark.app.config.ConfigStore
+import com.tiantong.spark.app.config.SparkConfig
+import com.tiantong.spark.app.config.model.SparkKind
+import com.tiantong.spark.app.config.model.ConversationSnapshot
 
 /** 跨进程配置通道的契约常量（模块进程与抖音进程共用）。 */
 object ConfigContract {
@@ -122,6 +132,24 @@ object ConfigContract {
     const val METHOD_PUT_EMOJIS = "putEmojis"
 
     /**
+     * AI / 调试台只读：返回今日火花概览（各状态计数、规则、宿主简报）。
+     * 不返回头像/表情二进制，也不修改任何配置。
+     */
+    const val METHOD_SPARK_SUMMARY = "sparkSummary"
+
+    /** AI / 调试台只读：返回精简后的会话快照数组（去掉头像与原始负载）。 */
+    const val METHOD_SPARK_SNAPSHOTS = "sparkSnapshots"
+
+    /** AI / 调试台只读：返回当前可用的只读工具清单（模拟 MCP tools/list）。 */
+    const val METHOD_SPARK_LIST_TOOLS = "sparkListTools"
+
+    /** AI / 调试台只读：按 conversationId / 备注 / 昵称 / peerUid 查单个会话，arg = 关键字。 */
+    const val METHOD_SPARK_CONVERSATION = "sparkConversation"
+
+    /** AI / 调试台只读：返回宿主轨迹、存活时间与唤醒日志（脱敏截断）。 */
+    const val METHOD_SPARK_TRACE = "sparkTrace"
+
+    /**
      * 抖音进程 → 本模块进程：唤醒。
      *
      * 宿主调本模块的 ContentProvider 之前先发这个广播，让模块进程（连同它的 provider）先建起来。
@@ -143,6 +171,10 @@ class ConfigProvider : ContentProvider() {
         extras: Bundle?,
     ): Bundle {
         val context = context ?: return Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
+        val isWrite = method == ConfigContract.METHOD_WRITE
+        if (!isTrustedCaller(isWrite)) {
+            throw SecurityException("caller not allowed: uid=${Binder.getCallingUid()}")
+        }
         return when (method) {
             ConfigContract.METHOD_READ -> {
                 val json = ConfigCodec.encode(ConfigStore.load(context))
@@ -231,8 +263,190 @@ class ConfigProvider : ContentProvider() {
                 }
             }
 
+            ConfigContract.METHOD_SPARK_SUMMARY -> {
+                val config = ConfigStore.load(context)
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putString(ConfigContract.KEY_JSON, sparkSummaryJson(config))
+                }
+            }
+
+            ConfigContract.METHOD_SPARK_SNAPSHOTS -> {
+                val config = ConfigStore.load(context)
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putString(ConfigContract.KEY_JSON, sparkSnapshotsJson(config))
+                }
+            }
+
+            ConfigContract.METHOD_SPARK_LIST_TOOLS -> {
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putString(ConfigContract.KEY_JSON, sparkToolsJson())
+                }
+            }
+
+            ConfigContract.METHOD_SPARK_CONVERSATION -> {
+                val config = ConfigStore.load(context)
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putString(ConfigContract.KEY_JSON, sparkConversationJson(config, arg))
+                }
+            }
+
+            ConfigContract.METHOD_SPARK_TRACE -> {
+                val config = ConfigStore.load(context)
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putString(ConfigContract.KEY_JSON, sparkTraceJson(config))
+                }
+            }
+
             else -> Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
         }
+    }
+
+
+    /**
+     * 调用方白名单：本模块、抖音宿主、root、adb shell、AutoJs6（脚本桥）。
+     * 写操作只允许本模块 / 抖音 / root；读操作额外允许 shell 与 AutoJs6。
+     *
+     * 说明：不申请自定义 signature 权限，因为抖音与本模块签名不同，signature 权限会把宿主也挡掉。
+     */
+    private fun isTrustedCaller(requireWrite: Boolean): Boolean {
+        val uid = Binder.getCallingUid()
+        if (uid == Process.myUid() || uid == 0) return true
+        val pm = context?.packageManager ?: return false
+        val pkgs = pm.getPackagesForUid(uid).orEmpty().toSet()
+        val own = context?.packageName.orEmpty()
+        if (own.isNotEmpty() && own in pkgs) return true
+        if (HOST_PACKAGE in pkgs) return true
+        if (requireWrite) return false
+        if ("com.android.shell" in pkgs) return true
+        return pkgs.any { it.startsWith("org.autojs.autojs") || it.startsWith("io.github.supermonster003.autojs6") }
+    }
+
+    /** 今日火花概览：只读、脱敏、供 AI/调试台一句话看清全局。 */
+    private fun sparkSummaryJson(config: com.tiantong.spark.app.config.SparkConfig): String {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val snapshots = config.snapshots
+        val kinds = snapshots.map { SparkKind.of(it.hasSpark, it.state, it.stateText, it.expireText) }
+        val lit = kinds.count { it == SparkKind.LIT }
+        val waiting = kinds.count { it == SparkKind.WAITING }
+        val relight = kinds.count { it == SparkKind.RELIGHT || it == SparkKind.RELIGHT_VANISH }
+        val lightable = kinds.count { it == SparkKind.LIGHTABLE }
+        val dead = kinds.count { it == SparkKind.NONE }
+        val sentToday = config.sentDays.count { it.value == today }
+        val top = snapshots
+            .filter { it.hasSpark }
+            .sortedWith(compareByDescending<com.tiantong.spark.app.config.model.ConversationSnapshot> { it.needsRenewal }.thenByDescending { it.days })
+            .take(12)
+            .map { s ->
+                JSONObject()
+                    .put("remark", s.remark)
+                    .put("name", s.name)
+                    .put("days", s.days)
+                    .put("state", s.state)
+                    .put("stateText", s.stateText)
+                    .put("expireText", s.expireText)
+                    .put("hasSpark", s.hasSpark)
+                    .put("needsRenewal", s.needsRenewal)
+            }
+        return JSONObject()
+            .put("today", today)
+            .put("totalSnapshots", snapshots.size)
+            .put("lit", lit)
+            .put("waiting", waiting)
+            .put("relight", relight)
+            .put("lightable", lightable)
+            .put("dead", dead)
+            .put("sentToday", sentToday)
+            .put("rules", JSONObject()
+                .put("enabled", config.renewRules.enabled)
+                .put("renewState2", config.renewRules.renewState2)
+                .put("renewState3", config.renewRules.renewState3)
+                .put("renewCanLight", config.renewRules.renewCanLight)
+                .put("minDays", config.renewRules.minDays)
+                .put("maxDays", config.renewRules.maxDays)
+                .put("skipGroups", config.renewRules.skipGroups)
+                .put("dailyCap", config.renewRules.dailyCap)
+                .put("windowStart", config.renewRules.windowStart)
+                .put("windowEnd", config.renewRules.windowEnd))
+            .put("hostNote", config.hostNote.take(500))
+            .put("top", JSONArray(top))
+            .toString()
+    }
+
+    /** 精简快照：只保留状态相关字段，避免 AI 读到头像/原始负载。 */
+    private fun sparkSnapshotsJson(config: SparkConfig): String {
+        val arr = JSONArray()
+        config.snapshots.forEach { s -> arr.put(snapshotJson(s)) }
+        return arr.toString()
+    }
+
+    /** 单条会话的脱敏真实状态。 */
+    private fun snapshotJson(s: ConversationSnapshot): JSONObject = JSONObject()
+        .put("conversationId", s.conversationId)
+        .put("remark", s.remark)
+        .put("name", s.name)
+        .put("days", s.days)
+        .put("state", s.state)
+        .put("stateText", s.stateText)
+        .put("flameText", s.flameText)
+        .put("expireText", s.expireText)
+        .put("recoverDays", s.recoverDays)
+        .put("recoverNeedDays", s.recoverNeedDays)
+        .put("hasSpark", s.hasSpark)
+        .put("needsRenewal", s.needsRenewal)
+        .put("isGroup", s.isGroup)
+        .put("missCount", s.missCount)
+
+    /** 按 conversationId / 备注 / 昵称 / peerUid 查单个会话；找不到返回 found=false。 */
+    private fun sparkConversationJson(config: SparkConfig, query: String?): String {
+        val q = query?.trim().orEmpty()
+        fun hit(s: ConversationSnapshot): Boolean = q.isNotEmpty() && (
+            s.conversationId == q ||
+                s.peerUid == q ||
+                s.remark.contains(q, ignoreCase = true) ||
+                s.name.contains(q, ignoreCase = true)
+            )
+        val item = config.snapshots.firstOrNull(::hit)
+        return JSONObject()
+            .put("found", item != null)
+            .put("query", q)
+            .apply { if (item != null) put("conversation", snapshotJson(item)) }
+            .toString()
+    }
+
+    /** 宿主轨迹：最近 700 字简报、存活时间与唤醒日志，供 AI 判断“宿主有没有在跑”。 */
+    private fun sparkTraceJson(config: SparkConfig): String {
+        val now = System.currentTimeMillis()
+        return JSONObject()
+            .put("hostNote", config.hostNote.take(700))
+            .put("hostNoteAt", config.hostNoteAt)
+            .put("hostAliveAt", config.hostAliveAt)
+            .put("aliveAgoMs", if (config.hostAliveAt > 0) now - config.hostAliveAt else -1L)
+            .put("wakeLog", config.wakeLog.take(1000))
+            .toString()
+    }
+
+    /** 模拟 MCP 的 tools/list：告诉 AI 现在能只读哪些能力。 */
+    private fun sparkToolsJson(): String {
+        fun tool(name: String, desc: String, method: String) = JSONObject()
+            .put("name", name)
+            .put("description", desc)
+            .put("method", method)
+            .put("readOnly", true)
+        return JSONArray(
+            listOf(
+                tool("sparkSummary", "今日各状态计数 + 续火花规则 + 宿主简报", "sparkSummary"),
+                tool("sparkSnapshots", "全部会话的精简真实状态快照", "sparkSnapshots"),
+                tool("sparkConversation", "按 conversationId/备注/昵称查单个会话", "sparkConversation"),
+                tool("sparkTrace", "宿主轨迹、存活时间与唤醒日志（脱敏）", "sparkTrace"),
+                tool("readConfig", "读取完整配置（含文案/规则/发送记录）", "read"),
+                tool("listTools", "列出当前只读工具", "sparkListTools"),
+            ),
+        ).toString()
     }
 
     /**
@@ -311,6 +525,7 @@ class ConfigProvider : ContentProvider() {
     }
 
     private companion object {
+        const val HOST_PACKAGE = "com.ss.android.ugc.aweme"
         val HEX32 = Regex("[0-9a-f]{32}")
     }
 

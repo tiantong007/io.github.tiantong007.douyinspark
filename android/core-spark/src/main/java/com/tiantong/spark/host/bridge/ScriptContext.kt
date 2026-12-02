@@ -19,8 +19,8 @@ import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.script.EmptyResultException
 import com.tiantong.spark.app.script.SparkScriptEngine
 import com.tiantong.spark.host.im.ImBridge
-import com.tiantong.spark.app.config.EmojiCatalog
-import com.tiantong.spark.host.im.EmojiCatalog as HostEmojiCatalog
+import com.tiantong.spark.app.config.BuiltinEmojiCatalog
+import com.tiantong.spark.host.im.HostEmojiCatalog
 import com.tiantong.spark.host.im.ImMsgBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -113,10 +113,11 @@ internal fun sendFlags(
     val candidate =
         when {
             id in config.forcedSkip -> false
-            isGroup -> forced
-            else -> forced || (spark?.optBoolean("hasSpark") == true && spark.optBoolean("needsRenewal"))
+            forced -> true
+            isGroup && config.renewRules.skipGroups -> false
+            else -> config.ruleAllowsSpark(spark, isGroup)
         }
-    val auto = candidate && !sentToday
+    val auto = candidate && !sentToday && config.inSendWindow()
     val manual = if (only.isNotEmpty()) id in only else candidate
     val manualRound = only.isNotEmpty() || ignoreSentToday
     val will = if (manualRound) manual && (ignoreSentToday || !sentToday) else auto
@@ -425,10 +426,10 @@ internal fun emojiContentFor(context: Context, name: String): String? {
     if (trimmed.isBlank()) return null
     val item = HostEmojiCatalog.items(context).firstOrNull { it.name == trimmed }
     if (item != null) {
-        val dynamic = EmojiCatalog.contentWithUrl(trimmed, item.staticUrl)
+        val dynamic = BuiltinEmojiCatalog.contentWithUrl(trimmed, item.staticUrl)
         if (dynamic != null) return dynamic
     }
-    return EmojiCatalog.content(trimmed)
+    return BuiltinEmojiCatalog.content(trimmed)
 }
 
 /**

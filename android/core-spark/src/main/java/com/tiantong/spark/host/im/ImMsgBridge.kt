@@ -164,6 +164,7 @@ object ImMsgBridge {
         text: String,
         quoteMessageId: Long,
         quoteNickname: String,
+        timeoutSec: Int = SEND_TIMEOUT_SEC.toInt(),
     ): String {
         if (conversationId.isBlank()) return errorJson("会话 ID 为空")
         if (text.isBlank()) return errorJson("消息内容为空")
@@ -269,7 +270,10 @@ object ImMsgBridge {
             // 5. 发送（异步长连接，等回调）
             val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
 
-            val listener = SendListener(Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()))
+            val listener = SendListener(
+                Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()),
+                timeoutSec.coerceIn(3, 120).toLong(),
+            )
             val sendMethod =
                 utils.javaClass.methods.firstOrNull {
                     it.name == "sendMessage" && it.parameterCount == 3
@@ -310,6 +314,7 @@ object ImMsgBridge {
     fun sendEmojiJson(
         conversationId: String,
         contentJson: String,
+        timeoutSec: Int = SEND_TIMEOUT_SEC.toInt(),
     ): String {
         if (conversationId.isBlank()) return errorJson("会话 ID 为空")
         if (contentJson.isBlank()) return errorJson("表情内容为空")
@@ -360,7 +365,10 @@ object ImMsgBridge {
 
             // 5. 发送
             val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
-            val listener = SendListener(Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()))
+            val listener = SendListener(
+                Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()),
+                timeoutSec.coerceIn(3, 120).toLong(),
+            )
             val sendMethod =
                 utils.javaClass.methods.firstOrNull { it.name == "sendMessage" && it.parameterCount == 3 }
                     ?: return errorJson("发送方法未找到")
@@ -450,6 +458,7 @@ object ImMsgBridge {
     /** 发送回调：onSuccess 携带发送后的 Message（含服务端 msgId），onFailure 带错误描述。 */
     private class SendListener(
         type: Class<*>,
+        private val timeoutSec: Long,
     ) {
         private val latch = java.util.concurrent.CountDownLatch(1)
 
@@ -482,8 +491,8 @@ object ImMsgBridge {
 
         /** 等待回调；超时/失败返回错误描述。 */
         fun await(): String? {
-            if (!latch.await(SEND_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)) {
-                return "发送回调超时（${SEND_TIMEOUT_SEC}s）"
+            if (!latch.await(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)) {
+                return "发送回调超时（${timeoutSec}s）"
             }
             return error
         }

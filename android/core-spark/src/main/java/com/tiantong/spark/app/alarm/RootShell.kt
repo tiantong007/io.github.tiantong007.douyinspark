@@ -44,9 +44,38 @@ internal object RootShell {
      */
     fun monkeyLaunch(pkg: String): DailyAlarm.LaunchMethod? {
         if (!hasRoot()) return null
-        val out = exec("/system/bin/monkey -p $pkg -c android.intent.category.LAUNCHER 1")
-            ?: return null
+        val out = monkeyInject(pkg) ?: return null
         return if (out.contains("Events injected")) DailyAlarm.LaunchMethod.MONKEY else null
+    }
+
+    /**
+     * MIUI 的 `monkey` 在注入启动事件时会把系统的「方向锁定」关掉
+     * （实测 accelerometer_rotation 从 0 变 1）。这是 monkey 自身行为，
+     * 不是业务代码改的；不恢复的话用户会看到屏幕方向锁定一直被取消。
+     *
+     * 这里在 monkey 前记下 accelerometer_rotation / user_rotation，执行后原样写回。
+     * 只用 root 的 settings 命令，不依赖 App 权限。
+     */
+    private fun monkeyInject(pkg: String): String? {
+        val lock = readRotationLock()
+        return try {
+            exec("/system/bin/monkey -p $pkg -c android.intent.category.LAUNCHER 1")
+        } finally {
+            restoreRotationLock(lock)
+        }
+    }
+
+    private data class RotationLock(val accelerometer: Int?, val user: Int?)
+
+    private fun readRotationLock(): RotationLock =
+        RotationLock(
+            exec("/system/bin/settings get system accelerometer_rotation")?.trim()?.toIntOrNull(),
+            exec("/system/bin/settings get system user_rotation")?.trim()?.toIntOrNull(),
+        )
+
+    private fun restoreRotationLock(lock: RotationLock) {
+        lock.accelerometer?.let { exec("/system/bin/settings put system accelerometer_rotation $it") }
+        lock.user?.let { exec("/system/bin/settings put system user_rotation $it") }
     }
 
     /**
@@ -86,7 +115,7 @@ internal object RootShell {
     /** 把某个包拉到前台（restore 用）。成功返回 true。 */
     fun launchPackage(pkg: String): Boolean {
         if (!hasRoot()) return false
-        val out = exec("/system/bin/monkey -p $pkg -c android.intent.category.LAUNCHER 1") ?: return false
+        val out = monkeyInject(pkg) ?: return false
         return out.contains("Events injected")
     }
 

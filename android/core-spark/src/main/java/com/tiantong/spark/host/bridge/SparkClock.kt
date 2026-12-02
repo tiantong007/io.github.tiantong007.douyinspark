@@ -19,8 +19,8 @@ import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.script.EmptyResultException
 import com.tiantong.spark.app.script.SparkScriptEngine
 import com.tiantong.spark.host.im.ImBridge
-import com.tiantong.spark.app.config.EmojiCatalog
-import com.tiantong.spark.host.im.EmojiCatalog as HostEmojiCatalog
+import com.tiantong.spark.app.config.BuiltinEmojiCatalog
+import com.tiantong.spark.host.im.HostEmojiCatalog
 import com.tiantong.spark.host.im.ImMsgBridge
 import org.json.JSONArray
 import org.json.JSONObject

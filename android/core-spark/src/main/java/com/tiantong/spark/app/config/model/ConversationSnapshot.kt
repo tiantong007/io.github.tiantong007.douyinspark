@@ -26,6 +26,9 @@ data class ConversationSnapshot(
 ) {
     val displayName: String get() = remark.ifBlank { name }
 
+    /** 火花状态分类，供筛选/统计使用；不改变真实状态本身。 */
+    fun kind(): SparkKind = SparkKind.of(hasSpark, state, stateText, expireText)
+
     /** 连续 [SparkConfig.HIDDEN_AFTER_MISSES] 次没出现：从会话列表里隐藏，但数据还留着。 */
     val isHidden: Boolean get() = missCount >= SparkConfig.HIDDEN_AFTER_MISSES
 }

@@ -3,6 +3,7 @@ agp = "9.2.1"
 libxposed-api = "102.0.0"
 rhino = "1.7.15"
 webkit = "1.12.1"
+junit = "4.13.2"
 
 [plugins]
 agp-app = { id = "com.android.application", version.ref = "agp" }
@@ -12,3 +13,4 @@ agp-library = { id = "com.android.library", version.ref = "agp" }
 libxposed-api = { group = "io.github.libxposed", name = "api", version.ref = "libxposed-api" }
 rhino = { group = "org.mozilla", name = "rhino", version.ref = "rhino" }
 webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }

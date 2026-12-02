@@ -17,13 +17,19 @@ object WakeLog {
     private const val MAX = 30
     private const val SEP = "|"
 
-    data class Entry(val at: Long, val method: DailyAlarm.LaunchMethod)
+    data class Entry(val at: Long, val method: DailyAlarm.LaunchMethod, val detail: String = "")
 
-    /** 记一条唤醒结果。写配置失败不影响主流程。 */
-    fun record(context: Context, method: DailyAlarm.LaunchMethod) {
+    /** 记一条唤醒结果。写配置失败不影响主流程；[detail] 记录免 root 失败原因。 */
+    fun record(
+        context: Context,
+        method: DailyAlarm.LaunchMethod,
+        detail: String = "",
+    ) {
         runCatching {
             ConfigStore.update(context) { c ->
-                val line = System.currentTimeMillis().toString() + SEP + method.name
+                val clean = detail.replace("|", "/").replace("\n", " ").take(120)
+                val line = System.currentTimeMillis().toString() + SEP + method.name +
+                    if (clean.isBlank()) "" else SEP + clean
                 val lines = (c.wakeLog.split('\n').filter { it.isNotBlank() } + line).takeLast(MAX)
                 c.copy(wakeLog = lines.joinToString("\n"))
             }
@@ -37,6 +43,6 @@ object WakeLog {
             val at = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val name = parts.getOrNull(1) ?: return@mapNotNull null
             val method = DailyAlarm.LaunchMethod.values().firstOrNull { it.name == name } ?: return@mapNotNull null
-            Entry(at, method)
+            Entry(at, method, parts.getOrNull(2).orEmpty())
         }
 }

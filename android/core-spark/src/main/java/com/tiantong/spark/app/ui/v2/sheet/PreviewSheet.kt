@@ -7,7 +7,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.tiantong.spark.app.config.ConfigStore
-import com.tiantong.spark.app.config.EmojiCatalog
+import com.tiantong.spark.app.config.BuiltinEmojiCatalog
 import com.tiantong.spark.app.config.EmojiImages
 import com.tiantong.spark.app.script.PreviewData
 import com.tiantong.spark.app.script.SparkScriptEngine

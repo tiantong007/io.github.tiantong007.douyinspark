@@ -44,8 +44,11 @@ object HostTrace {
         context: Context,
         text: String,
     ) {
-        lines += format.format(Date()) + "  " + text
+        lines += format.format(Date()) + "  " + redact(text)
         while (lines.size > MAX_LINES) lines.removeAt(0)
         ConfigClient.note(context, lines.joinToString("\n"), System.currentTimeMillis())
     }
+
+    /** 日志脱敏：把 7 位以上连续数字（会话 id / uid / 手机号）替换成 ***，避免隐私泄露。 */
+    private fun redact(text: String): String = text.replace(Regex("[0-9]{7,}"), "***")
 }

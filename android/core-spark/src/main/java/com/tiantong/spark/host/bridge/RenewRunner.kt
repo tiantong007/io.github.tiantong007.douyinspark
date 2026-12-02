@@ -19,8 +19,8 @@ import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.script.EmptyResultException
 import com.tiantong.spark.app.script.SparkScriptEngine
 import com.tiantong.spark.host.im.ImBridge
-import com.tiantong.spark.app.config.EmojiCatalog
-import com.tiantong.spark.host.im.EmojiCatalog as HostEmojiCatalog
+import com.tiantong.spark.app.config.BuiltinEmojiCatalog
+import com.tiantong.spark.host.im.HostEmojiCatalog
 import com.tiantong.spark.host.im.ImMsgBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -48,8 +48,8 @@ internal fun sendNowAndNotify(
 ) {
     wakeModule(context)
     val summary = runRenew(context, respectEnabled = false, only = targets.toSet(), ignoreSentToday = true)
-    // 发完把快照写回模块 App：不用打开 App 也能看到最新状态与已发记录
-    pushSnapshotToModule(context, attempts = 2)
+    // 发完把快照写回模块 App：不用打开 App 也能看到最新状态与已发记录；头像表情此时再同步
+    pushSnapshotToModule(context, attempts = 2, syncMedia = true)
     val line =
         if (summary.optBoolean("ok")) {
             val sent = summary.optJSONArray("sent")
@@ -174,16 +174,47 @@ internal fun runRenewLocked(
             // 手动点名：只发这些，不再看抖音判定与手动归属
             if (conversationId !in only) continue
         } else {
-            // cc 版：群聊与单聊同等参与自动续火花（不再要求先手动移入）
-            // 「需要续」来自抖音判定，可被管理界面的手动移动覆盖
+            // 「需要续」= 抖音真实状态 + 续火花规则，可被管理界面的手动移动覆盖
             if (conversationId in config.forcedSkip) continue
             val spark = conversation.optJSONObject("spark")
             val needsRenewal =
                 conversationId in config.forcedRenew ||
-                    (spark?.optBoolean("hasSpark") == true && spark.optBoolean("needsRenewal"))
+                    config.ruleAllowsSpark(spark, isGroup)
             if (!needsRenewal) continue
         }
         candidates += conversation
+    }
+    // 发送时段：自动轮只在允许的时段里发；手动点名不受限制。
+    if (only.isEmpty() && !config.inSendWindow()) {
+        HostTrace.add(context, "不在发送时段，跳过本轮")
+        com.tiantong.spark.core.DouToastHelper.show(context, "（不在发送时段，跳过）")
+        return JSONObject()
+            .put("ok", true)
+            .put("today", today)
+            .put("sent", sent)
+            .put("skipped", skipped)
+            .put("failed", failed)
+    }
+    // 每日上限：自动轮最多补足到 N 个（已发的继续算在名单里，只限制今天还没发的新增）。
+    if (only.isEmpty() && config.renewRules.dailyCap > 0) {
+        val sentTodayCount = config.sentDays.count { it.value == today }
+        var remaining = (config.renewRules.dailyCap - sentTodayCount).coerceAtLeast(0)
+        val sentRows = mutableListOf<JSONObject>()
+        val freshRows = mutableListOf<JSONObject>()
+        candidates.forEach { row ->
+            if (config.sentDays[row.optString("conversationId")] == today) sentRows += row else freshRows += row
+        }
+        // 优先保留火花天数大的会话
+        freshRows.sortByDescending { it.optJSONObject("spark")?.optInt("days") ?: 0 }
+        val kept = mutableListOf<JSONObject>()
+        kept += sentRows
+        for (row in freshRows) {
+            if (remaining <= 0) break
+            kept += row
+            remaining--
+        }
+        candidates.clear()
+        candidates += kept
     }
     HostTrace.add(context, "待续 ${candidates.size} 个")
     if (candidates.isEmpty()) {
@@ -229,6 +260,11 @@ internal fun runRenewLocked(
     // 第二遍：真正发送
     // 同一轮里同一个会话只发一次：IM 列表万一返回重复项，也不会发两条
     val sentThisRun = mutableSetOf<String>()
+    val sendTimeoutSec = config.renewRules.sendTimeoutSec.coerceIn(3, 120)
+    val maxConsecutiveFailures = config.renewRules.maxConsecutiveFailures.coerceAtLeast(0)
+    var consecutiveFailures = 0
+    var sendAttempts = 0
+    var abortedReason = ""
     for (conversation in candidates) {
         val isGroup = conversation.optBoolean("isGroup")
         val conversationId = conversation.optString("conversationId")
@@ -296,6 +332,12 @@ internal fun runRenewLocked(
         var allOk = true
         var firstReason = ""
         var lastMsgId = 0L
+        // 会话之间随机间隔，避免整点齐发被风控；第一发不等。
+        if (sendAttempts > 0) {
+            val gapMs = randomGapMs(config.renewRules.sendGapMinSec, config.renewRules.sendGapMaxSec)
+            if (gapMs > 0) Thread.sleep(gapMs)
+        }
+        sendAttempts++
         // 补发轮会要求「同一会话一次连发几条相同文案」，这里按段整组重复
         repeat(repeatCount.coerceAtLeast(1)) {
         segments.forEach { seg ->
@@ -303,7 +345,7 @@ internal fun runRenewLocked(
             val errorText: String
             if (seg.kind == "text") {
                 val outcome =
-                    runCatching { JSONObject(ImMsgBridge.sendTextJson(conversationId, seg.text, 0L, "")) }.getOrNull()
+                    runCatching { JSONObject(ImMsgBridge.sendTextJson(conversationId, seg.text, 0L, "", sendTimeoutSec)) }.getOrNull()
                 ok = outcome != null && outcome.optBoolean("ok")
                 errorText = outcome?.optString("error").orEmpty().ifBlank { "发送失败" }
                 if (ok) lastMsgId = outcome?.optLong("msgId") ?: lastMsgId
@@ -322,7 +364,7 @@ internal fun runRenewLocked(
                     )
                 } else {
                     val outcome =
-                        runCatching { JSONObject(ImMsgBridge.sendEmojiJson(conversationId, content)) }.getOrNull()
+                        runCatching { JSONObject(ImMsgBridge.sendEmojiJson(conversationId, content, sendTimeoutSec)) }.getOrNull()
                     ok = outcome != null && outcome.optBoolean("ok")
                     errorText = outcome?.optString("error").orEmpty().ifBlank { "表情发送失败" }
                     if (ok) lastMsgId = outcome?.optLong("msgId") ?: lastMsgId
@@ -364,8 +406,19 @@ internal fun runRenewLocked(
                     .put("segments", segResults),
             )
         }
+        if (success) {
+            consecutiveFailures = 0
+        } else {
+            consecutiveFailures++
+            if (maxConsecutiveFailures > 0 && consecutiveFailures >= maxConsecutiveFailures) {
+                abortedReason = "连续失败 $consecutiveFailures 次，已中止本轮"
+                HostTrace.add(context, abortedReason)
+                break
+            }
+        }
     }
 
+    if (abortedReason.isNotEmpty()) failed.put(JSONObject().put("aborted", abortedReason))
     applyScriptMutations(context, config, pendingSandbox, pendingSandboxDeletes, macroOps)
     val skippedCount = skipped.length()
     val sentCount = sent.length()
@@ -389,4 +442,15 @@ internal fun runRenewLocked(
         .put("sent", sent)
         .put("skipped", skipped)
         .put("failed", failed)
+}
+
+/** 返回 [minSec, maxSec] 内的随机毫秒；两端都为 0 时不等待。 */
+private fun randomGapMs(
+    minSec: Int,
+    maxSec: Int,
+): Long {
+    val min = minSec.coerceAtLeast(0)
+    val max = maxSec.coerceAtLeast(min)
+    if (max <= 0) return 0L
+    return kotlin.random.Random.nextLong(min * 1_000L, max * 1_000L + 1L)
 }

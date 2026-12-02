@@ -10,7 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.config.Hash
 import com.tiantong.spark.app.config.SparkConfig
-import com.tiantong.spark.app.config.EmojiCatalog
+import com.tiantong.spark.app.config.BuiltinEmojiCatalog
 import com.tiantong.spark.app.config.EmojiImages
 import com.tiantong.spark.app.config.model.ConversationTemplate
 import com.tiantong.spark.app.config.model.TemplateGroup

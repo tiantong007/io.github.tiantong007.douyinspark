@@ -27,7 +27,7 @@ object SettingsInjector {
     private const val COMMON_ITEM_VIEW = "com.bytedance.ies.dmt.ui.common.views.CommonItemView"
     private const val MODULE_ENTRY_TAG = "douyinsparkcc_settings_entry"
     private const val MODULE_PACKAGE = "io.github.tiantong007.douyinspark"
-    private const val DEFAULT_ICON_SIZE_PX = 48
+    private const val DEFAULT_ICON_SIZE_DP = 48
 
     /**
      * 定位宿主设置页的 onCreate 方法（hook 目标）。
@@ -175,15 +175,19 @@ object SettingsInjector {
                 }
             val moduleRes = context.packageManager.getResourcesForApplication(MODULE_PACKAGE)
             val drawable = moduleRes.getDrawable(R.drawable.ic_spark, null)
-            icon.setImageBitmap(drawableToBitmap(drawable))
+            icon.setImageBitmap(drawableToBitmap(drawable, context))
             icon.visibility = View.VISIBLE
         }.onFailure { ModLog.w("图标：设置失败 $it") }
     }
 
     /** 图标是竖长的矢量图，转成正方形位图并居中，避免在方形图标位里被拉伸。 */
-    private fun drawableToBitmap(drawable: Drawable): Bitmap {
-        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: DEFAULT_ICON_SIZE_PX
-        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: DEFAULT_ICON_SIZE_PX
+    private fun drawableToBitmap(
+        drawable: Drawable,
+        context: Context,
+    ): Bitmap {
+        val fallback = (DEFAULT_ICON_SIZE_DP * context.resources.displayMetrics.density).toInt()
+        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: fallback
+        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: fallback
         val size = maxOf(width, height)
         val left = (size - width) / 2
         val top = (size - height) / 2

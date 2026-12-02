@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     dy.js 运行时用的无障碍服务配置。
+
+     只开脚本真正需要的两项：
+     - canRetrieveWindowContent：读 UI 树（auto.root / 找控件）
+     - canPerformGestures：坐标点击 / 上滑（click(x,y) / swipe）
+     事件订阅压到最小，脚本是主动拉根节点，不靠事件驱动。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/spark_accessibility_desc"
+    android:notificationTimeout="100" />

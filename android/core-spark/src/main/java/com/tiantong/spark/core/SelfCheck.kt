@@ -24,9 +24,6 @@ object SelfCheck {
      */
     private const val RELEASE_CERT_SHA256 = "4cb51a34bd636ae60ed2bf518be4b30db937b94cc31b6b4d1b19fd971ccf156b"
 
-    /** APK 上限：超过这个大小说明读到的不是本模块的包，直接跳过，别把内存吃满。 */
-    private const val MAX_APK_BYTES = 64L * 1024 * 1024
-
     /** 模块自家 App 的包名前缀。 */
     private const val MODULE_PACKAGE_PREFIX = "io.github.tiantong007."
 
@@ -54,8 +51,8 @@ object SelfCheck {
             return
         }
         val file = File(path)
-        if (!file.isFile || file.length() <= 0 || file.length() > MAX_APK_BYTES) {
-            ModLog.w("自校验：APK 大小异常（${file.length()} B），跳过")
+        if (!file.isFile || file.length() <= 0) {
+            ModLog.w("自校验：APK 不存在或为空（${file.length()} B），跳过")
             return
         }
         val bytes = runCatching { file.readBytes() }.getOrNull()

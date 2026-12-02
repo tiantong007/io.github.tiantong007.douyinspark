@@ -40,7 +40,7 @@ class EmptyResultException(
  * 另外 [VAR_OBJ] 是模板/会话变量（`ctx.template.<名字>`，含固定的 `template` / `parent_template`）。
  */
 object SparkScriptEngine {
-    private const val TIMEOUT_MS = 2_000L
+    private const val TIMEOUT_MS = 5_000L
     private const val OBSERVER_THRESHOLD = 100_000
 
     /** 报错里显示的脚本名（Rhino 的 sourceName）。 */

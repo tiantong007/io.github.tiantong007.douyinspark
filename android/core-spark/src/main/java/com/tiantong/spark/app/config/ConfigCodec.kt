@@ -12,6 +12,7 @@ import com.tiantong.spark.app.config.model.ConversationSnapshot
 import com.tiantong.spark.app.config.model.SandboxVar
 
 object ConfigCodec {
+    private const val KEY_VERSION = "version"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_GROUPS = "groups"
     private const val KEY_CONVERSATIONS = "conversations"
@@ -19,6 +20,7 @@ object ConfigCodec {
     private const val KEY_SNAPSHOTS = "snapshots"
     private const val KEY_FORCED_RENEW = "forcedRenew"
     private const val KEY_FORCED_SKIP = "forcedSkip"
+    private const val KEY_RENEW_RULES = "renewRules"
     private const val KEY_HOST_NOTE = "hostNote"
     private const val KEY_HOST_NOTE_AT = "hostNoteAt"
     private const val KEY_HOST_ALIVE_AT = "hostAliveAt"
@@ -30,6 +32,7 @@ object ConfigCodec {
     private const val KEY_ALARM_MINUTE = "alarmMinute"
     private const val KEY_ALARM_ASKED = "alarmAsked"
     private const val KEY_CHECK_AT_ALARM_ONLY = "checkAtAlarmOnly"
+    private const val KEY_CHECK_WINDOW_MINUTES = "checkWindowMinutes"
     private const val KEY_AFTER_RUN_ACTION = "afterRunAction"
     private const val KEY_MUTE_DURING_RUN = "muteDuringRun"
     private const val KEY_RETRY_ENABLED = "retryEnabled"
@@ -155,7 +158,24 @@ object ConfigCodec {
             )
         }
 
+        val rules = JSONObject()
+            .put("enabled", config.renewRules.enabled)
+            .put("renewState2", config.renewRules.renewState2)
+            .put("renewState3", config.renewRules.renewState3)
+            .put("renewCanLight", config.renewRules.renewCanLight)
+            .put("minDays", config.renewRules.minDays)
+            .put("maxDays", config.renewRules.maxDays)
+            .put("skipGroups", config.renewRules.skipGroups)
+            .put("dailyCap", config.renewRules.dailyCap)
+            .put("windowStart", config.renewRules.windowStart)
+            .put("windowEnd", config.renewRules.windowEnd)
+            .put("sendGapMinSec", config.renewRules.sendGapMinSec)
+            .put("sendGapMaxSec", config.renewRules.sendGapMaxSec)
+            .put("maxConsecutiveFailures", config.renewRules.maxConsecutiveFailures)
+            .put("sendTimeoutSec", config.renewRules.sendTimeoutSec)
+
         return JSONObject()
+            .put(KEY_VERSION, config.version)
             .put(KEY_ENABLED, config.enabled)
             .put(KEY_GROUPS, groups)
             .put(KEY_CONVERSATIONS, conversations)
@@ -163,6 +183,7 @@ object ConfigCodec {
             .put(KEY_SNAPSHOTS, snapshots)
             .put(KEY_FORCED_RENEW, JSONArray(config.forcedRenew.toList()))
             .put(KEY_FORCED_SKIP, JSONArray(config.forcedSkip.toList()))
+            .put(KEY_RENEW_RULES, rules)
             .put(KEY_MACROS, macros)
             .put(KEY_FUNCTIONS, functions)
             .put(KEY_SANDBOX, sandbox)
@@ -177,6 +198,7 @@ object ConfigCodec {
             .put(KEY_ALARM_MINUTE, config.alarmMinute)
             .put(KEY_ALARM_ASKED, config.alarmAsked)
             .put(KEY_CHECK_AT_ALARM_ONLY, config.checkAtAlarmOnly)
+            .put(KEY_CHECK_WINDOW_MINUTES, config.checkWindowMinutes)
             .put(KEY_AFTER_RUN_ACTION, config.afterRunAction)
             .put(KEY_MUTE_DURING_RUN, config.muteDuringRun)
             .put(KEY_RETRY_ENABLED, config.retryEnabled)
@@ -314,7 +336,36 @@ object ConfigCodec {
             }
         }
 
+        val rulesObj = root.optJSONObject(KEY_RENEW_RULES)
+        val renewRules =
+            if (rulesObj == null) {
+                RenewRules()
+            } else {
+                RenewRules(
+                    enabled = rulesObj.optBoolean("enabled", true),
+                    renewState2 = rulesObj.optBoolean("renewState2", true),
+                    renewState3 = rulesObj.optBoolean("renewState3", true),
+                    renewCanLight = rulesObj.optBoolean("renewCanLight", false),
+                    minDays = rulesObj.optInt("minDays", 0),
+                    maxDays = rulesObj.optInt("maxDays", 0),
+                    skipGroups = rulesObj.optBoolean("skipGroups", false),
+                    dailyCap = rulesObj.optInt("dailyCap", 0),
+                    windowStart = rulesObj.optInt("windowStart", -1),
+                    windowEnd = rulesObj.optInt("windowEnd", -1),
+                    sendGapMinSec = rulesObj.optInt("sendGapMinSec", 3),
+                    sendGapMaxSec = rulesObj.optInt("sendGapMaxSec", 8),
+                    maxConsecutiveFailures = rulesObj.optInt("maxConsecutiveFailures", 2),
+                    sendTimeoutSec = rulesObj.optInt("sendTimeoutSec", 15),
+                )
+            }
+
+        val storedVersion = root.optInt(KEY_VERSION, 1)
+        // v1 → v2：旧配置的 dailyCap=0 其实是「当时还没有这个字段」的默认值，迁移成新的默认上限 50。
+        val migratedRules =
+            if (storedVersion < 2 && renewRules.dailyCap == 0) renewRules.copy(dailyCap = 50) else renewRules
+
         return SparkConfig(
+            version = 2,
             enabled = root.optBoolean(KEY_ENABLED),
             groups = groups,
             conversations = conversations,
@@ -322,6 +373,7 @@ object ConfigCodec {
             snapshots = snapshots,
             forcedRenew = root.readIdSet(KEY_FORCED_RENEW),
             forcedSkip = root.readIdSet(KEY_FORCED_SKIP),
+            renewRules = migratedRules,
             macros = macros,
             functions = functions,
             sandbox = sandbox,
@@ -336,6 +388,7 @@ object ConfigCodec {
             alarmMinute = root.optInt(KEY_ALARM_MINUTE, 0),
             alarmAsked = root.optBoolean(KEY_ALARM_ASKED),
             checkAtAlarmOnly = root.optBoolean(KEY_CHECK_AT_ALARM_ONLY, true),
+            checkWindowMinutes = root.optInt(KEY_CHECK_WINDOW_MINUTES, 10),
             afterRunAction = root.optString(KEY_AFTER_RUN_ACTION, "restore"),
             muteDuringRun = root.optBoolean(KEY_MUTE_DURING_RUN, true),
             retryEnabled = root.optBoolean(KEY_RETRY_ENABLED, false),

@@ -10,6 +10,7 @@ import com.tiantong.spark.app.ui.v2.comp.gradient
 import com.tiantong.spark.app.ui.v2.comp.shape
 import com.tiantong.spark.app.alarm.DailyAlarm
 import com.tiantong.spark.app.alarm.WakeLog
+import com.tiantong.spark.app.config.RenewRules
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
 import com.tiantong.spark.app.ui.v2.comp.card
@@ -33,6 +34,9 @@ import com.tiantong.spark.BuildConfig
 import com.tiantong.spark.app.ui.v2.comp.mono
 import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dpF
+import com.tiantong.spark.app.script.autojs.AutoJsApi
+import com.tiantong.spark.app.script.autojs.AutoJsRuntime
+import com.tiantong.spark.app.script.autojs.SparkAccessibilityService
 
 /**
  * 设置：顶部概览卡 + 四组（续火花 / 定时唤醒 / 数据与工具 / 关于），与网页原型同版式。
@@ -97,6 +101,21 @@ class SettingsScreen(private val shell: Shell) : PageView {
                             shell.state.update { it.copy(checkAtAlarmOnly = on) }
                         },
                     )
+                    if (config.checkAtAlarmOnly) {
+                        addView(ctx.divider())
+                        addView(
+                            ctx.settingRow(
+                                Tokens.Icon.REFRESH, "检查范围",
+                                "只在唤醒时间前 10 分钟到后 ${config.checkWindowMinutes} 分钟内检查；默认 10 分钟",
+                                "${config.checkWindowMinutes} 分钟",
+                                onClick = {
+                                    editInt("检查范围（分钟）", config.checkWindowMinutes, 1, 720) { v ->
+                                        shell.state.update { it.copy(checkWindowMinutes = v) }
+                                    }
+                                },
+                            ),
+                        )
+                    }
                     addView(ctx.divider())
                     addView(
                         ctx.settingRow(
@@ -183,6 +202,113 @@ class SettingsScreen(private val shell: Shell) : PageView {
             },
         )
 
+        // 续火花规则（只决定谁被自动续，不改真实状态）
+        val rules = config.renewRules
+        root.addView(secHead("续火花规则", "只决定哪些会话会被自动续，不改变抖音给出的真实状态；徽章永远显示真实状态。"))
+        root.addView(
+            ctx.card(8).apply {
+                addView(
+                    ctx.toggleRow("启用规则", "关掉回到抖音原始判定：有火花且今天没互动才续", rules.enabled) { on ->
+                        updRules { it.copy(enabled = on) }
+                    },
+                )
+                addView(groupGap())
+                addView(
+                    ctx.toggleRow("续「待续」", "今天还没互动、火苗变灰", rules.renewState2) { on ->
+                        updRules { it.copy(renewState2 = on) }
+                    },
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.toggleRow("续「待重燃」", "火苗已断、显示 N 天后消失，窗口内连续互发可救回", rules.renewState3) { on ->
+                        updRules { it.copy(renewState3 = on) }
+                    },
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.toggleRow("点亮「可点亮」", "没有火花但抖音给了可点亮入口，发一条重新开火", rules.renewCanLight) { on ->
+                        updRules { it.copy(renewCanLight = on) }
+                    },
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.toggleRow("跳过群聊", "群聊不参与自动续火花", rules.skipGroups) { on ->
+                        updRules { it.copy(skipGroups = on) }
+                    },
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.FIRE, "火花最少天数", "只续火花天数 ≥ 这个值的会话，0 = 不限",
+                        if (rules.minDays <= 0) "不限" else "≥ ${rules.minDays} 天",
+                        onClick = { editInt("火花最少天数（0 = 不限）", rules.minDays, 0, 9999) { v -> updRules { it.copy(minDays = v) } } },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.FIRE, "火花最多天数", "只续火花天数 ≤ 这个值的会话，0 = 不限",
+                        if (rules.maxDays <= 0) "不限" else "≤ ${rules.maxDays} 天",
+                        onClick = { editInt("火花最多天数（0 = 不限）", rules.maxDays, 0, 9999) { v -> updRules { it.copy(maxDays = v) } } },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.REFRESH, "每日上限", "每天最多自动续几个人，0 = 不限",
+                        if (rules.dailyCap <= 0) "不限" else "${rules.dailyCap} 人/天",
+                        onClick = { editInt("每日最多自动续几个人（0 = 不限）", rules.dailyCap, 0, 500) { v -> updRules { it.copy(dailyCap = v) } } },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.REFRESH, "发送时段", "只在这个时间段里自动续火花，默认全天",
+                        formatWindow(rules.windowStart, rules.windowEnd),
+                        onClick = { pickRenewWindow() },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.REFRESH, "发送间隔", "两条会话之间随机等待，避免整点齐发被风控",
+                        "${rules.sendGapMinSec}–${rules.sendGapMaxSec} 秒",
+                        onClick = {
+                            editInt("发送间隔下限（秒）", rules.sendGapMinSec, 0, 120) { min ->
+                                editInt("发送间隔上限（秒）", rules.sendGapMaxSec.coerceAtLeast(min), 0, 120) { max ->
+                                    updRules { it.copy(sendGapMinSec = min, sendGapMaxSec = max.coerceAtLeast(min)) }
+                                }
+                            }
+                        },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.REFRESH, "连续失败上限", "连续发送失败达到这个数就中止本轮；0 = 不中止",
+                        if (rules.maxConsecutiveFailures <= 0) "不中止" else "${rules.maxConsecutiveFailures} 次",
+                        onClick = {
+                            editInt("连续失败几次中止本轮（0 = 不中止）", rules.maxConsecutiveFailures, 0, 20) { v ->
+                                updRules { it.copy(maxConsecutiveFailures = v) }
+                            }
+                        },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.REFRESH, "单条发送超时", "等待抖音发送回调的最长时间",
+                        "${rules.sendTimeoutSec} 秒",
+                        onClick = {
+                            editInt("单条发送超时（秒）", rules.sendTimeoutSec, 3, 120) { v ->
+                                updRules { it.copy(sendTimeoutSec = v) }
+                            }
+                        },
+                    ),
+                )
+            },
+        )
+
         // 数据与工具
         root.addView(secHead("数据与工具"))
         root.addView(
@@ -198,6 +324,42 @@ class SettingsScreen(private val shell: Shell) : PageView {
                     ctx.settingRow(
                         Tokens.Icon.SHIELD, "系统诊断", "安装包自校验", "正常",
                         onClick = { showSelfCheck() },
+                    ),
+                )
+            },
+        )
+
+        // 脚本（实验）
+        root.addView(secHead("脚本（实验）", "在模块内跑 Auto.js 脚本（dy.js）。需先开无障碍权限，只在本地跑、零联网。"))
+        root.addView(
+            ctx.card(8).apply {
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.REFRESH, "环境自检", "跑 smoke.js，验证 Rhino 与文件/线程/无障碍桥", "运行",
+                        onClick = { runScript("scripts/smoke.js") },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.REFRESH, "运行 dy.js", "抖音自动互动脚本（需无障碍服务已开启）", "运行",
+                        onClick = { runScript("scripts/dy.js") },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.BOOK, "脚本日志", "最近一次脚本运行的输出", "查看",
+                        onClick = { showScriptLog() },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        Tokens.Icon.SHIELD, "无障碍权限",
+                        if (SparkAccessibilityService.INSTANCE != null) "已连接" else "未开启，点击类操作会失败",
+                        "去设置",
+                        onClick = { openSys(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     ),
                 )
             },
@@ -246,6 +408,47 @@ class SettingsScreen(private val shell: Shell) : PageView {
         )
 
         root.addView(android.view.View(ctx), ctx.lp(MATCH, 28))
+    }
+
+    // ── 脚本（实验）─────────────────────────────────────────────
+    private var scriptApi: AutoJsApi? = null
+    private val scriptLog = java.lang.StringBuilder()
+
+    /** 在模块内启动一段 Auto.js 脚本（assets/scripts/ 下）。 */
+    private fun runScript(asset: String) {
+        scriptLog.setLength(0)
+        appendScriptLog("[启动] $asset")
+        if (SparkAccessibilityService.INSTANCE == null) {
+            appendScriptLog("[提示] 无障碍未开启，点击/滑动类操作会失败；请先到系统设置授予无障碍")
+        }
+        val api = scriptApi ?: AutoJsApi(ctx).also { scriptApi = it }
+        try {
+            AutoJsRuntime.runAsset(ctx, api, asset) { line -> appendScriptLog(line) }
+            android.widget.Toast.makeText(ctx, "已启动：$asset（可在「脚本日志」查看）", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+            appendScriptLog("[错误] " + (t.message ?: t.javaClass.simpleName))
+            android.widget.Toast.makeText(ctx, "启动失败：" + (t.message ?: "未知错误"), android.widget.Toast.LENGTH_LONG).show()
+        }
+        shell.rebuild()
+    }
+
+    private fun appendScriptLog(line: String) {
+        scriptLog.append(line).append('\n')
+        android.util.Log.i("SparkScript", line)
+    }
+
+    private fun showScriptLog() {
+        val txt = if (scriptLog.isEmpty()) "（还没有运行记录）" else scriptLog.toString()
+        val body = ctx.text(txt, 11.5f, Tokens.INK).apply { setTextIsSelectable(true) }
+        val sv = android.widget.ScrollView(ctx).apply {
+            setPadding(ctx.dp(16), ctx.dp(8), ctx.dp(16), ctx.dp(8))
+            addView(body)
+        }
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle("脚本日志")
+            .setView(sv)
+            .setPositiveButton("知道了", null)
+            .show()
     }
 
     /** 设置页顶部深色概览卡：自动续火花状态 + 每天几点唤醒 + 调度兜底 + 只在设定时间。 */
@@ -410,6 +613,63 @@ class SettingsScreen(private val shell: Shell) : PageView {
             .show()
     }
 
+    private fun updRules(block: (RenewRules) -> RenewRules) {
+        shell.state.update { it.copy(renewRules = block(it.renewRules)) }
+    }
+
+    private fun formatWindow(start: Int, end: Int): String =
+        if (start < 0 || end < 0) {
+            "不限（全天）"
+        } else {
+            formatTime(start / 60, start % 60) + " – " + formatTime(end / 60, end % 60)
+        }
+
+    /** 先选开始、再选结束；任一步点「不限」= 取消时段限制。 */
+    private fun pickRenewWindow() {
+        val rules = shell.state.config.renewRules
+        val sh = if (rules.windowStart < 0) 8 else rules.windowStart / 60
+        val sm = if (rules.windowStart < 0) 0 else rules.windowStart % 60
+        runCatching {
+            val startDialog =
+                TimePickerDialog(
+                    shell.activity,
+                    { _, h, m ->
+                        val start = h * 60 + m
+                        val endDialog =
+                            TimePickerDialog(
+                                shell.activity,
+                                { _, eh, em ->
+                                    val end = eh * 60 + em
+                                    updRules { it.copy(windowStart = start, windowEnd = end) }
+                                    shell.rebuild()
+                                    ctx.tip("发送时段 ${formatWindow(start, end)}")
+                                },
+                                if (rules.windowEnd < 0) 23 else rules.windowEnd / 60,
+                                if (rules.windowEnd < 0) 59 else rules.windowEnd % 60,
+                                true,
+                            )
+                        endDialog.setTitle("结束时间")
+                        endDialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "不限") { _, _ ->
+                            updRules { it.copy(windowStart = -1, windowEnd = -1) }
+                            shell.rebuild()
+                            ctx.tip("发送时段不限（全天）")
+                        }
+                        endDialog.show()
+                    },
+                    sh,
+                    sm,
+                    true,
+                )
+            startDialog.setTitle("开始时间")
+            startDialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "不限") { _, _ ->
+                updRules { it.copy(windowStart = -1, windowEnd = -1) }
+                shell.rebuild()
+                ctx.tip("发送时段不限（全天）")
+            }
+            startDialog.show()
+        }.onFailure { ctx.tip("无法打开时间选择") }
+    }
+
     // ── 定时唤醒：权限检测与唤醒日志 ─────────────────────────────────
 
     private fun exactAlarmOk(): Boolean =
@@ -500,7 +760,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
                     DailyAlarm.LaunchMethod.PRELOAD -> "免 root（preload）"
                     DailyAlarm.LaunchMethod.MONKEY -> "root + monkey"
                     DailyAlarm.LaunchMethod.FAILED -> "失败"
-                }
+                } + if (e.detail.isNotBlank()) " · ${e.detail}" else ""
             }
         }
         com.tiantong.spark.app.ui.v2.comp.Sheet.open(shell.activity, "唤醒日志") { b ->

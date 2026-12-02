@@ -51,7 +51,7 @@ object EmojiImages {
                 for (i in 0 until arr.length()) arr.optString(i)?.takeIf { it.isNotBlank() }?.let { out += it }
             }
         }
-        com.tiantong.spark.app.config.EmojiCatalog.names().forEach { out += it }
+        com.tiantong.spark.app.config.BuiltinEmojiCatalog.names().forEach { out += it }
         return out.toList()
     }
 

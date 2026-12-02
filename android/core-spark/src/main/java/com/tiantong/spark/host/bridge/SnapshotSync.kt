@@ -19,8 +19,8 @@ import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.script.EmptyResultException
 import com.tiantong.spark.app.script.SparkScriptEngine
 import com.tiantong.spark.host.im.ImBridge
-import com.tiantong.spark.app.config.EmojiCatalog
-import com.tiantong.spark.host.im.EmojiCatalog as HostEmojiCatalog
+import com.tiantong.spark.app.config.BuiltinEmojiCatalog
+import com.tiantong.spark.host.im.HostEmojiCatalog
 import com.tiantong.spark.host.im.ImMsgBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -50,7 +50,7 @@ private var refreshReceiver: BroadcastReceiver? = null
  * 注意：它**不会**自动生效——没写文案的会话一律不发。
  */
 
-fun refreshSnapshot(context: Context, light: Boolean = false): RefreshOutcome {
+fun refreshSnapshot(context: Context, light: Boolean = false, syncMedia: Boolean = false): RefreshOutcome {
     val fetched = fetchConversations(light)
     val conversations = fetched.conversations ?: return RefreshOutcome(false, fetched.error)
     if (conversations.length() == 0) return RefreshOutcome(false, "IM 会话列表为空（还没加载完）")
@@ -71,6 +71,8 @@ fun refreshSnapshot(context: Context, light: Boolean = false): RefreshOutcome {
                 stateText = spark?.optString("stateText") ?: "",
                 recoverDays = spark?.optInt("recoverDays") ?: 0,
                 recoverNeedDays = spark?.optInt("recoverNeedDays") ?: 0,
+                flameText = spark?.optString("flameText") ?: "",
+                expireText = spark?.optString("expireText") ?: "",
                 hasSpark = spark?.optBoolean("hasSpark") == true,
                 needsRenewal = spark?.optBoolean("needsRenewal") == true,
                 isGroup = conversation.optBoolean("isGroup"),
@@ -80,21 +82,23 @@ fun refreshSnapshot(context: Context, light: Boolean = false): RefreshOutcome {
     traceConversations(context, fetched)
     val written = ConfigClient.putSnapshots(context, snapshots)
     if (!written) return RefreshOutcome(false, "快照写入配置失败（跨进程通道不可用）")
-    // 顺带把头像推过去：模块不申请 INTERNET，只能用抖音已经缓存好的图片。
-    // 失败不影响快照（拿不到就显示首字占位图），所以不改变 RefreshOutcome。
-    runCatching {
-        // 群聊没有 peerUid，退回用 conversationId 当 key（模块侧 AvatarLoader 用同一规则）
-        AvatarCache.sync(
-            context,
-            snapshots
-                .map { it.peerUid.ifBlank { it.conversationId } to it.avatar }
-                .filter { it.first.isNotBlank() && it.second.isNotBlank() },
-        )
-    }.onFailure { ModLog.w("头像同步失败", it) }
-    // 顺带把互动表情图也推过去（同样由宿主下载），预览页才能显示真实表情图。
-    runCatching {
-        EmojiImageCache.sync(context, HostEmojiCatalog.items(context).map { it.name to it.staticUrl })
-    }.onFailure { ModLog.w("表情图同步失败", it) }
+    // 头像 / 表情属于「展示缓存」，只在续火花完成后的第二次同步里做；
+    // 首次刷新（任务前探测）不下载图片，避免 8s×N 串行拖慢发送。
+    if (syncMedia) {
+        runCatching {
+            // 群聊没有 peerUid，退回用 conversationId 当 key（模块侧 AvatarLoader 用同一规则）
+            AvatarCache.sync(
+                context,
+                snapshots
+                    .map { it.peerUid.ifBlank { it.conversationId } to it.avatar }
+                    .filter { it.first.isNotBlank() && it.second.isNotBlank() },
+            )
+        }.onFailure { ModLog.w("头像同步失败", it) }
+        // 顺带把互动表情图也推过去（同样由宿主下载），预览页才能显示真实表情图。
+        runCatching {
+            EmojiImageCache.sync(context, HostEmojiCatalog.items(context).map { it.name to it.staticUrl })
+        }.onFailure { ModLog.w("表情图同步失败", it) }
+    }
     // 快照落盘后按保留策略清理：不在已选目标里的会话，模板与发送记录按 30 天宽限期清掉
     ConfigClient.prune(context, now)
     return RefreshOutcome(true, "${snapshots.size} 个会话")
@@ -161,7 +165,7 @@ fun installRefreshReceiver(context: Context) {
 
 internal fun refreshAndNotify(context: Context) {
     wakeModule(context)
-    val outcome = refreshSnapshot(context)
+    val outcome = refreshSnapshot(context, syncMedia = true)
     HostTrace.add(context, if (outcome.ok) "手动刷新成功：${outcome.detail}" else "手动刷新失败：${outcome.detail}")
     if (!outcome.ok) return
     runCatching { context.sendBroadcast(Intent(ConfigContract.ACTION_SNAPSHOT_UPDATED)) }
@@ -216,11 +220,12 @@ internal fun pushSnapshotIfStale(context: Context) {
 internal fun pushSnapshotToModule(
     context: Context,
     attempts: Int = 6,
+    syncMedia: Boolean = false,
 ): Boolean {
     wakeModule(context)
     var attempt = 0
     while (true) {
-        val outcome = refreshSnapshot(context)
+        val outcome = refreshSnapshot(context, syncMedia = syncMedia)
         if (outcome.ok) {
             HostTrace.add(context, "快照已同步到 App：${outcome.detail}")
             return true

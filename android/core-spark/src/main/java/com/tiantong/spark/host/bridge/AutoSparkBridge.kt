@@ -19,8 +19,8 @@ import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.script.EmptyResultException
 import com.tiantong.spark.app.script.SparkScriptEngine
 import com.tiantong.spark.host.im.ImBridge
-import com.tiantong.spark.app.config.EmojiCatalog
-import com.tiantong.spark.host.im.EmojiCatalog as HostEmojiCatalog
+import com.tiantong.spark.app.config.BuiltinEmojiCatalog
+import com.tiantong.spark.host.im.HostEmojiCatalog
 import com.tiantong.spark.host.im.ImMsgBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -90,7 +90,7 @@ internal fun markRunDay(
     runCatching { lastRunFile(context).writeText(day) }
 }
 
-/** 闹钟时间窗：设定点前 10 分钟到后 6 小时，命中就算「现在是该检查的时候」。 */
+/** 闹钟时间窗：设定点前 10 分钟到后 [SparkConfig.checkWindowMinutes] 分钟，命中就算「现在是该检查的时候」。 */
 
 internal fun shouldCheckNow(context: Context): Boolean {
     val config = ConfigClient.read(context) ?: return true
@@ -104,7 +104,8 @@ internal fun shouldCheckNow(context: Context): Boolean {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
     val diff = System.currentTimeMillis() - target
-    return diff >= -ALARM_WINDOW_BEFORE_MS && diff <= ALARM_WINDOW_AFTER_MS
+    val windowAfterMs = config.checkWindowMinutes.coerceIn(1, 24 * 60).toLong() * 60_000L
+    return diff >= -ALARM_WINDOW_BEFORE_MS && diff <= windowAfterMs
 }
 
 /**
@@ -201,8 +202,8 @@ private fun autoRunIfDayChanged(context: Context) {
             val sent = summary.optJSONArray("sent")?.length() ?: 0
             HostTrace.add(context, "跨天补跑完成：已发 $sent 个")
         }
-        // 发完再刷一次：状态 / 已发记录都变了
-        pushSnapshotToModule(context, attempts = 2)
+        // 发完再刷一次：状态 / 已发记录都变了；头像表情在续完火花后同步，不阻塞发送
+        pushSnapshotToModule(context, attempts = 2, syncMedia = true)
     } catch (error: Throwable) {
         ModLog.e("跨天补跑失败", error)
     } finally {

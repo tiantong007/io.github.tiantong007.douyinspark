@@ -8,8 +8,67 @@ import com.tiantong.spark.app.config.model.TemplateGroup
 import com.tiantong.spark.app.config.model.TemplateSource
 import com.tiantong.spark.app.config.model.TemplateVar
 import com.tiantong.spark.app.config.model.UserFunction
+import org.json.JSONObject
+import java.util.Calendar
+
+/**
+ * 续火花规则：只决定「谁会被自动续」，不改变抖音给出的真实状态。
+ *
+ * 状态永远来自抖音的时间轴：1 已燃 / 2 待续 / 3 待重燃（N 天后消失）/ 可点亮 / 无火花。
+ * 这里的开关只是把某一类状态纳入或排除出自动发送名单，徽章仍显示真实状态。
+ */
+data class RenewRules(
+    /** 规则总开关。关掉 = 回到抖音原始判定：有火花且今天没互动才续。 */
+    val enabled: Boolean = true,
+    /** 续「待续」：今天还没互动、火苗变灰。 */
+    val renewState2: Boolean = true,
+    /** 续「待重燃」：火苗已断、显示 N 天后消失，在恢复窗口内连续互发可救回。 */
+    val renewState3: Boolean = true,
+    /** 点亮「可点亮」：没有火花，但抖音给了可点亮入口，发一条重新开火。 */
+    val renewCanLight: Boolean = false,
+    /** 火花天数下限（0 = 不限）。 */
+    val minDays: Int = 0,
+    /** 火花天数上限（0 = 不限）。 */
+    val maxDays: Int = 0,
+    /** 群聊不参与自动续火花。 */
+    val skipGroups: Boolean = false,
+    /** 每天最多自动续几个会话（0 = 不限）。默认 50，防止首次一次发太多触发风控。 */
+    val dailyCap: Int = 50,
+    /** 发送时段起点（当天分钟数，-1 = 不限）。 */
+    val windowStart: Int = -1,
+    /** 发送时段终点（当天分钟数，-1 = 不限）。 */
+    val windowEnd: Int = -1,
+    /** 两条会话之间的随机发送间隔下限（秒），0 = 不等待。 */
+    val sendGapMinSec: Int = 3,
+    /** 两条会话之间的随机发送间隔上限（秒），0 = 不等待。 */
+    val sendGapMaxSec: Int = 8,
+    /** 连续发送失败达到这个数就中止本轮，避免风控雪崩；0 = 不中止。 */
+    val maxConsecutiveFailures: Int = 2,
+    /** 单条消息等待发送回调的超时（秒）。 */
+    val sendTimeoutSec: Int = 15,
+) {
+    /** 某个「当天分钟数」是否落在发送时段里；未设置时段视为全天。 */
+    fun inWindow(minuteOfDay: Int): Boolean {
+        if (windowStart < 0 || windowEnd < 0) return true
+        if (windowStart == windowEnd) return true
+        return if (windowStart < windowEnd) {
+            minuteOfDay in windowStart until windowEnd
+        } else {
+            minuteOfDay >= windowStart || minuteOfDay < windowEnd
+        }
+    }
+
+    /** 火花天数是否落在允许范围内。 */
+    fun dayAllowed(days: Int): Boolean {
+        if (minDays > 0 && days < minDays) return false
+        if (maxDays > 0 && days > maxDays) return false
+        return true
+    }
+}
 
 data class SparkConfig(
+    /** 配置 schema 版本。未来字段改语义时靠它做迁移，避免旧 JSON 被当成默认值静默丢数据。 */
+    val version: Int = 2,
     val enabled: Boolean = false,
     val groups: List<TemplateGroup> = emptyList(),
     val conversations: List<ConversationTemplate> = emptyList(),
@@ -19,6 +78,8 @@ data class SparkConfig(
     val forcedRenew: Set<String> = emptySet(),
     /** 手动移入「无需续火花」的会话（覆盖抖音侧判定）。 */
     val forcedSkip: Set<String> = emptySet(),
+    /** 续火花规则：只决定谁被自动续，不改变真实状态。 */
+    val renewRules: RenewRules = RenewRules(),
     /** 宏：可挂到多个模板 / 会话上的独立小脚本，在模板脚本之后执行。 */
     val macros: List<MacroScript> = emptyList(),
     /** 自定义函数：执行前注入成 `ctx.functions.<名字>`。 */
@@ -60,6 +121,13 @@ data class SparkConfig(
      * 没设闹钟时间时该开关不生效（否则会永远不检查）。
      */
     val checkAtAlarmOnly: Boolean = true,
+    /**
+     * 「只在设定时间检查」的检查窗口（分钟）。
+     *
+     * 语义：从唤醒时间前 10 分钟，到唤醒时间后 N 分钟内才允许检查/补跑。
+     * 默认 10 分钟；旧实现固定 6 小时，导致用户设 00:00、白天打开抖音仍会补跑。
+     */
+    val checkWindowMinutes: Int = 10,
     /** 任务跑完后的收尾：restore=回到运行前的应用 / kill=关闭抖音 / keep=保持不动。 */
     val afterRunAction: String = "restore",
     /** 运行期间把媒体 / 铃声 / 通知音量降到 0，跑完恢复原音量。 */
@@ -100,13 +168,78 @@ data class SparkConfig(
     /** 会话的继承来源键：null = 未写文案，[BUILTIN_BLANK] = 空白，其余为模板 id。 */
     fun inheritKey(conversationId: String): String? = conversation(conversationId)?.inheritFrom
 
-    /** 是否列入「需要续火花」：抖音侧「今天还没互动」（火苗灰 / 待重燃），可被手动移动覆盖。 */
+    /**
+     * 规则是否把这个会话纳入「自动发送名单」（不看今天有没有发过）。
+     *
+     * 已燃（state=1）永远保留在名单里 —— 今天已经互动过，明天照样要续；
+     * 待续 / 待重燃 / 可点亮按规则开关；再套上火花天数区间与群聊开关。
+     * 规则总开关关掉时，退回抖音原始口径：有火花才算名单。
+     */
+    fun ruleEligible(snapshot: ConversationSnapshot): Boolean {
+        if (!renewRules.enabled) return snapshot.hasSpark
+        if (snapshot.isGroup && renewRules.skipGroups) return false
+        val byState =
+            when {
+                snapshot.state == 1 -> true
+                snapshot.state == 2 -> renewRules.renewState2
+                snapshot.state == 3 -> renewRules.renewState3
+                snapshot.stateText == "可点亮" -> renewRules.renewCanLight
+                else -> snapshot.hasSpark
+            }
+        if (!byState) return false
+        return snapshot.days <= 0 || renewRules.dayAllowed(snapshot.days)
+    }
+
+    /** 是否列入「需要续火花」（今天该发）：抖音真实状态 + 续火花规则，可被手动移动覆盖。 */
     fun needsRenewal(snapshot: ConversationSnapshot): Boolean =
         when (snapshot.conversationId) {
             in forcedRenew -> true
             in forcedSkip -> false
-            else -> snapshot.hasSpark && snapshot.needsRenewal
+            else -> {
+                if (!renewRules.enabled) {
+                    snapshot.hasSpark && snapshot.needsRenewal
+                } else {
+                    val byState =
+                        when {
+                            snapshot.state == 2 -> renewRules.renewState2
+                            snapshot.state == 3 -> renewRules.renewState3
+                            snapshot.stateText == "可点亮" -> renewRules.renewCanLight
+                            else -> snapshot.hasSpark && snapshot.needsRenewal
+                        }
+                    byState &&
+                        !(snapshot.isGroup && renewRules.skipGroups) &&
+                        (snapshot.days <= 0 || renewRules.dayAllowed(snapshot.days))
+                }
+            }
         }
+
+    /**
+     * 宿主侧只拿得到原始 spark JSON（脚本预演 / 自动轮候选）时，用同一套规则判定。
+     * 与 [needsRenewal] 的区别：这里只回答「今天该不该发」，不看 forced 归属。
+     */
+    fun ruleAllowsSpark(spark: JSONObject?, isGroup: Boolean): Boolean {
+        val hasSpark = spark?.optBoolean("hasSpark") == true
+        if (!renewRules.enabled) return hasSpark && spark?.optBoolean("needsRenewal") == true
+        if (isGroup && renewRules.skipGroups) return false
+        val state = spark?.optInt("state", -1) ?: -1
+        val stateText = spark?.optString("stateText") ?: ""
+        val days = spark?.optInt("days") ?: 0
+        val byState =
+            when {
+                state == 2 -> renewRules.renewState2
+                state == 3 -> renewRules.renewState3
+                stateText == "可点亮" -> renewRules.renewCanLight
+                else -> hasSpark && spark?.optBoolean("needsRenewal") == true
+            }
+        if (!byState) return false
+        return days <= 0 || renewRules.dayAllowed(days)
+    }
+
+    /** 当前时刻是否在允许发送的时段里。 */
+    fun inSendWindow(): Boolean {
+        val cal = Calendar.getInstance()
+        return renewRules.inWindow(cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
+    }
 
     /**
      * 合并一次会话扫描结果，而不是整份替换。
@@ -326,7 +459,7 @@ data class SparkConfig(
         const val SNAPSHOT_GRACE_MS = 30L * 24 * 60 * 60 * 1000
 
         /** 连续这么多次扫描没出现，会话就从列表里隐藏（数据保留到 [SNAPSHOT_GRACE_MS]）。 */
-        const val HIDDEN_AFTER_MISSES = 3
+        const val HIDDEN_AFTER_MISSES = 5
 
         /** 内置模板作为继承来源时的 id 前缀（内置模板不在 groups 里，用前缀区分）。 */
         const val BUILTIN_PREFIX = "builtin:"

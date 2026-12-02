@@ -50,27 +50,36 @@ class AlarmReceiver : BroadcastReceiver() {
         // 静音（可选）
         if (config.muteDuringRun) VolumeGuard.mute(app)
 
-        holdProcess(app)
+        val budgetMs = estimateBudgetMs(config)
+        holdProcess(app, budgetMs)
         val baseline = RootShell.modifiedAt(DAY_FILE)
         val method = DailyAlarm.launchDouyin(app)
-        WakeLog.record(app, method)
+        WakeLog.record(app, method, DailyAlarm.lastPreloadError.orEmpty())
         Log.i(TAG, "闹钟触发(isRetry=$isRetry)：拉起抖音 $method，基线 mtime=$baseline")
         if (method == DailyAlarm.LaunchMethod.FAILED) {
             if (config.muteDuringRun) VolumeGuard.restore(app)
             return
         }
-        watchAndClose(app, baseline, config, prevPkg, wasAwake)
+        watchAndClose(app, baseline, config, prevPkg, wasAwake, budgetMs)
+    }
+
+    /** 按候选会话数动态估算本轮预算：每条 20s + 60s 冷启动余量，夹在 3–15 分钟。 */
+    private fun estimateBudgetMs(config: SparkConfig): Long {
+        val candidates = config.snapshots.count { !it.isHidden && config.needsRenewal(it) }
+            .coerceAtLeast(1)
+        return (candidates * PER_CONVERSATION_MS + STARTUP_ALLOWANCE_MS)
+            .coerceIn(MIN_BUDGET_MS, MAX_BUDGET_MS)
     }
 
     /** 申请带超时的 WakeLock，覆盖「抖音冷启动 → IM 就绪 → 发送」这段。 */
-    private fun holdProcess(context: Context) {
+    private fun holdProcess(context: Context, budgetMs: Long) {
         runCatching {
             val manager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
             manager
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "douyinspark:alarm")
                 .apply {
                     setReferenceCounted(false)
-                    acquire(WATCH_TIMEOUT_MS)
+                    acquire(budgetMs)
                 }
         }
     }
@@ -85,10 +94,11 @@ class AlarmReceiver : BroadcastReceiver() {
         config: SparkConfig,
         prevPkg: String?,
         wasAwake: Boolean,
+        budgetMs: Long,
     ) {
         Thread(
             {
-                val deadline = System.currentTimeMillis() + WATCH_TIMEOUT_MS
+                val deadline = System.currentTimeMillis() + budgetMs
                 var finished = false
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(POLL_INTERVAL_MS)
@@ -99,7 +109,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     }
                 }
                 if (!finished) {
-                    Log.i(TAG, "等了 ${WATCH_TIMEOUT_MS / 1000} 秒没等到新一轮记账，仍然收尾")
+                    Log.i(TAG, "等了 ${budgetMs / 1000} 秒没等到新一轮记账，仍然收尾")
                 }
                 finishRun(app, config, prevPkg, wasAwake)
             },
@@ -143,7 +153,10 @@ class AlarmReceiver : BroadcastReceiver() {
         const val TAG = "SparkAlarm"
         const val DOUYIN = "com.ss.android.ugc.aweme"
         val DAY_FILE = RootShell.HOST_FILES_DIR + "/spark_last_auto_day"
-        const val WATCH_TIMEOUT_MS = 300_000L
+        const val PER_CONVERSATION_MS = 20_000L
+        const val STARTUP_ALLOWANCE_MS = 60_000L
+        const val MIN_BUDGET_MS = 180_000L
+        const val MAX_BUDGET_MS = 900_000L
         const val POLL_INTERVAL_MS = 10_000L
         const val SETTLE_MS = 3_000L
     }
