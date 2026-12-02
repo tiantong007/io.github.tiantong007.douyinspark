@@ -25,6 +25,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/spark_name">
 
+        <!-- 产品形态开关：standalone=false / bridge=true，由 app/build.gradle.kts 的 flavor 注入 -->
+        <meta-data
+            android:name="spark.bridge"
+            android:value="${bridgeEnabled}" />
+
         <!-- 配置跨进程通道：管理界面（模块进程）写，宿主（抖音进程）读 -->
         <provider
             android:name="com.tiantong.spark.app.provider.ConfigProvider"
@@ -56,24 +61,6 @@
             android:name="com.tiantong.spark.app.alarm.ScheduleGuardService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <!--
-             dy.js 脚本运行时用的无障碍服务。
-             只给脚本用（auto.root / click / swipe），不参与续火花主链路；
-             未开启时脚本会卡在 auto.waitFor() 并打日志，不影响续火花。
-        -->
-        <service
-            android:name="com.tiantong.spark.app.script.autojs.SparkAccessibilityService"
-            android:exported="true"
-            android:label="@string/spark_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/spark_accessibility" />
-        </service>
 
         <!--
              续火花管理界面：桌面图标入口 + 抖音设置页注入口（由抖音进程唤起，故需 exported）。

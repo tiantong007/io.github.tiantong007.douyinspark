@@ -65,6 +65,12 @@ object ConfigContract {
     const val KEY_OK = "ok"
     const val KEY_TIME = "time"
 
+    /** 外部脚本桥的接口版本：字段/语义变更时 +1，脚本据此决定是否兼容。 */
+    const val API_VERSION = 1
+
+    /** 每个返回 Bundle 都带这个键，缺省视为 0（旧版）。 */
+    const val KEY_API_VERSION = "apiVersion"
+
     /** 管理界面 → 抖音进程：请求刷新会话快照。 */
     const val ACTION_REFRESH_SNAPSHOT = "com.tiantong.spark.action.REFRESH_SNAPSHOT"
 
@@ -175,7 +181,7 @@ class ConfigProvider : ContentProvider() {
         if (!isTrustedCaller(isWrite)) {
             throw SecurityException("caller not allowed: uid=${Binder.getCallingUid()}")
         }
-        return when (method) {
+        val result = when (method) {
             ConfigContract.METHOD_READ -> {
                 val json = ConfigCodec.encode(ConfigStore.load(context))
                 Bundle().apply {
@@ -304,14 +310,17 @@ class ConfigProvider : ContentProvider() {
 
             else -> Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
         }
+        result.putInt(ConfigContract.KEY_API_VERSION, ConfigContract.API_VERSION)
+        return result
     }
 
 
     /**
-     * 调用方白名单：本模块、抖音宿主、root、adb shell、AutoJs6（脚本桥）。
-     * 写操作只允许本模块 / 抖音 / root；读操作额外允许 shell 与 AutoJs6。
+     * 调用方白名单：本模块、抖音宿主、root 恒允许。
      *
-     * 说明：不申请自定义 signature 权限，因为抖音与本模块签名不同，signature 权限会把宿主也挡掉。
+     * 外部脚本（adb shell / AutoJs6）只在 `bridge` 版本开放，且只读；
+     * `standalone` 版本连读都不给，避免任何第三方 App 拿到会话数据。
+     * 写操作永远只允许本模块 / 抖音 / root。
      */
     private fun isTrustedCaller(requireWrite: Boolean): Boolean {
         val uid = Binder.getCallingUid()
@@ -322,9 +331,20 @@ class ConfigProvider : ContentProvider() {
         if (own.isNotEmpty() && own in pkgs) return true
         if (HOST_PACKAGE in pkgs) return true
         if (requireWrite) return false
+        if (!bridgeEnabled()) return false
         if ("com.android.shell" in pkgs) return true
         return pkgs.any { it.startsWith("org.autojs.autojs") || it.startsWith("io.github.supermonster003.autojs6") }
     }
+
+    /** 读取 manifest 的 spark.bridge 开关；读不到按 standalone 处理。 */
+    private fun bridgeEnabled(): Boolean = runCatching {
+        val ctx = context ?: return false
+        val info = ctx.packageManager.getApplicationInfo(
+            ctx.packageName,
+            android.content.pm.PackageManager.GET_META_DATA,
+        )
+        info.metaData?.getBoolean("spark.bridge", false) == true
+    }.getOrDefault(false)
 
     /** 今日火花概览：只读、脱敏、供 AI/调试台一句话看清全局。 */
     private fun sparkSummaryJson(config: com.tiantong.spark.app.config.SparkConfig): String {

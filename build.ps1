@@ -18,7 +18,9 @@
 # 产物命名: release\douyinspark-arm64-v8a.apk
 param(
     [switch]$Arm64Only,
-    [switch]$SkipCheck
+    [switch]$SkipCheck,
+    [ValidateSet("standalone","bridge")]
+    [string]$Flavor = "standalone"
 )
 
 $ErrorActionPreference = "Stop"
@@ -61,19 +63,19 @@ if (-not $SkipCheck -and (Test-Path $precheck)) {
     if ($LASTEXITCODE -ne 0) { throw "构建前自检未通过：版本号未同步，已中止。改完再构建，或用 -SkipCheck 跳过。" }
 }
 
-Write-Host "[1/4] 编译 (assembleRelease)..." -ForegroundColor Cyan
+Write-Host "[1/4] 编译 (assemble${Flavor}Release)..." -ForegroundColor Cyan
 Push-Location "$root\android"
-& .\gradlew.bat :app:assembleRelease --console=plain --no-daemon
+& .\gradlew.bat ":app:assemble${Flavor}Release" --console=plain --no-daemon
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "编译失败" }
 Pop-Location
 
-$outDir = "$root\android\app\build\outputs\apk\release"
+$outDir = "$root\android\app\build\outputs\apk\$Flavor\release"
 
 foreach ($abi in $abis) {
-    $unsigned = "$outDir\app-$abi-release-unsigned.apk"
+    $unsigned = "$outDir\app-$Flavor-$abi-release-unsigned.apk"
     if (-not (Test-Path $unsigned)) { Write-Warning "跳过 $abi（没产物）"; continue }
     $aligned = "$root\.tmp\aligned-$abi.apk"
-    $signed  = "$root\release\douyinspark-$abi.apk"
+    $signed  = if ($Flavor -eq "bridge") { "$root\release\douyinspark-bridge-$abi.apk" } else { "$root\release\douyinspark-$abi.apk" }
     New-Item -ItemType Directory -Force "$root\.tmp" | Out-Null
     New-Item -ItemType Directory -Force "$root\release" | Out-Null
 

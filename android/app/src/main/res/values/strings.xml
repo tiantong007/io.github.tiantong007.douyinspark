@@ -2,5 +2,4 @@
 <resources>
     <string name="spark_name">抖音续火花cc</string>
     <string name="spark_description">抖音自动续火花</string>
-    <string name="spark_accessibility_desc">脚本运行时用：读取当前界面控件、执行点击与滑动。仅在本机使用，不联网。</string>
 </resources>

@@ -2,8 +2,8 @@
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.4.11 (34803) -->
-**v3.4.11**（versionCode 34803）· Android 9+ / Root / LSPosed 2.x · arm64-v8a
+<!-- version-anchor: v3.4.12 (34804) -->
+**v3.4.12**（versionCode 34804）· Android 9+ / Root / LSPosed 2.x · arm64-v8a
 
 ## 界面预览
 
@@ -35,6 +35,20 @@
 4. 打开模块 App 一次，看「设置 → 运行日志」有没有内容
 
 覆盖安装不丢配置；**换签名或卸载会丢**（配置在 App 私有目录，可用 root 自行备份）。
+
+### 两种版本
+
+| 版本 | 说明 | 产物 |
+| --- | --- | --- |
+| `standalone` | 只做续火花。Provider 只允许本模块 / 抖音 / root 访问，外部 App 与 adb shell 读不到 | `release/douyinspark-arm64-v8a.apk` |
+| `bridge` | 额外开放只读接口给 adb shell / AutoJs6，供 dy.js 等外部脚本取会话与火花数据；写操作仍只允许本模块 / 抖音 / root | `release/douyinspark-bridge-arm64-v8a.apk` |
+
+两个版本 `applicationId` 相同，不能同时安装。外部脚本读取时先看 `Bundle.getInt("apiVersion")`，当前为 `1`；没有该键就是旧版或 standalone。构建：
+
+```powershell
+.\build.ps1 -Arm64Only -Flavor standalone
+.\build.ps1 -Arm64Only -Flavor bridge
+```
 
 ## 反馈与建议
 

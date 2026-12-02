@@ -34,9 +34,6 @@ import com.tiantong.spark.BuildConfig
 import com.tiantong.spark.app.ui.v2.comp.mono
 import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dpF
-import com.tiantong.spark.app.script.autojs.AutoJsApi
-import com.tiantong.spark.app.script.autojs.AutoJsRuntime
-import com.tiantong.spark.app.script.autojs.SparkAccessibilityService
 
 /**
  * 设置：顶部概览卡 + 四组（续火花 / 定时唤醒 / 数据与工具 / 关于），与网页原型同版式。
@@ -329,42 +326,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             },
         )
 
-        // 脚本（实验）
-        root.addView(secHead("脚本（实验）", "在模块内跑 Auto.js 脚本（dy.js）。需先开无障碍权限，只在本地跑、零联网。"))
-        root.addView(
-            ctx.card(8).apply {
-                addView(
-                    ctx.settingRow(
-                        Tokens.Icon.REFRESH, "环境自检", "跑 smoke.js，验证 Rhino 与文件/线程/无障碍桥", "运行",
-                        onClick = { runScript("scripts/smoke.js") },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        Tokens.Icon.REFRESH, "运行 dy.js", "抖音自动互动脚本（需无障碍服务已开启）", "运行",
-                        onClick = { runScript("scripts/dy.js") },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        Tokens.Icon.BOOK, "脚本日志", "最近一次脚本运行的输出", "查看",
-                        onClick = { showScriptLog() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        Tokens.Icon.SHIELD, "无障碍权限",
-                        if (SparkAccessibilityService.INSTANCE != null) "已连接" else "未开启，点击类操作会失败",
-                        "去设置",
-                        onClick = { openSys(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                    ),
-                )
-            },
-        )
-
         // 关于
         root.addView(secHead("关于"))
         root.addView(
@@ -408,47 +369,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
         )
 
         root.addView(android.view.View(ctx), ctx.lp(MATCH, 28))
-    }
-
-    // ── 脚本（实验）─────────────────────────────────────────────
-    private var scriptApi: AutoJsApi? = null
-    private val scriptLog = java.lang.StringBuilder()
-
-    /** 在模块内启动一段 Auto.js 脚本（assets/scripts/ 下）。 */
-    private fun runScript(asset: String) {
-        scriptLog.setLength(0)
-        appendScriptLog("[启动] $asset")
-        if (SparkAccessibilityService.INSTANCE == null) {
-            appendScriptLog("[提示] 无障碍未开启，点击/滑动类操作会失败；请先到系统设置授予无障碍")
-        }
-        val api = scriptApi ?: AutoJsApi(ctx).also { scriptApi = it }
-        try {
-            AutoJsRuntime.runAsset(ctx, api, asset) { line -> appendScriptLog(line) }
-            android.widget.Toast.makeText(ctx, "已启动：$asset（可在「脚本日志」查看）", android.widget.Toast.LENGTH_SHORT).show()
-        } catch (t: Throwable) {
-            appendScriptLog("[错误] " + (t.message ?: t.javaClass.simpleName))
-            android.widget.Toast.makeText(ctx, "启动失败：" + (t.message ?: "未知错误"), android.widget.Toast.LENGTH_LONG).show()
-        }
-        shell.rebuild()
-    }
-
-    private fun appendScriptLog(line: String) {
-        scriptLog.append(line).append('\n')
-        android.util.Log.i("SparkScript", line)
-    }
-
-    private fun showScriptLog() {
-        val txt = if (scriptLog.isEmpty()) "（还没有运行记录）" else scriptLog.toString()
-        val body = ctx.text(txt, 11.5f, Tokens.INK).apply { setTextIsSelectable(true) }
-        val sv = android.widget.ScrollView(ctx).apply {
-            setPadding(ctx.dp(16), ctx.dp(8), ctx.dp(16), ctx.dp(8))
-            addView(body)
-        }
-        android.app.AlertDialog.Builder(ctx)
-            .setTitle("脚本日志")
-            .setView(sv)
-            .setPositiveButton("知道了", null)
-            .show()
     }
 
     /** 设置页顶部深色概览卡：自动续火花状态 + 每天几点唤醒 + 调度兜底 + 只在设定时间。 */

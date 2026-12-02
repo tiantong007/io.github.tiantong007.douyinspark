@@ -38,10 +38,27 @@ android {
     defaultConfig {
         // 应用 id 与版本号唯一真源：发版只改这三行
         applicationId = "io.github.tiantong007.douyinspark"
-        versionCode = 34803
-        versionName = "v3.4.11"
+        versionCode = 34804
+        versionName = "v3.4.12"
         minSdk = 28
         targetSdk = 36
+    }
+
+    // 两种产品形态：
+    //   standalone —— 只服务续火花，Provider 仅允许本模块 / 抖音 / root
+    //   bridge     —— 额外允许 adb shell 与 AutoJs6 只读，供 dy.js 等外部脚本取数据
+    // 两者 applicationId 相同，不能同时安装；按需选一个出包。
+    flavorDimensions += "bridge"
+    productFlavors {
+        create("standalone") {
+            dimension = "bridge"
+            manifestPlaceholders["bridgeEnabled"] = "false"
+        }
+        create("bridge") {
+            dimension = "bridge"
+            versionNameSuffix = "-bridge"
+            manifestPlaceholders["bridgeEnabled"] = "true"
+        }
     }
 
     // 按 ABI 分包：arm64-v8a / armeabi-v7a 各出一个 APK
