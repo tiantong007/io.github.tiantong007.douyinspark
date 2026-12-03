@@ -97,6 +97,7 @@ $meta = [ordered]@{
     builtAt = (Get-Date).ToString("o")
     sha256  = (Get-FileHash $signed -Algorithm SHA256).Hash.ToLower()
 }
-$meta | ConvertTo-Json | Set-Content -Path "$signed.build.json" -Encoding UTF8
+$json = $meta | ConvertTo-Json
+[System.IO.File]::WriteAllText("$signed.build.json", $json, (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host "`n完成，产物在 $root\release\" -ForegroundColor Green

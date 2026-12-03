@@ -141,7 +141,7 @@ def check_build_meta(stage):
         if not meta.is_file():
             err(f"{name} 没有构建记录，重新跑 build.ps1（会写 .build.json）")
             continue
-        data = json.loads(meta.read_text(encoding="utf-8"))
+        data = json.loads(meta.read_text(encoding="utf-8-sig"))
         if data.get("commit") != head:
             err(f"{name} 构建自 {data.get('commit', '?')[:7]}，不是当前 HEAD {head[:7]}")
         if data.get("sha256") != sha256(apk):
