@@ -952,7 +952,7 @@ function toggleAlarm(){
 function enableAlarm(){ S.alarmOn = true; if (S.alarm[0] < 0) S.alarm = [8,0]; render(); toast('定时唤醒已开启'); }
 function permGrant(k){ S.perm[k] = true; permSheet(); }
 function launchLabel(){ var m=S.launchMode||'auto'; return m==='root'?'仅 root':(m==='preload'?'仅免 root':'自动'); }
-function launchSub(){ var m=S.launchMode||'auto'; return m==='root'?'只走 su，未授权则失败':(m==='preload'?'只走抖音 provider，不用 su':'有 root 走 root，没有走免 root'); }
+function launchSub(){ var m=S.launchMode||'auto'; return m==='root'?'只走 su，未授权则失败':(m==='preload'?'只走抖音 provider，不用 su':'root 优先，失败回退免 root'); }
 function permSheet(){
   const rows = PERMS.map(function(p){
     const onv = S.perm[p.k];

@@ -98,25 +98,20 @@ object DailyAlarm {
     fun launchDouyin(context: Context): LaunchMethod {
         lastLaunchError = null
         val mode = runCatching { ConfigStore.load(context).launchMode }.getOrDefault("auto")
-        val useRoot = when (mode) {
-            "root" -> true
-            "preload" -> false
-            else -> RootShell.hasRoot()
-        }
-        if (useRoot) {
-            if (!RootShell.hasRoot()) {
-                lastLaunchError = "已设为仅 root，但 su 未授权"
-                return LaunchMethod.FAILED
+        val rootAllowed = mode != "preload"
+        val preloadAllowed = mode != "root"
+        if (rootAllowed) {
+            if (RootShell.hasRoot()) {
+                RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let { return it }
+                lastLaunchError = "root 启动失败（抖音未安装或被系统拦截）"
+            } else {
+                lastLaunchError = "root 未授权"
             }
-            RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let { return it }
-            lastLaunchError = "root 已授权，但启动失败（抖音未安装或被系统拦截）"
-            return LaunchMethod.FAILED
+            if (!preloadAllowed) return LaunchMethod.FAILED
+            lastLaunchError += "，回退免 root"
         }
-        if (tryPreload(context)) return LaunchMethod.PRELOAD
-        lastLaunchError = listOfNotNull(
-            if (mode == "preload") "已设为仅免 root" else "root 未授权",
-            lastPreloadError,
-        ).joinToString("；")
+        if (preloadAllowed && tryPreload(context)) return LaunchMethod.PRELOAD
+        lastLaunchError = listOfNotNull(lastLaunchError, lastPreloadError).joinToString("；")
         return LaunchMethod.FAILED
     }
 
