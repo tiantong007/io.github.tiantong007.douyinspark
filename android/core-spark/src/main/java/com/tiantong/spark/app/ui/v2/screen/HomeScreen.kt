@@ -411,10 +411,10 @@ class HomeScreen(private val shell: Shell) : PageView {
 
             if (member) addView(rules(snapshot), ctx.lp(WRAP, WRAP, right = 8))
             addView(
-                ctx.switchChip(state.isPicked(id)) { on ->
+                ctx.switchChip(state.isPicked(id), onToggle = { on ->
                     if (state.isPicked(id) != on) state.togglePick(id)
                     shell.rebuild()
-                },
+                }),
                 ctx.lp(44, 26),
             )
         }

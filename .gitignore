@@ -45,7 +45,7 @@ release-signing.properties
 android/release-signing.properties
 
 # 历史分析 / 决策记录（含真实昵称，仅本地）
-
+brainstorms/
 # Python 缓存
 __pycache__/
 *.pyc

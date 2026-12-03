@@ -61,7 +61,7 @@ data class RenewRules(
 
 data class SparkConfig(
 
-    val version: Int = 3,
+    val version: Int = 4,
     val enabled: Boolean = false,
     val groups: List<TemplateGroup> = emptyList(),
     val conversations: List<ConversationTemplate> = emptyList(),

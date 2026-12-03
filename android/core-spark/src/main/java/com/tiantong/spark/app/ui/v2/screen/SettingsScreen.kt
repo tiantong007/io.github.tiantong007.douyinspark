@@ -15,19 +15,13 @@ import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
 import com.tiantong.spark.app.ui.v2.comp.card
 import com.tiantong.spark.app.ui.v2.comp.column
-import com.tiantong.spark.app.ui.v2.comp.confirm
 import com.tiantong.spark.app.ui.v2.comp.dp
-import com.tiantong.spark.app.ui.v2.comp.emojiChip
-import com.tiantong.spark.app.ui.v2.comp.formHint
 import com.tiantong.spark.app.ui.v2.comp.lp
 import com.tiantong.spark.app.ui.v2.comp.note
 import com.tiantong.spark.app.ui.v2.comp.row
-import com.tiantong.spark.app.ui.v2.comp.sectionLabel
 import com.tiantong.spark.app.ui.v2.comp.settingRow
 import com.tiantong.spark.app.ui.v2.comp.text
-import com.tiantong.spark.app.ui.v2.comp.textAction
 import com.tiantong.spark.app.ui.v2.comp.tip
-import com.tiantong.spark.app.ui.v2.comp.toggleRow
 import com.tiantong.spark.app.ui.v2.nav.Page
 import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
@@ -37,14 +31,14 @@ import com.tiantong.spark.app.ui.v2.comp.mono
 import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dpF
 
-class SettingsScreen(private val shell: Shell) : PageView {
+class SettingsScreen(internal val shell: Shell) : PageView {
 
     private companion object {
         const val REPO_URL = "https://github.com/tiantong007/io.github.tiantong007.douyinspark"
         const val ISSUE_URL = REPO_URL + "/issues"
     }
 
-    private val ctx = shell.context
+    internal val ctx = shell.context
     private var rootView: LinearLayout? = null
 
     override fun root(): View {
@@ -65,285 +59,10 @@ class SettingsScreen(private val shell: Shell) : PageView {
 
         root.addView(settingsHero())
 
-        root.addView(secHead("续火花", "总开关、定时唤醒、检查范围和日志。关掉「自动续火花」只能手动发。"))
-        root.addView(
-            ctx.card(8).apply {
-                addView(
-                    ctx.toggleRow("自动续火花", "总开关，关掉后只能手动发", config.enabled, emoji = "🔥") { on ->
-                        shell.state.update { it.copy(enabled = on) }
-                        shell.rebuild()
-                    },
-                )
-                addView(groupGap())
-                addView(
-                    ctx.toggleRow("定时唤醒", "开启后到点自动打开抖音，锁屏也能发", alarmOn, emoji = "⏰", enabled = autoOn) { on ->
-                        if (on) {
-                            val h = if (config.alarmHour < 0) 8 else config.alarmHour
-                            val m = if (config.alarmHour < 0) 0 else config.alarmMinute
-                            shell.state.update { it.copy(alarmHour = h, alarmMinute = m, alarmAsked = true) }
-                            DailyAlarm.schedule(ctx, h, m)
-                        } else {
-                            shell.state.update { it.copy(alarmHour = -1) }
-                            DailyAlarm.schedule(ctx, -1, 0)
-                        }
-                        shell.rebuild()
-                        if (on) showAlarmPerm()
-                    },
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.toggleRow("只在设定时间检查", "关掉就是每次打开抖音都检查一遍", config.checkAtAlarmOnly, emoji = "📅", enabled = autoOn && alarmOn, indent = 16) { on ->
-                        shell.state.update { it.copy(checkAtAlarmOnly = on) }
-                    },
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "检查范围",
-                        "只在唤醒时间前 10 分钟到后 ${config.checkWindowMinutes} 分钟内检查；默认 10 分钟",
-                        "${config.checkWindowMinutes} 分钟",
-                        emoji = "⏱",
-                        enabled = autoOn && alarmOn && config.checkAtAlarmOnly,
-                        indent = 32,
-                        onClick = {
-                            editInt("检查范围（分钟）", config.checkWindowMinutes, 1, 720) { v ->
-                                shell.state.update { it.copy(checkWindowMinutes = v) }
-                            }
-                        },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "唤醒时间", "每天这个时间自动叫醒抖音",
-                        formatTime(config.alarmHour, config.alarmMinute), emoji = "📅",
-                        enabled = autoOn && alarmOn, indent = 16, onClick = { pickTime() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "启动方式",
-                        "自动=有 root 就真正拉起抖音界面，没 root 才后台；root=只走 root；免root=只起后台进程",
-                        launchModeLabel(config.launchMode), emoji = "▶️",
-                        enabled = autoOn && alarmOn, indent = 16, onClick = { pickLaunchMode() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "调度兜底", "定时唤醒被系统清掉时，每 15 分钟自动补排一次", "正常",
-                        emoji = "🛡", enabled = autoOn && alarmOn, indent = 16,
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "唤醒日志", wakeSummary(), "查看", emoji = "📖",
-                        enabled = autoOn && alarmOn, indent = 16, onClick = { showWakeLog() },
-                    ),
-                )
-            },
-        )
-
-        val rules = config.renewRules
-        root.addView(secHead("续火花规则", "只决定哪些会话会被自动续，不改变抖音给出的真实状态；自动续火花关闭时整卡置灰、不生效。"))
-        root.addView(
-            ctx.card(8).apply {
-                addView(
-                    ctx.row().apply {
-                        if (!autoOn) alpha = 0.38f
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(ctx.dp(4), ctx.dp(11), ctx.dp(4), ctx.dp(11))
-                        addView(ctx.emojiChip("⚙"), ctx.lp(30, 30, right = 10))
-                        addView(
-                            ctx.column().apply {
-                                addView(ctx.text("规则状态", Tokens.T_BODY, Tokens.INK))
-                                addView(ctx.text("当前按这套规则判定自动续发；调整任一项即为自定义", Tokens.T_SUB, Tokens.INK_DIM), ctx.lp(MATCH, WRAP, top = 3))
-                            },
-                            ctx.lp(0, WRAP, 1f),
-                        )
-                        if (rules.isDefault) {
-                            addView(ctx.text("默认", Tokens.T_SUB, Tokens.INK_DIM))
-                        } else {
-                            addView(ctx.textAction("恢复默认", Tokens.ACCENT) { if (autoOn) confirmResetRules() })
-                        }
-                    },
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.toggleRow("续「待发」", "今天还没互动、火苗变灰", rules.renewState2, emoji = "💧", enabled = autoOn) { on ->
-                        updRules { it.copy(renewState2 = on) }
-                    },
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.toggleRow("续「待重燃」", "火苗已断、显示 N 天后消失，窗口内连续互发可救回", rules.renewState3, emoji = "🩹", enabled = autoOn) { on ->
-                        updRules { it.copy(renewState3 = on) }
-                    },
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "待重燃门槛", "只救火花天数 ≥ 这个值的待重燃会话，0 = 不限",
-                        if (rules.state3MinDays <= 0) "不限" else "≥ ${rules.state3MinDays} 天",
-                        emoji = "🔥",
-                        enabled = autoOn && rules.renewState3,
-                        indent = 16,
-                        onClick = { editInt("待重燃门槛（0 = 不限）", rules.state3MinDays, 0, 9999) { v -> updRules { it.copy(state3MinDays = v) } } },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "火花最少天数", "只续火花天数 ≥ 这个值的会话，0 = 不限；对待重燃再叠加「待重燃门槛」",
-                        if (rules.minDays <= 0) "不限" else "≥ ${rules.minDays} 天",
-                        emoji = "🔥",
-                        enabled = autoOn,
-                        onClick = { editInt("火花最少天数（0 = 不限）", rules.minDays, 0, 9999) { v -> updRules { it.copy(minDays = v) } } },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.toggleRow("群聊续火花", "群聊也参与自动续火花；关掉后群聊只能手动或固定发", !rules.skipGroups, emoji = "👥", enabled = autoOn) { on ->
-                        updRules { it.copy(skipGroups = !on) }
-                    },
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "允许发送时段", "只在这个时间段里自动续火花，默认全天",
-                        formatWindow(rules.windowStart, rules.windowEnd),
-                        emoji = "🕗",
-                        enabled = autoOn,
-                        onClick = { pickRenewWindow() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "会话间随机间隔", "不同会话之间随机等待；0–0 秒 = 关闭",
-                        if (rules.sendGapMinSec <= 0 && rules.sendGapMaxSec <= 0) {
-                            "关闭"
-                        } else {
-                            "${rules.sendGapMinSec}–${rules.sendGapMaxSec} 秒"
-                        },
-                        emoji = "⏱",
-                        enabled = autoOn,
-                        onClick = {
-                            editInt("发送间隔下限（秒）", rules.sendGapMinSec, 0, 120) { min ->
-                                editInt("发送间隔上限（秒）", rules.sendGapMaxSec.coerceAtLeast(min), 0, 120) { max ->
-                                    updRules { it.copy(sendGapMinSec = min, sendGapMaxSec = max.coerceAtLeast(min)) }
-                                }
-                            }
-                        },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "连续失败上限", "连续发送失败达到这个数就中止本轮；0 = 不中止",
-                        if (rules.maxConsecutiveFailures <= 0) "不中止" else "${rules.maxConsecutiveFailures} 次",
-                        emoji = "⚠️",
-                        enabled = autoOn,
-                        onClick = {
-                            editInt("连续失败几次中止本轮（0 = 不中止）", rules.maxConsecutiveFailures, 0, 20) { v ->
-                                updRules { it.copy(maxConsecutiveFailures = v) }
-                            }
-                        },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "单条发送超时", "等待抖音发送回调的最长时间",
-                        "${rules.sendTimeoutSec} 秒",
-                        emoji = "⏳",
-                        enabled = autoOn,
-                        onClick = {
-                            editInt("单条发送超时（秒）", rules.sendTimeoutSec, 3, 120) { v ->
-                                updRules { it.copy(sendTimeoutSec = v) }
-                            }
-                        },
-                    ),
-                )
-            },
-        )
-
-        root.addView(secHead("补发重试", "对没点亮的会话再发同一条；受上面「允许发送时段」限制。"))
-        root.addView(
-            ctx.card(8).apply {
-                addView(
-                    ctx.toggleRow("补发", "对今天还没点亮的会话隔一段再发同一条，直到点亮或用完轮数", config.retryEnabled, emoji = "🔁") { on ->
-                        shell.state.update { it.copy(retryEnabled = on, retryPending = false, retryRound = 0) }
-                        shell.rebuild()
-                    },
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "开始补发时间", "从几点起允许补发；之前不补；也必须在允许发送时段内",
-                        if (config.retryStartHour >= 0) formatTime(config.retryStartHour, config.retryStartMinute) else "不限（到点就补）",
-                        emoji = "⏰",
-                        enabled = config.retryEnabled,
-                        indent = 16,
-                        onClick = { pickRetryTime() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "每次发几条", "同一个会话一次连发几条相同文案",
-                        "${config.retryRepeatCount} 条",
-                        emoji = "📤",
-                        enabled = config.retryEnabled,
-                        indent = 16,
-                        onClick = { editInt("每次发几条", config.retryRepeatCount, 1, 20) { v -> shell.state.update { it.copy(retryRepeatCount = v) } } },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "两轮补发间隔", "同一个会话两轮补发之间隔几分钟（系统最小约 15 分钟）",
-                        "${config.retryIntervalMin} 分钟",
-                        emoji = "⏳",
-                        enabled = config.retryEnabled,
-                        indent = 16,
-                        onClick = { editInt("两轮补发间隔（分钟）", config.retryIntervalMin, 1, 1440) { v -> shell.state.update { it.copy(retryIntervalMin = v) } } },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "最多补发轮数", "每天最多补发几轮，用完就停",
-                        "${config.retryMaxRounds} 轮",
-                        emoji = "🧮",
-                        enabled = config.retryEnabled,
-                        indent = 16,
-                        onClick = { editInt("最多补发轮数", config.retryMaxRounds, 0, 20) { v -> shell.state.update { it.copy(retryMaxRounds = v) } } },
-                    ),
-                )
-            },
-        )
-
-        root.addView(secHead("任务收尾"))
-        root.addView(
-            ctx.card(8).apply {
-                addView(
-                    ctx.settingRow(
-                        "", "任务完成后",
-                        "收尾动作：回到运行前的应用 / 关闭抖音 / 留在抖音",
-                        afterRunLabel(config.afterRunAction), emoji = "↩️", onClick = { showAfterRunDialog() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.toggleRow("运行期间静音", "开跑前把媒体/铃声/通知音量降到 0，跑完恢复原音量", config.muteDuringRun, emoji = "🔇") { on ->
-                        shell.state.update { it.copy(muteDuringRun = on) }
-                    },
-                )
-            },
-        )
+        addRenewCard(root)
+        addRulesCard(root)
+        addRetryCard(root)
+        addFinishCard(root)
 
         root.addView(secHead("数据与工具"))
         root.addView(
@@ -446,10 +165,10 @@ class SettingsScreen(private val shell: Shell) : PageView {
             addView(ctx.text(label, 10.5f, Tokens.ON_HERO_FAINT), ctx.lp(WRAP, WRAP, top = 2))
         }
 
-    private fun groupGap(): View =
+    internal fun groupGap(): View =
         View(ctx).apply { layoutParams = ctx.lp(MATCH, ctx.dp(10)) }
 
-    private fun secHead(title: String, tip: String = ""): View =
+    internal fun secHead(title: String, tip: String = ""): View =
         ctx.row().apply {
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = ctx.lp(MATCH, WRAP, top = 18, bottom = 8)
@@ -484,16 +203,16 @@ class SettingsScreen(private val shell: Shell) : PageView {
             .setPositiveButton("知道了", null).show()
     }
 
-    private fun formatTime(hour: Int, minute: Int): String =
+    internal fun formatTime(hour: Int, minute: Int): String =
         (if (hour < 10) "0$hour" else "$hour") + ":" + (if (minute < 10) "0$minute" else "$minute")
 
-    private fun launchModeLabel(mode: String): String = when (mode) {
+    internal fun launchModeLabel(mode: String): String = when (mode) {
         "root" -> "仅 root（拉开界面）"
         "preload" -> "仅免root（后台）"
         else -> "自动（有 root 用 root）"
     }
 
-    private fun pickLaunchMode() {
+    internal fun pickLaunchMode() {
         val labels = arrayOf("自动（有 root 用 root，没 root 后台）", "仅 root（真正拉开界面）", "仅免root（后台进程、不打开界面）")
         val values = arrayOf("auto", "root", "preload")
         val current = values.indexOf(shell.state.config.launchMode).coerceAtLeast(0)
@@ -508,7 +227,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
             .show()
     }
 
-    private fun pickTime() {
+    internal fun pickTime() {
         val config = shell.state.config
         val hour = if (config.alarmHour < 0) 8 else config.alarmHour
         val minute = if (config.alarmHour < 0) 0 else config.alarmMinute
@@ -528,13 +247,13 @@ class SettingsScreen(private val shell: Shell) : PageView {
         }
     }
 
-    private fun afterRunLabel(action: String): String = when (action) {
+    internal fun afterRunLabel(action: String): String = when (action) {
         "kill" -> "关闭抖音"
         "keep" -> "留在抖音"
         else -> "回到原应用"
     }
 
-    private fun showAfterRunDialog() {
+    internal fun showAfterRunDialog() {
         val labels = arrayOf(
             "回到运行前的应用（推荐）\n运行前在哪个 App，跑完就切回哪个；运行前息屏则只关抖音、不点亮",
             "关闭抖音\n跑完只把抖音关掉，停在桌面",
@@ -553,7 +272,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
             .show()
     }
 
-    private fun pickRetryTime() {
+    internal fun pickRetryTime() {
         val c = shell.state.config
         val h = if (c.retryStartHour < 0) 22 else c.retryStartHour
         val m = if (c.retryStartHour < 0) 0 else c.retryStartMinute
@@ -579,7 +298,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
         }
     }
 
-    private fun editInt(title: String, cur: Int, lo: Int, hi: Int, onSet: (Int) -> Unit) {
+    internal fun editInt(title: String, cur: Int, lo: Int, hi: Int, onSet: (Int) -> Unit) {
         val input =
             android.widget.EditText(ctx).apply {
                 setText(cur.toString())
@@ -600,18 +319,18 @@ class SettingsScreen(private val shell: Shell) : PageView {
             .show()
     }
 
-    private fun updRules(block: (RenewRules) -> RenewRules) {
+    internal fun updRules(block: (RenewRules) -> RenewRules) {
         shell.state.update { it.copy(renewRules = block(it.renewRules)) }
     }
 
-    private fun formatWindow(start: Int, end: Int): String =
+    internal fun formatWindow(start: Int, end: Int): String =
         if (start < 0 || end < 0 || (start == 0 && end == 0)) {
             "全天"
         } else {
             formatTime(start / 60, start % 60) + " – " + formatTime(end / 60, end % 60)
         }
 
-    private fun confirmResetRules() {
+    internal fun confirmResetRules() {
         android.app.AlertDialog.Builder(ctx)
             .setTitle("恢复默认规则")
             .setMessage("恢复为：续待发、续待重燃、群聊参与、不限天数、全天发送。")
@@ -656,7 +375,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
         }
     }
 
-    private fun pickRenewWindow() {
+    internal fun pickRenewWindow() {
         val rules = shell.state.config.renewRules
         val sh = if (rules.windowStart < 0) 8 else rules.windowStart / 60
         val sm = if (rules.windowStart < 0) 0 else rules.windowStart % 60
@@ -721,7 +440,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
         runCatching { ctx.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    private fun showAlarmPerm() {
+    internal fun showAlarmPerm() {
         val pkg = "package:" + ctx.packageName
         com.tiantong.spark.app.ui.v2.comp.Sheet.open(shell.activity, "定时唤醒权限") { body ->
             body.addView(
@@ -767,7 +486,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
         }
     }
 
-    private fun wakeSummary(): String {
+    internal fun wakeSummary(): String {
         val entries = WakeLog.entries(shell.state.config)
         if (entries.isEmpty()) return "还没有记录"
         val pre = entries.count { it.method == DailyAlarm.LaunchMethod.PRELOAD }
@@ -776,7 +495,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
         return "共 ${entries.size} 次 · 免root后台 $pre / root拉界面 $mon / 失败 $fail"
     }
 
-    private fun showWakeLog() {
+    internal fun showWakeLog() {
         val entries = WakeLog.entries(shell.state.config).asReversed()
         val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
         val body = if (entries.isEmpty()) {
@@ -939,7 +658,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
         if (e.days > 0) parts.add("火花 ${e.days} 天")
         if (e.recover.isNotEmpty()) parts.add(e.recover)
         if (e.state == 3 && e.text.isNotEmpty() && !e.text.matches(Regex("^\\d+$"))) parts.add(e.text)
-        if (e.state == -1 && e.text == "可点亮") parts.add("无火花")
+        if (e.state == -1) parts.add("无火花")
         return parts.joinToString(" · ")
     }
 
@@ -1006,7 +725,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
                 return@forEach
             }
             val kind = when {
-                body.startsWith("待发") || body.startsWith("待续") -> "warn"
+                body.startsWith("待发") -> "warn"
                 Regex("失败|错误|未就绪|不可读|异常|Exception|error", RegexOption.IGNORE_CASE).containsMatchIn(body) -> "bad"
                 Regex("已发|成功|已同步|已刷新").containsMatchIn(body) -> "ok"
                 Regex("跳过|等待|未开始").containsMatchIn(body) -> "warn"

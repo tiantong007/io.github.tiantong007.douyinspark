@@ -5,10 +5,10 @@ plugins {
 }
 
 /**
- * 唯一的 application 模块 —— 只做续火花，单一产品形态，不再有 flavor。
+ * application 模块 —— 只装壳：入口类、设置页注入器、图标、字符串、清单。
  *
- * 业务全部在 `:core-spark`；本模块只装壳：入口类、设置页注入器、图标、字符串、清单。
- * 体积约 0.8 MB。
+ * 业务全部在 `:core-spark`；`edition` flavor 区分 lite（无工具层）与 full（带 `:core-tools`）。
+ * 两个 flavor 共用 applicationId，只能装一个。
  *
  * 打包：`./gradlew :app:assembleRelease`
  */

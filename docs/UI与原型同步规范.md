@@ -7,7 +7,7 @@
 | 元素 | 唯一定义处 | 谁跟随 |
 |---|---|---|
 | 颜色 / 圆角 / 字号 | `android/core-spark/src/main/java/com/tiantong/spark/app/ui/v2/theme/Tokens.kt` | `docs/ui/index.html` 顶部 CSS 变量 `:root` |
-| 火花状态与徽章文案 | `docs/状态徽章规则.md` | 原生 `HomeScreen.statusTag()` + 原型 `row()/statusTag` |
+| 火花状态与徽章文案 | `docs/ui/状态徽章规则.md` | 原生 `HomeScreen.statusTag()` + 原型 `row()/statusTag` |
 | 工具清单（73 个） | `android/app/src/main/assets/tools_catalog.json`（由 `tools/gen_tools_catalog.py` 从源码生成） | 原生 `ToolsScreen` + 原型 B 的工具台页（`tools/make-self-ui.py` 注入） |
 | 版本号 | `android/app/build.gradle.kts` | README / manual.md / index.html / index-b.html 的版本行 |
 
@@ -61,7 +61,7 @@
 
 - ❌ 手改 `docs/ui/index-b.html`（会被 `make-self-ui.py` 覆盖，脚本开头即校验）。
 - ❌ 在 `index.html` 里加工具台/调试入口（原版必须干净，脚本会报错）。
-- ❌ 原生和原型各写一套徽章文案（一律以 `docs/状态徽章规则.md` 为准）。
+- ❌ 原生和原型各写一套徽章文案（一律以 `docs/ui/状态徽章规则.md` 为准）。
 - ❌ 只改数字不改单位（原型 1px = 1dp，别写成 rem/em）。
 
 ## 六、历史坑
@@ -89,7 +89,6 @@
 | `FIRE` / `REFRESH` / `PLAY` | 火花、刷新、执行 | `Tokens.ACCENT`（品牌红） |
 | `SHIELD` / `CHECK` / `LOCK` | 安全、完成、静音 | `Tokens.OK`（绿） |
 | `BOOK` / `LINK` / `SERVER` / `TEMPLATE` | 文档、链接、服务、模板 | `Tokens.INFO`（蓝） |
-| `WAND` | 点亮/魔法操作 | `Tokens.INFO`（蓝） |
 | `TRASH` / `CLOSE` 等危险操作 | 删除、关闭 | `Tokens.DANGER`（红） |
 | 其他 | 中性 | `Tokens.INK_DIM`（灰） |
 
@@ -101,9 +100,9 @@
 
 ### 7.4 原型对应（`docs/ui/index.html`）
 
-- `.row .ico`：`width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:15px;margin-right:10px`；
-- 背景用 `color-mix(in srgb, var(--accent) 8%, transparent)` 或对应语义变量 8% 透明；
-- 分节标题 `.sec-head` 前加同样 3×15px 圆角色条，颜色映射与 7.3 一致。
+- `.iconrow .em`：`width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px`；
+- 背景用语义色 10% 透明（`rgba(...,.10)`）；
+- 分节标题 `.sec .bar` 前加同样 3×15px 圆角色条，颜色映射与 7.3 一致。
 
 ### 7.5 禁止
 
@@ -116,11 +115,11 @@
 设置页固定四张卡，顺序不得调换：
 
 1. **续火花**：自动续火花总开关、定时唤醒、只在设定时间检查、检查范围、唤醒时间、启动方式、调度兜底、唤醒日志。
-2. **续火花规则**：规则状态（右侧「恢复默认」独立按钮，整行不响应点击）、续待发、续待重燃、待重燃门槛、火花最少天数、群聊续火花、允许发送时段、会话间随机间隔、连续失败上限、单条发送超时。自动续火花关闭时整卡 `alpha=0.42` 并保留，不隐藏。
+2. **续火花规则**：规则状态（右侧「恢复默认」独立按钮，整行不响应点击）、续待发、续待重燃、待重燃门槛、火花最少天数、群聊续火花、允许发送时段、会话间随机间隔、连续失败上限、单条发送超时。自动续火花关闭时卡片保留，逐行 `alpha=0.38` 并禁止点击，不隐藏。
 3. **补发重试**：补发开关、开始补发时间、每次发几条、两轮补发间隔、最多补发轮数；补发同样受「允许发送时段」限制。
 4. **任务收尾**：任务完成后动作、运行期间静音。
 
-铁律：**固定不发 > 固定发 > 规则**；UI 行徽章只显示「固定不发 / 固定发 / 规则」，固定不发与固定发互斥。
+铁律：**固定不发/固定发（互斥）> 规则**；UI 行徽章只显示「固定不发 / 固定发 / 规则」。
 
 ### 7.7 上下级联动（2026-12-03 定稿）
 
@@ -134,6 +133,6 @@
 | 续「待重燃」 | 待重燃门槛 |
 | 补发 | 开始补发时间、每次发几条、两轮补发间隔、最多补发轮数 |
 
-- 下级行统一缩进：一级子项 16dp，二级子项 32dp（原型 `padding-left:20px` / `36px`）。
+- 下级行统一缩进：一级子项 16dp，二级子项 32dp（原型 `padding-left:16px` / `32px`）。
 - 子项必须紧跟上级行，中间不插其他设置项。
 - `settingRow` / `toggleRow` 新增 `enabled: Boolean = true`、`indent: Int = 0`；`switchChip` 新增 `enabled` 参数。原生与原型同名同义。

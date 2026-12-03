@@ -146,8 +146,8 @@ font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.75;overflo
 .iconrow .ch{font-size:14px;color:var(--faint);margin-left:6px;flex:0 0 auto}
 .iconrow .em{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
 .iconrow.disabled{opacity:.38}
-.iconrow.sub1{padding-left:20px}
-.iconrow.sub2{padding-left:36px}
+.iconrow.sub1{padding-left:16px}
+.iconrow.sub2{padding-left:32px}
 .pickbar{display:flex;align-items:center;gap:10px;padding:0 4px 8px}
 .pickbar .hint{margin:0}
 .pickbar .mini{margin-left:auto}
@@ -315,7 +315,9 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 .pmust{font-size:10px;font-weight:700;color:var(--danger);background:rgba(229,72,77,.1);border-radius:5px;padding:1px 5px}
 .dlist{max-height:300px;overflow:auto}
 .dlist a{display:block;padding:12px 4px;border-bottom:1px solid var(--line);font-size:14.5px;color:var(--ink);cursor:pointer}
-.sec{display:flex;align-items:center;justify-content:space-between;padding:18px 4px 8px}
+.sec{display:flex;align-items:center;justify-content:flex-start;padding:18px 4px 8px}
+.sec .bar{width:3px;height:15px;border-radius:3px;margin-right:8px;flex:0 0 3px}
+.sec .q{margin-left:auto}
 .sec .sublabel{padding:0;font-size:14.5px;color:var(--ink)}
 .sec .q{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--faint);color:var(--faint);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:help;flex:0 0 18px}
 .dangerRow .tt{color:var(--danger)}.dangerRow .gi{color:var(--danger)}
@@ -360,9 +362,7 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 ## 界面预览
 
-<img src="docs/ui/screenshot.png" alt="状态看板：顶部概览（自动发送 / 已续 / 已燃）+ 五档分段 + 好友 / 群聊分栏会话列表" width="360">
-
-以上是从原型截的**状态看板**：左「自动发送」、中「已续」、右「已燃」三个大数字，下面是名单构成与「下一轮」时间；再往下是两行分段（火花五档 / 发送名单两档）和会话列表——第一行名字 + 🔥火花天数，第二行「规则 / 固定发 / 固定不发」三态徽章 + 状态徽章，行尾是勾选开关。
+原型里的**状态看板**：左「自动发送」、中「已续」、右「已燃」三个大数字，下面是名单构成与「下一轮」时间；再往下是两行分段（火花五档 / 发送名单两档）和会话列表——第一行名字 + 🔥火花天数，第二行「规则 / 固定发 / 固定不发」三态徽章 + 状态徽章，行尾是勾选开关。
 
 不用装就能看 —— 仓库里带一份**能点的原型**：
 
@@ -517,7 +517,7 @@ Apache-2.0，全文见 [LICENSE](LICENSE)。部分抖音 IM 协议细节参考�
 <script>
 
 const BODY = {"demo-01":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-02":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-03":"ctx.result.push(\"已经 \" + ctx.io.days + \" 天啦\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-04":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-05":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-06":"ctx.result.push(\"已经 \" + ctx.io.days + \" 天啦\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-07":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-08":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-10":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-11":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-12":"ctx.result.push(\"已经 \" + ctx.io.days + \" 天啦\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-13":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-15":"ctx.result.push(\"已经 \" + ctx.io.days + \" 天啦\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-16":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-17":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-18":"ctx.result.push(\"已经 \" + ctx.io.days + \" 天啦\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-19":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-20":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-21":"ctx.result.push(\"已经 \" + ctx.io.days + \" 天啦\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","demo-25":"ctx.result.push(\"今天 \" + ctx.io.days + \" 天了~\");","demo-26":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });"};  // 每个会话自己的脚本；不在表里 = 还没写
-const D = {"rows":[{"id":"demo-01","n":"小林","d":3,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-02","n":"阿宁","d":12,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-03","n":"小舟","d":35,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-04","n":"云朵","d":76,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-05","n":"北北","d":168,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-06","n":"青禾","d":245,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-07","n":"南风","d":388,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-08","n":"夏夏","d":4,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-09","n":"阿禾","d":18,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-10","n":"桃桃","d":42,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-11","n":"小满","d":88,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-12","n":"阿柚","d":203,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-13","n":"半夏","d":156,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-14","n":"听白","d":312,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-15","n":"十三","d":27,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-16","n":"米粒","d":61,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-17","n":"小星","d":9,"s":false,"g":false,"st":"","fl":"1 天后消失","ex":"1 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-18","n":"阿蓝","d":33,"s":false,"g":false,"st":"","fl":"2 天后消失","ex":"2 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-19","n":"阿离","d":63,"s":false,"g":false,"st":"","fl":"3 天后消失","ex":"3 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-20","n":"山茶","d":101,"s":false,"g":false,"st":"","fl":"6 天后消失","ex":"6 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-21","n":"阿海","d":0,"s":false,"g":false,"st":"可点亮","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false,"sd":5},{"id":"demo-22","n":"小鹿","d":0,"s":false,"g":false,"st":"可点亮","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false,"sd":20},{"id":"demo-23","n":"咕咕","d":0,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false},{"id":"demo-24","n":"阿豆","d":0,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false},{"id":"demo-25","n":"家人群","d":45,"s":true,"g":true,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-26","n":"羽毛球群","d":120,"s":false,"g":true,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true}],"tpl":[{"n":"续火花表情","b":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","m":18,"v":[{"n":"问候语","e":"\"宝\""},{"n":"天数","e":"ctx.io.days"}]},{"n":"每日问候","b":"ctx.result.push(\"今天也来续个火～\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","m":12,"v":[{"n":"天数","e":"ctx.io.days"}]}],"today":"2026-11-27","enabled":true,"ah":0,"am":0};
+const D = {"rows":[{"id":"demo-01","n":"小林","d":3,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-02","n":"阿宁","d":12,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-03","n":"小舟","d":35,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-04","n":"云朵","d":76,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-05","n":"北北","d":168,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-06","n":"青禾","d":245,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-07","n":"南风","d":388,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-08","n":"夏夏","d":4,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-09","n":"阿禾","d":18,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-10","n":"桃桃","d":42,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-11","n":"小满","d":88,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-12","n":"阿柚","d":203,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-13","n":"半夏","d":156,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-14","n":"听白","d":312,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-15","n":"十三","d":27,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-16","n":"米粒","d":61,"s":true,"g":false,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true},{"id":"demo-17","n":"小星","d":9,"s":false,"g":false,"st":"","fl":"1 天后消失","ex":"1 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-18","n":"阿蓝","d":33,"s":false,"g":false,"st":"","fl":"2 天后消失","ex":"2 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-19","n":"阿离","d":63,"s":false,"g":false,"st":"","fl":"3 天后消失","ex":"3 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-20","n":"山茶","d":101,"s":false,"g":false,"st":"","fl":"6 天后消失","ex":"6 天后消失","av":"","x":3,"rn":true,"hs":true},{"id":"demo-21","n":"阿海","d":0,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false,"sd":5},{"id":"demo-22","n":"小鹿","d":0,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false,"sd":20},{"id":"demo-23","n":"咕咕","d":0,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false},{"id":"demo-24","n":"阿豆","d":0,"s":false,"g":false,"st":"","fl":"","ex":"","av":"","x":-1,"rn":false,"hs":false},{"id":"demo-25","n":"家人群","d":45,"s":true,"g":true,"st":"","fl":"","ex":"","av":"","x":1,"rn":false,"hs":true},{"id":"demo-26","n":"羽毛球群","d":120,"s":false,"g":true,"st":"","fl":"","ex":"","av":"","x":2,"rn":true,"hs":true}],"tpl":[{"n":"续火花表情","b":"ctx.result.push({ type: \"emoji\", name: \"续火花\" });","m":18,"v":[{"n":"问候语","e":"\"宝\""},{"n":"天数","e":"ctx.io.days"}]},{"n":"每日问候","b":"ctx.result.push(\"今天也来续个火～\");\nctx.result.push({ type: \"emoji\", name: \"续火花\" });","m":12,"v":[{"n":"天数","e":"ctx.io.days"}]}],"today":"2026-11-27","enabled":true,"ah":0,"am":0};
 const IC = {menu:'\ueb94',gear:'\ueb51',fire:'\ueaf2',tpl:'\ueaf0',vars:'\uebb8',server:'\ueba2',
 book:'\ueaa4',chev:'\ueab6',check:'\ueab2',close:'\uea76',search:'\uea6d',clear:'\ueabf',wand:'\uebcf',
 copy:'\uebcc',link:'\ueb15',select:'\ueb85',refresh:'\ueb37',shield:'\uebe0',info:'\uea74',graph:'\ueb03',
@@ -529,7 +529,7 @@ const S = {page:'home', filter:0, pfilter:0, mstat:-1, picked:new Set(), enabled
   alarm:[D.ah, D.am], alarmOn:true, perm:{exact:true, auto:false, battery:false, lock:false}, drawer:false, tpls:D.tpl.slice(), sheet:null, preview:null, gsec:{group:false, person:false}, afterRun:'restore', muteOn:true, retryOn:false, retryStart:22, retryRepeat:1, retryInterval:15, retryMax:3, launchMode:'auto', checkWindow:10, rules:{state2:true, state3:true, minDays:0, state3MinDays:0, skipGroups:false, winS:'', winE:'', sendGapMin:0, sendGapMax:0, maxFail:2, timeout:15}};
 
 const TITLES = {home:'状态看板', templates:'模板', settings:'设置', docs:'使用文档'};
-// 无火花：没有 flame_infos / hasSpark=false；旧「可点亮」也统一显示为无火花
+// 无火花：没有 flame_infos / hasSpark=false
 // 状态口径全部来自真机快照字段：x=state(-1 无火/1 在燃/2 待回/3 重燃中)、rn=needsRenewal、hs=hasSpark
 // 显示口径：一律用真机真实状态（hs=hasSpark / x=state），任何设置都不改显示。
 // 「N 天后消失」的到期火花 ex 只作「续火花规则」的输入，不在徽章上另做文章。
@@ -1002,7 +1002,7 @@ function settings(){
     '</div></div>';
 
   h += secHead('续火花', '总开关、定时唤醒、检查范围和日志。关掉「自动续火花」只能手动发。');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
   h += etrow('🔥', '自动续火花', '总开关，关掉后只能手动发', on, 'S.enabled=!S.enabled;render()', true);
   h += etrow('⏰', '定时唤醒', '开启后到点自动打开抖音，锁屏也能发', alarmOn, 'toggleAlarm()', on);
   h += etrow('📅', '只在设定时间检查', '关掉就是每次打开抖音都检查一遍', at, 'S.checkAtAlarm=!S.checkAtAlarm;render()', on && alarmOn, 'sub1');
@@ -1014,7 +1014,7 @@ function settings(){
   h += '</div>';
 
   h += secHead('续火花规则', '只决定哪些会话会被自动续，不改变抖音给出的真实状态；自动续火花关闭时整卡置灰、不生效。');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
   h += '<div class="iconrow' + (on ? '' : ' disabled') + '" style="cursor:default">' + ech('⚙') + '<div class="mid"><div class="tt">规则状态</div><div class="st">当前按这套规则判定自动续发；调整任一项即为自定义</div></div>' +
        (isDefaultRules() ? '<span class="val">默认</span>' : '<button onclick="resetRules()" style="border:0;background:rgba(254,44,85,.08);color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;padding:5px 9px;border-radius:8px">恢复默认</button>') + '</div>';
   h += etrow('💧', '续「待发」', '今天还没互动、火苗变灰', S.rules.state2, 'S.rules.state2=!S.rules.state2;render()', on);
@@ -1029,7 +1029,7 @@ function settings(){
   h += '</div>';
 
   h += secHead('补发重试', '对没点亮的会话再发同一条；受上面「允许发送时段」限制。');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
   h += etrow('🔁', '补发', '对今天还没点亮的会话隔一段再发同一条，直到点亮或用完轮数', S.retryOn, 'S.retryOn=!S.retryOn;render()', true);
   h += erow('⏰', '开始补发时间', '从几点起允许补发；之前不补；也必须在允许发送时段内', S.retryStart>=0?hhmm(S.retryStart,0):'不限（到点就补）', 'pickRetryStart()', S.retryOn, 'sub1');
   h += erow('📤', '每次发几条', '同一个会话一次连发几条相同文案', S.retryRepeat+' 条', "editNum('每次发几条', S.retryRepeat, 1, 20, function(v){S.retryRepeat=v;render()})", S.retryOn, 'sub1');
@@ -1038,19 +1038,19 @@ function settings(){
   h += '</div>';
 
   h += secHead('任务收尾', '');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
   h += erow('↩️', '任务完成后', '收尾动作：回到运行前的应用 / 关闭抖音 / 留在抖音', afterRunLabel(), 'pickAfterRun()', true);
   h += etrow('🔇', '运行期间静音', '开跑前把媒体/铃声/通知音量降到 0，跑完恢复原音量', S.muteOn, 'S.muteOn=!S.muteOn;render()', true);
   h += '</div>';
 
   h += secHead('数据与工具', '');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
   h += erow('📖', '运行日志', '抖音进程最近写下的话', '查看', 'openLog()', true);
   h += erow('🛡', '系统诊断', '安装包自校验', '正常', "openText('系统诊断','安装包自校验：签名已匹配、指纹正常')", true);
   h += '</div>';
 
   h += secHead('关于', '');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
   h += erow('ℹ️', '版本', '', 'v3.4.14（34806）', null, true);
   h += erow('📜', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')", true);
   h += erow('🔗', '源码', '', 'GitHub', "toast('浏览器里打开仓库')", true);
@@ -1081,7 +1081,8 @@ function pickWin(){ var cur=(S.rules.winS&&S.rules.winE)?S.rules.winS+'-'+S.rule
 
 function groupGap(){ return '<div style="height:10px"></div>'; }
 function secHead(t, tip){
-  return '<div class="sec"><div class="sublabel">' + t + '</div>' +
+  var c = t.indexOf('续火花规则') === 0 ? 'var(--info)' : t.indexOf('续火花') === 0 ? 'var(--accent)' : t.indexOf('数据') === 0 ? 'var(--ok)' : 'var(--muted)';
+  return '<div class="sec"><i class="bar" style="background:' + c + '"></i><div class="sublabel">' + t + '</div>' +
     (tip ? '<span class="q" title="' + tip.replace(/"/g, '&quot;') + '">?</span>' : '') + '</div>';
 }
 
@@ -1303,7 +1304,7 @@ function buildNote(){
     const days = r.d > 0 ? r.d : 0;
     let text = '';
     if (r.hs && r.x === 3) text = r.fl || '';
-    else if (!r.hs) text = (r.st === '可点亮') ? '可点亮' : '';
+    else if (!r.hs) text = '';
     lines.push(_LOGT + '  ' + r.n + ' · hasSpark=' + (!!r.hs) + ' state=' + state + ' days=' + days +
       ' text=' + text + ' level=gray|normal start=1795708800 end=1795795200');
   }

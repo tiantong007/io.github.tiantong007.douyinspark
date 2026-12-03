@@ -346,13 +346,6 @@ object ConfigCodec {
                 )
             }
 
-        val storedVersion = root.optInt(KEY_VERSION, 1)
-
-        var migratedRules = renewRules
-
-        if (storedVersion < 3) migratedRules = migratedRules.copy(sendGapMinSec = 0, sendGapMaxSec = 0)
-        if (storedVersion < 4) migratedRules = migratedRules.copy(windowStart = 0, windowEnd = 0)
-
         return SparkConfig(
             version = 4,
             enabled = root.optBoolean(KEY_ENABLED),
@@ -362,7 +355,7 @@ object ConfigCodec {
             snapshots = snapshots,
             forcedRenew = root.readIdSet(KEY_FORCED_RENEW),
             forcedSkip = root.readIdSet(KEY_FORCED_SKIP),
-            renewRules = migratedRules,
+            renewRules = renewRules,
             macros = macros,
             functions = functions,
             sandbox = sandbox,
