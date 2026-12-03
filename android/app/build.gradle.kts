@@ -39,8 +39,8 @@ android {
         // 应用 id 与版本号唯一真源：发版只改这三行
         applicationId = "io.github.tiantong007.douyinspark"
         // versionCode = MAJOR*100000 + MINOR*1000 + PATCH，见 docs/adr/0001 第 16 条
-        versionCode = 305002
-        versionName = "v3.5.2"
+        versionCode = 305003
+        versionName = "v3.5.3"
         minSdk = 28
         targetSdk = 36
     }

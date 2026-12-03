@@ -257,7 +257,7 @@ fun Context.settingRow(
     row().apply {
         gravity = Gravity.CENTER_VERTICAL
         alpha = if (enabled) 1f else 0.38f
-        setPadding(dp(4 + indent), dp(11), dp(4), dp(11))
+        setPadding(dp(indent), dp(11), dp(4), dp(11))
         layoutParams = lp(MATCH, WRAP)
         if (emoji.isNotBlank()) {
             addView(emojiChip(emoji), lp(30, 30).also { it.rightMargin = dp(10) })

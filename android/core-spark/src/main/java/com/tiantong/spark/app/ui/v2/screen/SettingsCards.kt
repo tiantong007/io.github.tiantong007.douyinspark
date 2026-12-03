@@ -32,7 +32,7 @@ internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
                         shell.rebuild()
                     },
                 )
-                addView(groupGap())
+                addView(ctx.divider())
                 addView(
                     ctx.toggleRow("定时唤醒", "开启后到点自动打开抖音，锁屏也能发", alarmOn, emoji = "⏰", enabled = autoOn) { on ->
                         if (on) {

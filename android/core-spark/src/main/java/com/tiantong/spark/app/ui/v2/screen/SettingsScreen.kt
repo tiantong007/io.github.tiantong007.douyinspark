@@ -410,11 +410,15 @@ class SettingsScreen(internal val shell: Shell) : PageView {
 
     @Volatile
     private var autoStartMap: Map<String, Boolean> = emptyMap()
-    private val autoStartTried = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    @Volatile
+    private var autoStartAt: Map<String, Long> = emptyMap()
+    private val autoStartInflight = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     private fun miuiAutoStart(pkg: String): Boolean? {
-        autoStartMap[pkg]?.let { return it }
-        if (autoStartTried.putIfAbsent(pkg, true) == null) {
+        val now = System.currentTimeMillis()
+        val stale = now - (autoStartAt[pkg] ?: 0L) > 2000L
+        if (stale && autoStartInflight.putIfAbsent(pkg, true) == null) {
             Thread {
                 val v = runCatching {
                     val out = RootShell.appopsGet(pkg, 10008) ?: return@runCatching null
@@ -428,11 +432,13 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                 }.getOrNull()
                 if (v != null) {
                     autoStartMap = autoStartMap + (pkg to v)
+                    autoStartAt = autoStartAt + (pkg to System.currentTimeMillis())
                     shell.activity.runOnUiThread { shell.rebuild() }
                 }
+                autoStartInflight.remove(pkg)
             }.start()
         }
-        return null
+        return autoStartMap[pkg]
     }
 
     private fun testWake() {
