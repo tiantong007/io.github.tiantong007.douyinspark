@@ -17,7 +17,8 @@
 #   1) 环境变量  SPARK_KS_PASS / SPARK_KEY_PASS
 #   2) 文件      keystore\signing.txt —— 第一行 store 口令，第二行 key 口令
 #
-# 产物命名: release\douyinspark-arm64-v8a.apk
+# 产物: release\douyinspark.apk / release\douyinspark-full.apk
+#       另写同名 .build.json，记录 commit + sha256，发版时用来确认包与源码同源
 param(
     [switch]$Arm64Only,
     [switch]$SkipCheck,
@@ -55,15 +56,12 @@ if (-not $key)   { $key = $store }
 
 if (-not (Test-Path $ks)) { throw "找不到 keystore: $ks（用 SPARK_KS_FILE 指定）" }
 
-# 工程无 native 库，只出一个通用 APK；-Arm64Only 保留为兼容旧脚本，无实际作用。
-$abis = @("universal")
-
-# 构建前自检：版本号同步（tools\prebuild-check.ps1；-SkipCheck 可跳过）
-$precheck = Join-Path $root "tools\prebuild-check.ps1"
-if (-not $SkipCheck -and (Test-Path $precheck)) {
-    Write-Host "[0/4] 版本号同步自检..." -ForegroundColor Cyan
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $precheck
-    if ($LASTEXITCODE -ne 0) { throw "构建前自检未通过：版本号未同步，已中止。改完再构建，或用 -SkipCheck 跳过。" }
+# 构建前自检：版本号公式/锚点/是否已发过（tools\verify.py；-SkipCheck 可跳过）
+$verify = Join-Path $root "tools\verify.py"
+if (-not $SkipCheck -and (Test-Path $verify)) {
+    Write-Host "[0/4] 版本校验..." -ForegroundColor Cyan
+    & python $verify --stage prebuild
+    if ($LASTEXITCODE -ne 0) { throw "构建前校验未通过，已中止。改完再构建，或用 -SkipCheck 跳过。" }
 }
 
 Write-Host "[1/4] 编译 (assemble${Flavor}Release)..." -ForegroundColor Cyan
@@ -91,5 +89,14 @@ Write-Host "[3/4] 签名 ..." -ForegroundColor Cyan
 Write-Host "[4/4] 校验 ..." -ForegroundColor Cyan
 & "$bt\apksigner.bat" verify --print-certs $signed | Select-Object -First 3
 Get-Item $signed | Select-Object Name, Length
+
+# 构建记录：发版时 verify.py --stage release 用它确认包与当前 HEAD 同源
+$meta = [ordered]@{
+    commit  = (git -C $root rev-parse HEAD).Trim()
+    flavor  = $Flavor
+    builtAt = (Get-Date).ToString("o")
+    sha256  = (Get-FileHash $signed -Algorithm SHA256).Hash.ToLower()
+}
+$meta | ConvertTo-Json | Set-Content -Path "$signed.build.json" -Encoding UTF8
 
 Write-Host "`n完成，产物在 $root\release\" -ForegroundColor Green

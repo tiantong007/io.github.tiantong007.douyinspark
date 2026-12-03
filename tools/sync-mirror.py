@@ -117,6 +117,8 @@ def main():
     # 用孤立提交直接覆盖镜像 main：历史只有一条，永远不可能带进源码
     run(["git", "push", "--force", str(ROOT), "HEAD:refs/heads/mirror-release"], cwd=STAGE)
     run(["git", "push", "xposed", "mirror-release:main", "--force"])
+    # 中转分支只负责把 staging 的提交带进主仓库，推完即删，不在本地留残留
+    run(["git", "branch", "-D", "mirror-release"], check=False)
     head = run(["git", "ls-remote", "--heads", "xposed"]).stdout.strip()
     print(f"已推送镜像 main：{head}")
     print("别忘了建 Release：gh release create <VersionCode-VersionName> release/douyinspark.apk "

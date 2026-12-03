@@ -4,9 +4,10 @@
 
 用法： python tools/check_consistency.py
 返回码 0 = 全部通过；1 = 有错误。
-改完代码提交前跑一遍（可挂到 .git/hooks/pre-commit）。
+改完代码提交前跑一遍（已由 tools/git-hooks/pre-commit → tools/verify.py 自动调用）。
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -14,6 +15,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
+    sys.stdout.reconfigure(encoding="utf-8")
 errors = []
 warns = []
 
@@ -58,8 +61,6 @@ def check_class_names():
             continue
         for f in src_root.rglob("*.kt"):
             stem = f.stem
-            if stem.startswith("_") or stem[0].islower() and "." not in stem:
-                pass
             text = f.read_text(encoding="utf-8")
             if re.search(rf"\b(class|object|interface|enum class)\s+{re.escape(stem)}\b", text):
                 continue
@@ -88,15 +89,16 @@ def check_legacy_ns():
                     err(f"源码出现旧包路径 {bad}：{f.relative_to(ROOT)}")
 
 
-# ── 3b. 跨模块同名类型（提示，不阻断） ──────────────────────────
-def check_no_comments():
-    import subprocess, sys
+def lint_comments():
+    # 子进程 stdout 在 Windows 上默认 cp936，不显式指定就会在读取时 UnicodeDecodeError。
     r = subprocess.run([sys.executable, "tools/lint_comments.py", "--quiet"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env=dict(os.environ, PYTHONIOENCODING="utf-8"))
     if r.returncode != 0:
         err("注释 lint 未通过：" + (r.stdout or "").strip())
 
 
+# ── 3b. 跨模块同名类型（提示，不阻断） ──────────────────────────
 def check_duplicate_types():
     seen = {}
     roots = [ROOT / "android/core-spark/src/main/java",
@@ -193,7 +195,7 @@ def main():
     check_legacy_ns()
     check_duplicate_types()
     check_versions()
-    check_no_comments()
+    lint_comments()
     check_identity()
     check_tools_catalog()
     check_prototypes()

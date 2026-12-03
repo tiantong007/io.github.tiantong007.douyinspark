@@ -1,5 +1,7 @@
-import json,os,subprocess,base64,urllib.request
+import json,os,subprocess,base64,urllib.request,sys
 REPO="tiantong007/io.github.tiantong007.douyinspark"
+if subprocess.run([sys.executable,"tools/verify.py","--stage","prepush"]).returncode:
+    raise SystemExit("校验未通过，已中止")
 TOKEN=subprocess.check_output(["gh","auth","token"],text=True).strip()
 def api(method,path,body=None):
     url="https://api.github.com"+path
@@ -21,6 +23,9 @@ def changes(a,b):
         res.append((st,parts[i+1].decode("utf-8"))); i+=2
     return res
 base="71ba0f39c1bd9bb387f3460d4003e68b7affec00"
+_head=subprocess.check_output(["git","rev-parse","origin/main"],text=True).strip()
+if base!=_head:
+    raise SystemExit(f"硬编码 base {base[:7]} 已过期（origin/main={_head[:7]}）：这条路径会重放旧提交，改用 git push")
 prev_local=base
 prev_tree=api("GET",f"/repos/{REPO}/git/commits/{base}")["tree"]["sha"]
 prev_remote=base

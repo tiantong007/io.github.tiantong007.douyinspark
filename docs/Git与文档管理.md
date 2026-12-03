@@ -23,6 +23,8 @@
 | 临时 | `.tmp/`、`*.log` | 临时 |
 
 > `brainstorms/` 已在 `.gitignore` 中，只留本地；需要长期保留的结论已并入 `README.md`「已知限制」、ADR 或 `docs/ui/状态徽章规则.md`。
+>
+> **已知例外**：`release/douyinspark.apk` 与 `release/douyinspark-full.apk` 历史上已入库，目前仍被跟踪（`.gitignore` 保留了 `!` 例外），与上表「绝不上传」不一致。分发以 GitHub Release 附件为准，仓库里这两份不参与构建。见 ADR 0002。
 
 ## 三、文档分层
 
@@ -36,20 +38,35 @@
 ## 四、每次提交前检查
 
 ```bash
-python tools/check_consistency.py   # 命名/版本/文档一致性
-git status                          # 确认没有 *.apk / *.json 真机快照 / keystore
-git diff --stat                     # 人工扫一眼
+python tools/verify.py --stage precommit   # 命名/版本/锚点/一致性，pre-commit 钩子已自动执行
+git status                                 # 确认没有 *.apk / *.json 真机快照 / keystore
+git diff --stat                            # 人工扫一眼
 ```
+
+钩子装在 `tools/git-hooks/`（`core.hooksPath` 指向它），**新克隆后跑一次** `python tools/publish.py install-hooks`，否则规则不生效——这是过去"写了规则还是发错"的根因。
 
 提交信息建议：`vX.Y.Z: 一句话说明`（如 `v3.5.0: 版本号规则统一 + 规则页调整`）。
 
 ## 五、发布流程
 
-1. 改版本号：`versionName = vMAJOR.MINOR.PATCH`，`versionCode = MAJOR*100000 + MINOR*1000 + PATCH`（见 ADR 第 16 条）；同步 `android/app/build.gradle.kts`、README/manual/index 锚点。
-2. `python tools/gen_tools_catalog.py`（动工具才跑）→ `python tools/make-self-ui.py`。
-3. `python tools/check_consistency.py` PASS。
-4. `.\build.ps1 -Flavor lite` / `-Flavor full`，真机各装一次验。
-5. `git add` 源码+文档（**不含 APK**）→ commit → push。
-6. APK 作为 GitHub Release 附件单独上传（不进 git 历史）。
-7. 镜像仓库（LSPosed 商店）：`python tools/sync-mirror.py` 同步发行文件（**只推 5 个根文件，绝不推源码**），再
-   `gh release create <VersionCode-VersionName> release/douyinspark.apk --repo Xposed-Modules-Repo/io.github.tiantong007.douyinspark --title "vX.Y.Z（<VersionCode>）" --notes-file <notes>`。
+```bash
+# 1. 改版本号（versionName = vMAJOR.MINOR.PATCH，versionCode = MAJOR*100000 + MINOR*1000 + PATCH）
+#    同步 android/app/build.gradle.kts 与 README/manual/index/index-b 的版本锚点
+python tools/gen_tools_catalog.py     # 动工具才跑
+python tools/make-self-ui.py
+
+# 2. 构建（脚本内部先跑 verify --stage prebuild：公式、锚点、版本是否已发过）
+.\build.ps1 -Flavor lite
+.\build.ps1 -Flavor full              # 真机各装一次验
+# 构建结束写 release/<apk>.build.json（commit + sha256），发版时用来确认包与源码同源
+
+# 3. 提交推送（pre-push 钩子拦截：镜像仓库只许推 main、只许 5 个根文件、主仓库禁非快进）
+git add -A && git commit -m "vX.Y.Z: ..." && git push origin main
+
+# 4. 一条命令发双仓库
+python tools/publish.py publish --notes .tmp/release-notes.md
+```
+
+`publish` 做的事：校验产物与 HEAD 同源 → 写 `SHA256SUMS` → `sync-mirror.py` 同步 5 个根文件 → 主仓库发 `douyinspark.apk` + `douyinspark-full.apk` + `SHA256SUMS` → 镜像仓库只发 `douyinspark.apk` → 回读两侧附件名与字节数断言。重复执行是幂等的（`--clobber` 覆盖），`--dry-run` 只打印。
+
+镜像仓库的 tag 必须是 `<VersionCode>-vX.Y.Z`（如 `305000-v3.5.0`），LSPosed 靠它匹配版本。

@@ -1,0 +1,8 @@
+#!/bin/sh
+# 决策记录：钩子放仓库里而不是 .git/hooks——.git 不随仓库走，
+# 换机器/重克隆后规则就丢了，这正是「规则写了却没生效」的来源。
+cd "$(git rev-parse --show-toplevel)" || exit 1
+python tools/verify.py --stage precommit || {
+  echo "提交前校验未通过，提交已中止（git commit --no-verify 可跳过）"
+  exit 1
+}

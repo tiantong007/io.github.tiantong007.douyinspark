@@ -54,3 +54,9 @@ brainstorms/
 # Python 缓存
 __pycache__/
 *.pyc
+
+# 发版校验和（每次发布重新生成，不入库）
+/release/SHA256SUMS
+
+# 构建记录（commit + sha256，随产物重新生成）
+/release/*.build.json

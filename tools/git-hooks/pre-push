@@ -1,0 +1,5 @@
+#!/bin/sh
+# 决策记录：护栏放在 pre-push 而不是 CI——推错仓库是不可回滚的公开动作，
+# 必须在离开本机前拦下。python 缺失时放行并告警，不让护栏本身挡住发版。
+command -v python >/dev/null 2>&1 || { echo "pre-push: 找不到 python，跳过护栏" >&2; exit 0; }
+exec python "$(git rev-parse --show-toplevel)/tools/prepush_guard.py"

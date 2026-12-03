@@ -1,4 +1,6 @@
-import json,subprocess,base64,urllib.request,urllib.error
+import json,subprocess,base64,urllib.request,urllib.error,sys
+if subprocess.run([sys.executable,"tools/verify.py","--stage","prepush"]).returncode:
+    raise SystemExit("校验未通过，已中止")
 REPO="tiantong007/io.github.tiantong007.douyinspark"
 TOKEN=subprocess.check_output(["gh","auth","token"],text=True,encoding="utf-8").strip()
 def api(method,path,body=None):
