@@ -187,13 +187,22 @@ def cmd_adr(path):
     buf = ["# ADR 0001 · 代码中的决策记录", "",
            "> 由 `tools/comment_audit.py adr` 自动抽取。这些注释解释「为什么这样写」，",
            "> 属于不可从代码直接看出的决策，故从源码移出、集中记录；源码内不再保留注释。", ""]
-    by_file = {}
+    # 相同文本合并（例如复制到多个 bridge 文件的同一段说明）
+    groups = {}
     for d in data:
-        by_file.setdefault(d["file"], []).append(d)
-    for f in sorted(by_file):
-        buf.append(f"## {f}")
-        for d in by_file[f]:
-            buf.append(f"- **L{d['start']}** {d['text']}")
+        key = " ".join(d["text"].split())
+        groups.setdefault(key, []).append(d)
+    buf.append(f"共 {len(groups)} 条唯一决策（原始 {len(data)} 处，已去重）。")
+    buf.append("")
+    for i, (key, ds) in enumerate(sorted(groups.items(), key=lambda kv: kv[1][0]["file"]), 1):
+        locs = "、".join(f"`{d['file'].split('/')[-1]}:{d['start']}`" for d in ds)
+        buf.append(f"### {i}. {key[:120]}")
+        buf.append("")
+        buf.append(f"位置：{locs}")
+        buf.append("")
+        buf.append("```")
+        buf.append(ds[0]["text"])
+        buf.append("```")
         buf.append("")
     io.open(path, "w", encoding="utf-8").write("\n".join(buf))
     print("ADR written", path, "entries=", len(data))
