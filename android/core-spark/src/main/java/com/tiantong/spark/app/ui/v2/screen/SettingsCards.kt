@@ -123,7 +123,7 @@ internal fun SettingsScreen.addRulesCard(root: LinearLayout) {
                     ctx.row().apply {
                         if (!autoOn) alpha = 0.38f
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(ctx.dp(4), ctx.dp(11), ctx.dp(4), ctx.dp(11))
+                        setPadding(0, ctx.dp(11), ctx.dp(4), ctx.dp(11))
                         addView(ctx.emojiChip("⚙"), ctx.lp(30, 30, right = 10))
                         addView(
                             ctx.column().apply {
