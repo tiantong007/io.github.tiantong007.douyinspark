@@ -451,6 +451,11 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                 DailyAlarm.LaunchMethod.PRELOAD -> "成功：已通过免 root 通道拉起抖音"
                 else -> "失败：" + (DailyAlarm.lastLaunchError ?: "未知原因")
             }
+            WakeLog.record(
+                ctx, method,
+                if (method == DailyAlarm.LaunchMethod.FAILED) "手动测试：" + (DailyAlarm.lastLaunchError ?: "未知原因")
+                else "手动测试",
+            )
             shell.activity.runOnUiThread { ctx.tip(text, true) }
         }.start()
     }
