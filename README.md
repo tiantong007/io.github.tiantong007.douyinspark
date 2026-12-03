@@ -9,8 +9,8 @@
 
 | 包 | 应用名 | 产物 | 内容 |
 |---|---|---|---|
-| **A 版（lite）** | 抖音续火花cc | `release/douyinspark.apk` | 只续火花，干净、无工具层、无接口 |
-| **B 版（full）** | 抖音续火花cc·全功能 | `release/douyinspark-full.apk` | 续火花 + 73 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
+| **A 版（lite）** | 抖音续火花cc | [`release/douyinspark.apk`](release/douyinspark.apk) | 只续火花，干净、无工具层、无接口 |
+| **B 版（full）** | 抖音续火花cc·全功能 | [`release/douyinspark-full.apk`](release/douyinspark-full.apk) | 续火花 + 73 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
 
 两包**同包名同签名，只能装一个**（互斥安装，覆盖不丢配置）。
 
@@ -58,6 +58,8 @@ python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 
 ## 原型
 
+![A 版界面（网页原型）](docs/ui/preview.png)
+
 - 原版（A）：[`docs/ui/index.html`](docs/ui/index.html) — 单文件、不联网、可直接双击
 - 自用版（B）：[`docs/ui/index-b.html`](docs/ui/index-b.html) — 原版 + 工具台/调试，**由脚本生成，勿手改**
 
@@ -77,6 +79,10 @@ python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 
 - 配置字段在 `SparkConfig`、`ConfigCodec`、`ConfigProvider` 三处同步；新增或删除字段时要一起改，否则 UI 与宿主可能读到不同的规则。
 - 原生设置页与网页原型是两套实现，只保证效果一致，不做长期强制同步；改 UI 时两边都要手动对齐。
+
+## 致谢
+
+- [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：B 版的工具命名与参数、部分抖音 IM 协议和表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
 
 ## 许可
 

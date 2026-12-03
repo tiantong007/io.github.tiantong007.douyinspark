@@ -770,7 +770,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
             com.tiantong.spark.app.ui.v2.comp.Sheet.open(activity, "许可与来源", "Apache-2.0") { body ->
                 body.addView(
                     ctx.text(
-                        "本模块以 Apache-2.0 发布，包含第三方代码（已修改）。许可全文见仓库根目录的 LICENSE。",
+                        "本模块以 Apache-2.0 发布，包含第三方代码（已修改）。部分抖音 IM 协议与工具命名参考 doumcp 项目（Apache-2.0）。许可全文见仓库根目录的 LICENSE。",
                         13f,
                         Tokens.INK,
                     ).apply { setLineSpacing(ctx.dpF(4f), 1f) },
