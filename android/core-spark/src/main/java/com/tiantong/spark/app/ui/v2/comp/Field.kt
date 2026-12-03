@@ -73,12 +73,21 @@ fun Context.toggleRow(
     label: CharSequence,
     hint: CharSequence = "",
     checked: Boolean,
+    glyph: String = "",
+    glyphColor: Int = Tokens.INK_DIM,
+    emoji: String = "",
     onChange: (Boolean) -> Unit,
 ): LinearLayout =
     row().apply {
         setPadding(0, dp(10), 0, dp(10))
         layoutParams = lp(MATCH, WRAP)
         gravity = android.view.Gravity.CENTER_VERTICAL
+        if (emoji.isNotBlank()) {
+            addView(emojiChip(emoji), lp(30, 30).also { it.rightMargin = dp(10) })
+        } else if (glyph.isNotBlank()) {
+            val fg = if (glyphColor == Tokens.INK_DIM) iconChipColor(glyph) else glyphColor
+            addView(iconChip(glyph, color = fg), lp(28, 28).also { it.rightMargin = dp(10) })
+        }
         addView(
             column().apply {
                 addView(text(label, 14f, Tokens.INK))

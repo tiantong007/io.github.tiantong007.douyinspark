@@ -276,7 +276,6 @@ class ConfigProvider : ContentProvider() {
         val lit = kinds.count { it == SparkKind.LIT }
         val waiting = kinds.count { it == SparkKind.WAITING }
         val relight = kinds.count { it == SparkKind.RELIGHT || it == SparkKind.RELIGHT_VANISH }
-        val lightable = kinds.count { it == SparkKind.LIGHTABLE }
         val dead = kinds.count { it == SparkKind.NONE }
         val sentToday = config.sentDays.count { it.value == today }
         val top = snapshots
@@ -300,20 +299,20 @@ class ConfigProvider : ContentProvider() {
             .put("lit", lit)
             .put("waiting", waiting)
             .put("relight", relight)
-            .put("lightable", lightable)
             .put("dead", dead)
             .put("sentToday", sentToday)
             .put("rules", JSONObject()
-                .put("enabled", config.renewRules.enabled)
                 .put("renewState2", config.renewRules.renewState2)
                 .put("renewState3", config.renewRules.renewState3)
-                .put("renewCanLight", config.renewRules.renewCanLight)
                 .put("minDays", config.renewRules.minDays)
-                .put("maxDays", config.renewRules.maxDays)
+                .put("state3MinDays", config.renewRules.state3MinDays)
                 .put("skipGroups", config.renewRules.skipGroups)
-                .put("dailyCap", config.renewRules.dailyCap)
                 .put("windowStart", config.renewRules.windowStart)
-                .put("windowEnd", config.renewRules.windowEnd))
+                .put("windowEnd", config.renewRules.windowEnd)
+                .put("sendGapMinSec", config.renewRules.sendGapMinSec)
+                .put("sendGapMaxSec", config.renewRules.sendGapMaxSec)
+                .put("maxConsecutiveFailures", config.renewRules.maxConsecutiveFailures)
+                .put("sendTimeoutSec", config.renewRules.sendTimeoutSec))
             .put("hostNote", config.hostNote.take(500))
             .put("top", JSONArray(top))
             .toString()

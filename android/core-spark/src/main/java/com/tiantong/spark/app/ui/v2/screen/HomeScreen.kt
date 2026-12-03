@@ -70,8 +70,7 @@ class HomeScreen(private val shell: Shell) : PageView {
         val autoRows = state.autoRows()
         val autoN = autoRows.size
         val fixedIn = state.fixedSendCount()
-        val canLightIn = state.canLightInAutoCount()
-        val sparkIn = (autoN - fixedIn - canLightIn).coerceAtLeast(0)
+        val sparkIn = (autoN - fixedIn).coerceAtLeast(0)
         val noN = state.noSendCount()
 
         val statRows = if (autoN > 0) autoRows else state.visible()
@@ -130,10 +129,9 @@ class HomeScreen(private val shell: Shell) : PageView {
         body.addView(
             ctx.row().apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(stat("固定发送", fixedIn), ctx.lp(WRAP, WRAP, right = 14))
+                addView(stat("固定发", fixedIn), ctx.lp(WRAP, WRAP, right = 14))
                 addView(stat("有火花", sparkIn), ctx.lp(WRAP, WRAP, right = 14))
-                if (canLightIn > 0) addView(stat("可点亮", canLightIn), ctx.lp(WRAP, WRAP, right = 14))
-                addView(stat("不会续", noN), ctx.lp(WRAP, WRAP))
+                addView(stat("不续", noN), ctx.lp(WRAP, WRAP))
             },
             ctx.lp(MATCH, WRAP, top = 8),
         )
@@ -181,8 +179,8 @@ class HomeScreen(private val shell: Shell) : PageView {
         val labels = listOf(
             "全部 ${state.visible().size}",
             "已燃 ${state.litCount()}",
-            "待燃 ${state.waitingCount()}",
-            "待续 ${state.todoCount()}",
+            "待互动 ${state.waitingCount()}",
+            "待发 ${state.todoCount()}",
             "无火花 ${state.deadCount()}",
         )
         val selected = if (state.mstat >= 0) -1 else state.filter
@@ -330,7 +328,7 @@ class HomeScreen(private val shell: Shell) : PageView {
             who.addView(sub, ctx.lp(MATCH, WRAP, top = 4))
             addView(who, ctx.lp(0, WRAP, 1f))
             addView(
-                ruleButton("恢复默认", Tokens.OK, 0x0F12B886) {
+                ruleButton("恢复规则", Tokens.OK, 0x0F12B886) {
                     state.setMembership(id, Membership.AUTO)
                     state.touchedId = null
                     shell.rebuild()
@@ -404,7 +402,7 @@ class HomeScreen(private val shell: Shell) : PageView {
             subRow.addView(memberTag(snapshot), ctx.lp(WRAP, WRAP, right = 5))
             subRow.addView(statusTag(snapshot), ctx.lp(WRAP, WRAP))
             if (state.noTextNeeded(snapshot)) {
-                subRow.addView(tag("无文案", Tokens.DANGER, 0x1AE5484D), ctx.lp(WRAP, WRAP, left = 5))
+                subRow.addView(tag("未配文案", Tokens.DANGER, 0x1AE5484D), ctx.lp(WRAP, WRAP, left = 5))
             }
 
             who.addView(subRow, ctx.lp(MATCH, WRAP, top = 4))
@@ -431,7 +429,7 @@ class HomeScreen(private val shell: Shell) : PageView {
 
         if (mode != Membership.AUTO) {
             box.addView(
-                ruleButton("恢复默认", Tokens.OK, 0x0F12B886) {
+                ruleButton("恢复规则", Tokens.OK, 0x0F12B886) {
                     state.setMembership(id, Membership.AUTO)
                     state.touchedId = id
                     shell.rebuild()
@@ -442,7 +440,7 @@ class HomeScreen(private val shell: Shell) : PageView {
         if (inList && mode == Membership.AUTO) {
 
             box.addView(
-                ruleButton("固定发送", Tokens.ACCENT, 0x0EFE2C55) {
+                ruleButton("固定发", Tokens.ACCENT, 0x0EFE2C55) {
                     state.setMembership(id, Membership.RENEW)
                     state.touchedId = id
                     shell.rebuild()
@@ -461,7 +459,7 @@ class HomeScreen(private val shell: Shell) : PageView {
             )
         } else {
             box.addView(
-                ruleButton("固定发送", Tokens.ACCENT, 0x0EFE2C55) {
+                ruleButton("固定发", Tokens.ACCENT, 0x0EFE2C55) {
                     state.setMembership(id, Membership.RENEW)
                     state.touchedId = id
                     shell.rebuild()
@@ -485,16 +483,15 @@ class HomeScreen(private val shell: Shell) : PageView {
 
     private fun memberTag(snapshot: ConversationSnapshot): TextView =
         when (shell.state.membershipOf(snapshot.conversationId)) {
-            Membership.RENEW -> tag("固定发送", Tokens.OK, 0x1712B886)
+            Membership.RENEW -> tag("固定发", Tokens.OK, 0x1712B886)
             Membership.SKIP -> tag("固定不发", 0xFF33363B.toInt(), 0x12000000)
-            Membership.AUTO -> tag("默认", Tokens.INK_FAINT, 0x0B000000)
+            Membership.AUTO -> tag("规则", Tokens.INK_FAINT, 0x0B000000)
         }
 
     private fun statusTag(snapshot: ConversationSnapshot): TextView {
         val state = shell.state
         val sent = state.sentToday(snapshot.conversationId)
         return when {
-            snapshot.kind() == SparkKind.LIGHTABLE -> tag(SparkKind.LIGHTABLE.label, Tokens.INFO, Tokens.INFO_SOFT)
             snapshot.kind() == SparkKind.NONE -> tag(SparkKind.NONE.label, Tokens.MUTED, Tokens.MUTED_SOFT)
             snapshot.state == 1 -> tag("已燃", Tokens.OK, Tokens.OK_SOFT)
             snapshot.state == 3 && snapshot.expireText.isNotBlank() ->
@@ -504,9 +501,8 @@ class HomeScreen(private val shell: Shell) : PageView {
                 val label = if (m != null) "重燃中 ${m.groupValues[1]}/${m.groupValues[2]}" else "重燃中"
                 tag(label, 0xFFB45309.toInt(), Tokens.WARN_SOFT)
             }
-            snapshot.hasSpark && snapshot.state < 1 -> tag(willVanishLabel(snapshot), Tokens.DANGER, Tokens.DANGER_SOFT)
-            sent -> tag("待燃", Tokens.WARN, Tokens.WARN_SOFT)
-            else -> tag("待续", Tokens.WARN, Tokens.WARN_SOFT)
+            sent -> tag("待互动", Tokens.WARN, Tokens.WARN_SOFT)
+            else -> tag("待发", Tokens.WARN, Tokens.WARN_SOFT)
         }
     }
 
@@ -530,12 +526,12 @@ class HomeScreen(private val shell: Shell) : PageView {
         val box = ctx.card()
         box.addView(ctx.text("说明", Tokens.T_SECTION, Tokens.INK_DIM, bold = true))
         val lines = listOf(
-            "无文案：没写脚本、也没挂宏的会话（模板正文不参与判定），自动发送会跳过，主页手动勾选发送同样跳过。",
-            "默认：已燃 / 待燃 一定在名单里，每天自动续一次 —— 已燃只是今天续过了，明天照样续。",
+            "未配文案：没写脚本、也没挂宏的会话（模板正文不参与判定），自动发送会跳过，主页手动勾选发送同样跳过。",
+            "规则：已燃 / 待互动 一定在名单里，每天自动续一次 —— 已燃只是今天续过了，明天照样续。",
             "到期：火苗已断、抖音给了「N 天后消失」，就挂一整枚红色「N 天后消失」徽章；是否把这类救回来，由设置里的「续火花规则」决定。",
-            "规则：待续 / 待重燃 / 可点亮 / 火花天数 / 群聊 / 每日上限 / 发送时段都可自定义，但只决定“谁被自动续”，徽章永远显示抖音的真实状态。",
-            "固定发送：没火花也每天发 —— 想从头点亮没火花的人、或者已燃的大火花想额外兜底，都用这个。",
-            "固定不发：永远不自动续，即使有火花、明天掉到待燃也不发；点「恢复默认」放回默认。",
+            "续火花规则：待发 / 待重燃 / 火花天数 / 群聊 / 发送时段都可自定义，但只决定“谁被自动续”，徽章永远显示抖音的真实状态。",
+            "固定发：没火花也每天发 —— 想从头点亮没火花的人、或者已燃的大火花想额外兜底，都用这个。",
+            "固定不发：永远不自动续，即使有火花、明天掉到待互动也不发；点「恢复规则」放回规则。",
             "自动发送名单只按火花和固定归属判定，跟今天发没发过无关，也不影响主页手动勾选发送。",
         )
         lines.forEach { line ->

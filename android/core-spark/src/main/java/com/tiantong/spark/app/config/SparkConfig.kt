@@ -13,25 +13,19 @@ import java.util.Calendar
 
 data class RenewRules(
 
-    val enabled: Boolean = true,
-
     val renewState2: Boolean = true,
 
     val renewState3: Boolean = true,
 
-    val renewCanLight: Boolean = false,
-
     val minDays: Int = 0,
 
-    val maxDays: Int = 0,
+    val state3MinDays: Int = 0,
 
     val skipGroups: Boolean = false,
 
-    val dailyCap: Int = 50,
+    val windowStart: Int = 0,
 
-    val windowStart: Int = -1,
-
-    val windowEnd: Int = -1,
+    val windowEnd: Int = 0,
 
     val sendGapMinSec: Int = 0,
 
@@ -52,11 +46,17 @@ data class RenewRules(
         }
     }
 
-    fun dayAllowed(days: Int): Boolean {
-        if (minDays > 0 && days < minDays) return false
-        if (maxDays > 0 && days > maxDays) return false
+    fun dayAllowed(days: Int, state: Int): Boolean {
+        val floor = maxOf(minDays, if (state == 3) state3MinDays else 0)
+        if (floor > 0 && days > 0 && days < floor) return false
         return true
     }
+
+    val isDefault: Boolean
+        get() = renewState2 && renewState3 && !skipGroups &&
+            minDays <= 0 && state3MinDays <= 0 && windowStart <= 0 && windowEnd <= 0 &&
+            sendGapMinSec <= 0 && sendGapMaxSec <= 0 &&
+            maxConsecutiveFailures == 2 && sendTimeoutSec == 15
 }
 
 data class SparkConfig(
@@ -142,58 +142,47 @@ data class SparkConfig(
     fun inheritKey(conversationId: String): String? = conversation(conversationId)?.inheritFrom
 
     fun ruleEligible(snapshot: ConversationSnapshot): Boolean {
-        if (!renewRules.enabled) return snapshot.hasSpark
         if (snapshot.isGroup && renewRules.skipGroups) return false
         val byState =
             when {
                 snapshot.state == 1 -> true
                 snapshot.state == 2 -> renewRules.renewState2
                 snapshot.state == 3 -> renewRules.renewState3
-                snapshot.stateText == "可点亮" -> renewRules.renewCanLight
-                else -> snapshot.hasSpark
+                else -> false
             }
         if (!byState) return false
-        return snapshot.days <= 0 || renewRules.dayAllowed(snapshot.days)
+        return renewRules.dayAllowed(snapshot.days, snapshot.state)
     }
 
     fun needsRenewal(snapshot: ConversationSnapshot): Boolean =
         when (snapshot.conversationId) {
-            in forcedRenew -> true
             in forcedSkip -> false
+            in forcedRenew -> true
             else -> {
-                if (!renewRules.enabled) {
-                    snapshot.hasSpark && snapshot.needsRenewal
-                } else {
-                    val byState =
-                        when {
-                            snapshot.state == 2 -> renewRules.renewState2
-                            snapshot.state == 3 -> renewRules.renewState3
-                            snapshot.stateText == "可点亮" -> renewRules.renewCanLight
-                            else -> snapshot.hasSpark && snapshot.needsRenewal
-                        }
-                    byState &&
-                        !(snapshot.isGroup && renewRules.skipGroups) &&
-                        (snapshot.days <= 0 || renewRules.dayAllowed(snapshot.days))
-                }
+                val byState =
+                    when {
+                        snapshot.state == 2 -> renewRules.renewState2
+                        snapshot.state == 3 -> renewRules.renewState3
+                        else -> false
+                    }
+                byState &&
+                    !(snapshot.isGroup && renewRules.skipGroups) &&
+                    renewRules.dayAllowed(snapshot.days, snapshot.state)
             }
         }
 
     fun ruleAllowsSpark(spark: JSONObject?, isGroup: Boolean): Boolean {
-        val hasSpark = spark?.optBoolean("hasSpark") == true
-        if (!renewRules.enabled) return hasSpark && spark?.optBoolean("needsRenewal") == true
         if (isGroup && renewRules.skipGroups) return false
         val state = spark?.optInt("state", -1) ?: -1
-        val stateText = spark?.optString("stateText") ?: ""
         val days = spark?.optInt("days") ?: 0
         val byState =
             when {
                 state == 2 -> renewRules.renewState2
                 state == 3 -> renewRules.renewState3
-                stateText == "可点亮" -> renewRules.renewCanLight
-                else -> hasSpark && spark?.optBoolean("needsRenewal") == true
+                else -> false
             }
         if (!byState) return false
-        return days <= 0 || renewRules.dayAllowed(days)
+        return renewRules.dayAllowed(days, state)
     }
 
     fun inSendWindow(): Boolean {

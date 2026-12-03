@@ -169,8 +169,8 @@ class AppState(context: Context) {
     }
 
     fun membershipOf(id: String): Membership = when {
-        id in config.forcedRenew -> Membership.RENEW
         id in config.forcedSkip -> Membership.SKIP
+        id in config.forcedRenew -> Membership.RENEW
         else -> Membership.AUTO
     }
 
@@ -198,9 +198,6 @@ class AppState(context: Context) {
     fun noSendCount(): Int = noSendRows().size
 
     fun fixedSendCount(): Int = autoRows().count { membershipOf(it.conversationId) == Membership.RENEW }
-
-    fun canLightInAutoCount(): Int =
-        autoRows().count { !it.hasSpark && membershipOf(it.conversationId) == Membership.AUTO }
 
     fun hasScript(id: String): Boolean = noBodyCount(listOf(id)) == 0
 
@@ -258,7 +255,7 @@ class AppState(context: Context) {
 }
 
 enum class Membership(val label: String) {
-    AUTO("默认"),
-    RENEW("固定发送"),
+    AUTO("规则"),
+    RENEW("固定发"),
     SKIP("固定不发"),
 }

@@ -268,15 +268,14 @@ class TemplatesScreen(private val shell: Shell) : PageView {
                 s.kind() == com.tiantong.spark.app.config.model.SparkKind.RELIGHT ||
                     s.kind() == com.tiantong.spark.app.config.model.SparkKind.RELIGHT_VANISH
             },
-            "待燃" to {
+            "待互动" to {
                 s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.WAITING &&
                     shell.state.sentToday(s.conversationId)
             },
-            "待续" to {
+            "待发" to {
                 s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.WAITING &&
                     !shell.state.sentToday(s.conversationId)
             },
-            "可点亮" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.LIGHTABLE },
             "无火花" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.NONE },
         )
 

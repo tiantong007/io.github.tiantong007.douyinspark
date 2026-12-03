@@ -56,8 +56,8 @@ object EditorSheet {
             Triple("days", "ctx.io.days", "火花天数"),
         ),
         "会话" to listOf(
-            Triple("state", "ctx.io.state", "火花状态数字（1 已燃 / 2 待燃 / 3 重燃中）"),
-            Triple("stateText", "ctx.io.stateText", "状态文字，如 待续 / 已燃"),
+            Triple("state", "ctx.io.state", "火花状态数字（1 已燃 / 2 待互动 / 3 重燃中）"),
+            Triple("stateText", "ctx.io.stateText", "状态文字，如 待发 / 已燃"),
             Triple("peerUid", "ctx.io.peerUid", "对方 UID"),
             Triple("id", "ctx.io.id", "会话 ID（UUID）"),
         ),

@@ -157,14 +157,11 @@ object ConfigCodec {
         }
 
         val rules = JSONObject()
-            .put("enabled", config.renewRules.enabled)
             .put("renewState2", config.renewRules.renewState2)
             .put("renewState3", config.renewRules.renewState3)
-            .put("renewCanLight", config.renewRules.renewCanLight)
             .put("minDays", config.renewRules.minDays)
-            .put("maxDays", config.renewRules.maxDays)
+            .put("state3MinDays", config.renewRules.state3MinDays)
             .put("skipGroups", config.renewRules.skipGroups)
-            .put("dailyCap", config.renewRules.dailyCap)
             .put("windowStart", config.renewRules.windowStart)
             .put("windowEnd", config.renewRules.windowEnd)
             .put("sendGapMinSec", config.renewRules.sendGapMinSec)
@@ -335,16 +332,13 @@ object ConfigCodec {
                 RenewRules()
             } else {
                 RenewRules(
-                    enabled = rulesObj.optBoolean("enabled", true),
                     renewState2 = rulesObj.optBoolean("renewState2", true),
                     renewState3 = rulesObj.optBoolean("renewState3", true),
-                    renewCanLight = rulesObj.optBoolean("renewCanLight", false),
                     minDays = rulesObj.optInt("minDays", 0),
-                    maxDays = rulesObj.optInt("maxDays", 0),
+                    state3MinDays = rulesObj.optInt("state3MinDays", 0),
                     skipGroups = rulesObj.optBoolean("skipGroups", false),
-                    dailyCap = rulesObj.optInt("dailyCap", 0),
-                    windowStart = rulesObj.optInt("windowStart", -1),
-                    windowEnd = rulesObj.optInt("windowEnd", -1),
+                    windowStart = rulesObj.optInt("windowStart", 0),
+                    windowEnd = rulesObj.optInt("windowEnd", 0),
                     sendGapMinSec = rulesObj.optInt("sendGapMinSec", 0),
                     sendGapMaxSec = rulesObj.optInt("sendGapMaxSec", 0),
                     maxConsecutiveFailures = rulesObj.optInt("maxConsecutiveFailures", 2),
@@ -354,13 +348,13 @@ object ConfigCodec {
 
         val storedVersion = root.optInt(KEY_VERSION, 1)
 
-        var migratedRules =
-            if (storedVersion < 2 && renewRules.dailyCap == 0) renewRules.copy(dailyCap = 50) else renewRules
+        var migratedRules = renewRules
 
         if (storedVersion < 3) migratedRules = migratedRules.copy(sendGapMinSec = 0, sendGapMaxSec = 0)
+        if (storedVersion < 4) migratedRules = migratedRules.copy(windowStart = 0, windowEnd = 0)
 
         return SparkConfig(
-            version = 3,
+            version = 4,
             enabled = root.optBoolean(KEY_ENABLED),
             groups = groups,
             conversations = conversations,

@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0B0D11;font-family:'Microsoft YaHei',system-ui,sans-serif;display:flex;justify-content:center;padding:16px}
+.phone{width:393px;height:853px;background:#F4F5F7;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.status{height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:12px;color:#14161C;font-weight:600}
+.appbar{display:flex;align-items:center;gap:10px;padding:6px 16px 10px}
+.appbar .t{font-size:22px;font-weight:800;color:#14161C}
+.back{width:32px;height:32px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;color:#14161C}
+.body{flex:1;overflow:auto;padding:0 14px 20px}
+.sublabel{font-size:12px;color:#8A8F9A;margin:14px 4px 6px;font-weight:600;letter-spacing:.5px}
+.card{background:#fff;border-radius:16px;padding:4px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(20,22,28,.04)}
+.row{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid #F0F1F4}
+.row:last-child{border-bottom:none}
+.row .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.row .tt{flex:1;font-size:14px;color:#14161C;font-weight:600}
+.row .tt small{display:block;font-weight:400;font-size:11px;color:#8A8F9A;margin-top:2px}
+.row .vv{font-size:13px;color:#8A8F9A}
+.sw{width:42px;height:25px;border-radius:13px;background:#D6D9DF;position:relative;flex:none}
+.sw.on{background:#FE2C55}
+.sw::after{content:'';position:absolute;top:2.5px;left:2.5px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on::after{left:19.5px}
+.tag{font-size:10.5px;padding:2px 7px;border-radius:6px;font-weight:600}
+.tag.on{color:#12B886;background:rgba(18,184,134,.12)}
+.tag.off{color:#8A8F9A;background:#F0F1F4}
+.hint{font-size:11px;color:#B9BEC8;line-height:1.7;padding:10px 4px}
+</style></head><body>
+<div class="phone"><div class="status"><span>9:43</span><span>◐ 0.06KB/s 100%</span></div>
+<div class="appbar"><div class="back">‹</div><div class="t">设置</div></div>
+<div class="body"><div class="sublabel">续火花</div><div class="card"><div class="row"><div class="ic" style="background:rgba(254,44,85,.10)">🔥</div><div class="tt">自动续火花<small>总开关，关掉后只能手动发</small></div><div class="sw on"></div></div><div class="row"><div class="ic" style="background:rgba(59,130,246,.10)">⏰</div><div class="tt">定时唤醒<small>每天 00:00 检查一次</small></div><div class="sw on"></div></div><div class="row"><div class="ic" style="background:rgba(18,184,134,.10)">📅</div><div class="tt">下一轮<small>今晚 00:00 · 预计 22 条</small></div><span class="vv">00:00</span></div></div><div class="sublabel">续发规则（只决定谁被续）</div><div class="card"><div class="row"><div class="ic" style="background:rgba(245,158,11,.12)">💧</div><div class="tt">续「待续」<small>今天还没互动的人</small></div><div class="sw on"></div></div><div class="row"><div class="ic" style="background:rgba(229,72,77,.10)">🩹</div><div class="tt">续「待重燃」<small>N 天后消失，抢救窗口内</small></div><div class="sw on"></div></div><div class="row"><div class="ic" style="background:rgba(59,130,246,.10)">💡</div><div class="tt">点亮「可点亮」<small>已断火，重新点一次</small></div><div class="sw "></div></div><div class="row"><div class="ic" style="background:rgba(138,143,154,.12)">👥</div><div class="tt">跳过群聊<small>群聊不参与自动续</small></div><div class="sw on"></div></div><div class="row"><div class="ic" style="background:rgba(254,44,85,.10)">🔥</div><div class="tt">火花天数<small>只续这个区间的人</small></div><span class="vv">1 – 999 天</span></div><div class="row"><div class="ic" style="background:rgba(254,44,85,.10)">🧮</div><div class="tt">每日上限<small>每天最多自动续几人</small></div><span class="vv">50 人</span></div><div class="row"><div class="ic" style="background:rgba(59,130,246,.10)">🕗</div><div class="tt">发送时段<small>只在此时段自动发</small></div><span class="vv">全天</span></div></div><div class="sublabel">任务收尾</div><div class="card"><div class="row"><div class="ic" style="background:rgba(18,184,134,.10)">↩️</div><div class="tt">完成后动作<small>发完恢复抖音现场</small></div><span class="vv">恢复抖音</span></div><div class="row"><div class="ic" style="background:rgba(229,72,77,.10)">🔇</div><div class="tt">运行期间静音<small>不弹通知</small></div><div class="sw on"></div></div></div><div class="hint">方案 A · 分组卡片：在现有结构上把「续火花 / 规则 / 收尾」拆成独立卡片，单项仍是一行一开关，学习成本最低。</div></div></div></body></html>

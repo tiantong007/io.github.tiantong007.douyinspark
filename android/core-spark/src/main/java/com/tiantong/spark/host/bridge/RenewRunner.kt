@@ -169,27 +169,7 @@ internal fun runRenewLocked(
             .put("failed", failed)
     }
 
-    if (only.isEmpty() && config.renewRules.dailyCap > 0) {
-        val sentTodayCount = config.sentDays.count { it.value == today }
-        var remaining = (config.renewRules.dailyCap - sentTodayCount).coerceAtLeast(0)
-        val sentRows = mutableListOf<JSONObject>()
-        val freshRows = mutableListOf<JSONObject>()
-        candidates.forEach { row ->
-            if (config.sentDays[row.optString("conversationId")] == today) sentRows += row else freshRows += row
-        }
-
-        freshRows.sortByDescending { it.optJSONObject("spark")?.optInt("days") ?: 0 }
-        val kept = mutableListOf<JSONObject>()
-        kept += sentRows
-        for (row in freshRows) {
-            if (remaining <= 0) break
-            kept += row
-            remaining--
-        }
-        candidates.clear()
-        candidates += kept
-    }
-    HostTrace.add(context, "待续 ${candidates.size} 个")
+    HostTrace.add(context, "待发 ${candidates.size} 个")
     if (candidates.isEmpty()) {
         val sentTodayCount = config.sentDays.count { it.value == today }
         val hint =

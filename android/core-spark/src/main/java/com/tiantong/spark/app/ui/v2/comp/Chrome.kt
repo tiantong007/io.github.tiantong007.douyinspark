@@ -3,6 +3,7 @@ package com.tiantong.spark.app.ui.v2.comp
 import android.content.Context
 import android.view.Gravity
 import android.view.View
+import android.util.TypedValue
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.ui.v2.theme.Tokens
@@ -195,6 +196,52 @@ fun Context.card(pad: Int = 15): LinearLayout =
         layoutParams = lp(MATCH, WRAP, top = 12)
     }
 
+fun iconChipColor(glyph: String): Int =
+    when (glyph) {
+        Tokens.Icon.FIRE, Tokens.Icon.REFRESH, Tokens.Icon.PLAY -> Tokens.ACCENT
+        Tokens.Icon.SHIELD, Tokens.Icon.CHECK, Tokens.Icon.LOCK -> Tokens.OK
+        Tokens.Icon.BOOK, Tokens.Icon.LINK, Tokens.Icon.SERVER, Tokens.Icon.TEMPLATE, Tokens.Icon.WAND -> Tokens.INFO
+        Tokens.Icon.TRASH, Tokens.Icon.CLOSE -> Tokens.DANGER
+        else -> Tokens.INK_DIM
+    }
+
+fun Context.iconChip(
+    glyph: String,
+    boxDp: Int = 28,
+    glyphSize: Float = 15f,
+    color: Int = iconChipColor(glyph),
+): TextView =
+    icon(glyph, glyphSize, color).apply {
+        gravity = Gravity.CENTER
+        background = shape((color and 0x00FFFFFF) or 0x14000000, 9)
+        layoutParams = lp(boxDp, boxDp)
+    }
+
+fun emojiChipColor(emoji: String): Int =
+    when (emoji) {
+        "🔥", "🧮" -> Tokens.ACCENT
+        "⏰", "🕗", "ℹ️", "🔗", "🧪" -> Tokens.INFO
+        "📅", "🛡", "↩️", "▶️" -> Tokens.OK
+        "💧", "⏱", "⏳", "📤", "🔁" -> Tokens.WARN
+        "🩹", "🔇", "🚫", "⚠️" -> Tokens.DANGER
+        else -> Tokens.MUTED
+    }
+
+fun Context.emojiChip(
+    emoji: String,
+    boxDp: Int = 30,
+    size: Float = 15f,
+    color: Int = emojiChipColor(emoji),
+): TextView =
+    TextView(this).apply {
+        text = emoji
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        includeFontPadding = false
+        gravity = Gravity.CENTER
+        background = shape((color and 0x00FFFFFF) or 0x1A000000, 9)
+        layoutParams = lp(boxDp, boxDp)
+    }
+
 fun Context.settingRow(
     glyph: String,
     title: CharSequence,
@@ -202,12 +249,19 @@ fun Context.settingRow(
     value: CharSequence = "",
     color: Int = Tokens.INK,
     glyphColor: Int = Tokens.INK_DIM,
+    emoji: String = "",
     onClick: (() -> Unit)? = null,
 ): LinearLayout =
     row().apply {
+        gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(4), dp(11), dp(4), dp(11))
         layoutParams = lp(MATCH, WRAP)
-        if (glyph.isNotBlank()) addView(icon(glyph, 17f, glyphColor), lp(30, WRAP))
+        if (emoji.isNotBlank()) {
+            addView(emojiChip(emoji), lp(30, 30).also { it.rightMargin = dp(10) })
+        } else if (glyph.isNotBlank()) {
+            val fg = if (glyphColor == Tokens.INK_DIM) iconChipColor(glyph) else glyphColor
+            addView(iconChip(glyph, color = fg), lp(28, 28).also { it.rightMargin = dp(10) })
+        }
         addView(
             column().apply {
                 addView(text(title, Tokens.T_BODY, color))
