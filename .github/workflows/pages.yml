@@ -13,6 +13,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: pages
@@ -30,5 +31,30 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+      # 上传后 artifacts API 有秒级索引延迟，且 rerun 会残留上一 attempt 的同名 artifact；
+      # 两者都会让 deploy-pages 直接失败（Found 0 / Multiple artifacts），这里等可见并只留最新一份。
+      - name: 收敛 github-pages artifact
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const run_id = context.runId
+            const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+            for (let i = 0; i < 20; i++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id, per_page: 100 })
+              const pages = data.artifacts
+                .filter(a => a.name === 'github-pages' && !a.expired)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+              for (const extra of pages.slice(1)) {
+                await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: extra.id })
+                core.info(`删除旧 artifact ${extra.id}`)
+              }
+              if (pages.length) {
+                core.info(`artifact 就绪，共 ${pages.length} 份，保留 ${pages[0].id}`)
+                return
+              }
+              await wait(3000)
+            }
+            core.setFailed('60s 内未看到 github-pages artifact')
       - id: deployment
         uses: actions/deploy-pages@v4
