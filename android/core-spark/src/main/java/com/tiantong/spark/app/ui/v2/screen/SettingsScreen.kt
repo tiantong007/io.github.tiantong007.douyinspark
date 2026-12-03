@@ -35,11 +35,6 @@ import com.tiantong.spark.app.ui.v2.comp.mono
 import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dpF
 
-/**
- * 设置：顶部概览卡 + 四组（续火花 / 定时唤醒 / 数据与工具 / 关于），与网页原型同版式。
- *
- * 每项都写清楚「改了会发生什么」，不放装饰性选项。
- */
 class SettingsScreen(private val shell: Shell) : PageView {
 
     private companion object {
@@ -66,7 +61,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
 
         root.addView(settingsHero())
 
-        // 续火花
         root.addView(secHead("续火花", "自动续火花、任务收尾、补发、定时唤醒都集中在这里；关掉「自动续火花」只能手动发。"))
         root.addView(
             ctx.card(8).apply {
@@ -201,7 +195,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             },
         )
 
-        // 续火花规则（只决定谁被自动续，不改真实状态）
         val rules = config.renewRules
         root.addView(secHead("续火花规则", "只决定哪些会话会被自动续，不改变抖音给出的真实状态；徽章永远显示真实状态。"))
         root.addView(
@@ -312,7 +305,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             },
         )
 
-        // 数据与工具
         root.addView(secHead("数据与工具"))
         root.addView(
             ctx.card(8).apply {
@@ -332,7 +324,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             },
         )
 
-        // 关于
         root.addView(secHead("关于"))
         root.addView(
             ctx.card(8).apply {
@@ -377,7 +368,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
         root.addView(android.view.View(ctx), ctx.lp(MATCH, 28))
     }
 
-    /** 设置页顶部深色概览卡：自动续火花状态 + 每天几点唤醒 + 调度兜底 + 只在设定时间。 */
     private fun settingsHero(): View {
         val config = shell.state.config
         val on = config.enabled
@@ -416,7 +406,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             addView(ctx.text(label, 10.5f, Tokens.ON_HERO_FAINT), ctx.lp(WRAP, WRAP, top = 2))
         }
 
-    /** 分组标题（带可选「?」说明）。 */
     private fun groupGap(): View =
         View(ctx).apply { layoutParams = ctx.lp(MATCH, ctx.dp(10)) }
 
@@ -529,7 +518,7 @@ class SettingsScreen(private val shell: Shell) : PageView {
                 m,
                 true,
             )
-            // 「不限」：不设起始时刻，一到点就允许补发
+
             dialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "不限") { _, _ ->
                 shell.state.update { it.copy(retryStartHour = -1) }
                 shell.rebuild()
@@ -571,7 +560,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             formatTime(start / 60, start % 60) + " – " + formatTime(end / 60, end % 60)
         }
 
-    /** 先选开始、再选结束；任一步点「不限」= 取消时段限制。 */
     private fun pickRenewWindow() {
         val rules = shell.state.config.renewRules
         val sh = if (rules.windowStart < 0) 8 else rules.windowStart / 60
@@ -616,8 +604,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             startDialog.show()
         }.onFailure { ctx.tip("无法打开时间选择") }
     }
-
-    // ── 定时唤醒：权限检测与唤醒日志 ─────────────────────────────────
 
     private fun exactAlarmOk(): Boolean =
         if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -725,8 +711,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             )
         }
     }
-
-    // ── 诊断 ──────────────────────────────────────────────────────
 
     private data class LogEntry(
         val kind: String,
@@ -959,8 +943,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
         }
     }
 
-    // ── 关于 ──────────────────────────────────────────────────────
-
     private fun openUrl(url: String) {
         runCatching {
             ctx.startActivity(
@@ -969,7 +951,6 @@ class SettingsScreen(private val shell: Shell) : PageView {
             )
         }.onFailure { ctx.tip("无法打开浏览器") }
     }
-
 
     private fun showLicense() {
         shell.activity.let { activity ->

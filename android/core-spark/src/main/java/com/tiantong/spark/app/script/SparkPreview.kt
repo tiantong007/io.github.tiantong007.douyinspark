@@ -6,10 +6,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 预览用变量：抖音侧的值优先用「会话快照」这个缓存（昵称/备注/天数/状态…），
- * 只有完全没有快照时才退到占位值，避免预览因为缺变量而报错。
- */
 object SparkPreview {
 
     fun variables(snapshot: ConversationSnapshot? = null): Map<String, Any?> {
@@ -31,14 +27,12 @@ object SparkPreview {
         )
     }
 
-    /** 样例候选：需要续的排前面，其它单聊跟在后面。 */
     fun samples(config: SparkConfig): List<ConversationSnapshot> {
         val singles = config.snapshots.filter { !it.isGroup && !it.isHidden }
         val selected = singles.filter { config.needsRenewal(it) }
         return selected + singles.filterNot { config.needsRenewal(it) }
     }
 
-    /** 第 [index] 个样例（按行轮换，避免整页预览都是同一个人）。 */
     fun sampleAt(config: SparkConfig, index: Int): ConversationSnapshot? {
         val list = samples(config)
         return if (list.isEmpty()) null else list[index.mod(list.size)]

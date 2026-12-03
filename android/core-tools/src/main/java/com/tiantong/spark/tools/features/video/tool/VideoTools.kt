@@ -14,7 +14,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 视频/作品相关 MCP 工具注册。 */
 internal fun Server.registerVideoTools() {
     addDouMcpTool(
         name = "getAwemeDetail",

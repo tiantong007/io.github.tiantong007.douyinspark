@@ -8,14 +8,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 
-/**
- * 输入控件：脚本编辑器、变量表达式、名字。
- *
- * 脚本编辑器就是原生 EditText + 等宽字体 —— 不引 CodeMirror、不引 WebView，
- * 体积为零，输入法行为正常，光标与选区都靠系统。
- */
-
-/** 单行输入。 */
 fun Context.field(
     hint: CharSequence = "",
     value: String = "",
@@ -36,7 +28,6 @@ fun Context.field(
         layoutParams = lp(MATCH, WRAP, top = 6)
     }
 
-/** 多行脚本编辑器。 */
 fun Context.scriptField(
     value: String = "",
     hint: CharSequence = "在这里写脚本…",
@@ -63,7 +54,6 @@ fun Context.scriptField(
         layoutParams = lp(MATCH, WRAP, top = 8)
     }
 
-/** 下拉选择行：点击弹原生列表。 */
 fun Context.selectRow(
     label: CharSequence,
     value: CharSequence,
@@ -79,7 +69,6 @@ fun Context.selectRow(
         setOnClickListener { onClick() }
     }
 
-/** 开关行（原生 Switch，无需 material）。 */
 fun Context.toggleRow(
     label: CharSequence,
     hint: CharSequence = "",
@@ -102,7 +91,6 @@ fun Context.toggleRow(
         addView(switchChip(checked, onChange), lp(44, 26, left = 8))
     }
 
-/** 数字步进行（1 / 2 / 3 段数这类）。 */
 fun Context.stepperRow(
     label: CharSequence,
     hint: CharSequence,

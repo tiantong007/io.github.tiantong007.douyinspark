@@ -23,12 +23,6 @@ import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 
-/**
- * 使用文档。README 在构建时被复制成 assets/docs/manual.md，这里把它转成 HTML 显示。
- *
- * 用 WebView 而不用 TextView：文档里有表格、代码块、锚点跳转，纯文本控件排不出来。
- * JS 一律关掉，页面里只有我们自己的 Markdown 产物。
- */
 class DocsScreen(shell: Shell) : PageView {
 
     private val context = shell.context
@@ -92,7 +86,7 @@ class DocsScreen(shell: Shell) : PageView {
             )
             return
         }
-        // HTML 注释（版本锚点之类）Markdown 会原样透传，先剔掉
+
         rawText = text.replace(Regex("<!--[\\s\\S]*?-->"), "").trim()
         val body = runCatching { Markdown.toHtml(rawText) }.getOrElse { "<pre>${escape(rawText)}</pre>" }
         val view = web ?: newWebView().also {
@@ -116,7 +110,6 @@ class DocsScreen(shell: Shell) : PageView {
         .replace("<", "&lt;")
         .replace(">", "&gt;")
 
-    /** 文档样式跟着应用走：白卡底色、强调色链接、深色代码块，和界面其他部分一致。 */
     private fun wrap(body: String): String = """
 <!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">

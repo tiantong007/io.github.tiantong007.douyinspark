@@ -16,12 +16,6 @@ import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.app.ui.v2.SparkActivity
 import java.lang.reflect.Method
 
-/**
- * 抖音设置页注入「续火花」入口。
- *
- * 定位宿主设置 Activity 的 onCreate，在原生条目模板处插入同款样式的入口项
- * （tag 标记防重复注入），点击打开模块自己的续火花管理界面。
- */
 object SettingsInjector {
     private const val SETTING_ACTIVITY = "com.ss.android.ugc.aweme.setting.ui.DouYinSettingNewVersionActivity"
     private const val COMMON_ITEM_VIEW = "com.bytedance.ies.dmt.ui.common.views.CommonItemView"
@@ -29,12 +23,6 @@ object SettingsInjector {
     private const val MODULE_PACKAGE = "io.github.tiantong007.douyinspark"
     private const val DEFAULT_ICON_SIZE_DP = 48
 
-    /**
-     * 定位宿主设置页的 onCreate 方法（hook 目标）。
-     *
-     * @param classLoader 宿主 ClassLoader
-     * @return 目标 Method；设置页类不存在时返回 null
-     */
     fun targetCreateMethod(classLoader: ClassLoader): Method? {
         val activityClass =
             runCatching {
@@ -46,11 +34,6 @@ object SettingsInjector {
         }
     }
 
-    /**
-     * 向设置页注入入口项（已注入则跳过）。
-     *
-     * @param activity 宿主设置页 Activity
-     */
     fun injectEntry(activity: Activity) {
         val itemViewClass =
             runCatching {
@@ -76,13 +59,6 @@ object SettingsInjector {
         parent.addView(entry, parent.indexOfChild(template))
     }
 
-    /**
-     * 入口点开后的两个选项。
-     *
-     * - **立即续火花**：就地在本进程发一轮（不跳转，结果直接弹提示）——
-     *   好处是不会触发抖音那个「是否跳转」的 3 秒确认；
-     * - **跳转 APP**：打开模块自己的管理界面（跨应用，需要 3 秒内点「继续」）。
-     */
     private fun showEntryMenu(activity: Activity) {
         val options = arrayOf("立即续火花（就地发送）", "跳转 APP（打开管理界面）")
         runCatching {
@@ -102,12 +78,6 @@ object SettingsInjector {
         }.onFailure { ModLog.w("入口菜单弹出失败: $it") }
     }
 
-    /**
-     * 把点击动作挂到条目**及其所有子 view** 上。
-     *
-     * 宿主的 `CommonItemView` 内部有些子 view 自带 clickable（点击会被它们吃掉，
-     * 表现为「点了一点动静都没有」，2026-10-16 真机定位），所以逐个挂上。
-     */
     private fun attachClick(
         view: View,
         action: () -> Unit,
@@ -129,7 +99,6 @@ object SettingsInjector {
         return null
     }
 
-    /** 从模板条目复制布局参数、背景与右侧图标，使入口项与原生条目外观一致 */
     private fun cloneVisualState(
         template: View,
         entry: View,
@@ -162,7 +131,6 @@ object SettingsInjector {
         }
     }
 
-    /** 左图标位设为模块图标（资源取自模块 APK，转位图后设置） */
     private fun setModuleIcon(
         entry: View,
         context: Context,
@@ -180,7 +148,6 @@ object SettingsInjector {
         }.onFailure { ModLog.w("图标：设置失败 $it") }
     }
 
-    /** 图标是竖长的矢量图，转成正方形位图并居中，避免在方形图标位里被拉伸。 */
     private fun drawableToBitmap(
         drawable: Drawable,
         context: Context,
@@ -209,14 +176,6 @@ object SettingsInjector {
             item.javaClass.getMethod(accessor).invoke(item) as? ImageView
         }.getOrNull()
 
-    /**
-     * 打开模块自己的续火花管理界面。
-     *
-     * ⚠️ 不能用 `Intent(activity, SparkActivity::class.java)`：本方法运行在抖音进程里，
-     * 而 `Intent(Context, Class)` 内部的包名取的是 **`context.getPackageName()`**（= 抖音），
-     * 于是拼出「抖音包 + 模块类名」这种不存在的组件，系统直接 `START_CLASS_NOT_FOUND (-92)`，
-     * 表现就是点了设置页入口完全没反应（2026-10-16 真机定位）。必须显式写模块包名。
-     */
     private fun openSettings(activity: Activity) {
         runCatching {
             val intent =

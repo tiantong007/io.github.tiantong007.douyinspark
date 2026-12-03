@@ -14,7 +14,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 评论相关 MCP 工具注册。 */
 internal fun Server.registerCommentTools() {
     addDouMcpTool(
         name = "getComments",
@@ -30,7 +29,6 @@ internal fun Server.registerCommentTools() {
         val count = request.arguments.intArg("count", 20)
         val keyword = request.arguments.stringArg("keyword") ?: ""
 
-        // 切到 IO 线程走网络（避免阻塞 MCP 调度线程）
         withContext(Dispatchers.IO) {
             toolCall { CommentBridge.getCommentsJson(awemeId, cursor, count, keyword) }
         }

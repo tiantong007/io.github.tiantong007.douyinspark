@@ -23,12 +23,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 调试页（仅 B 版）。
- *
- * 只汇总本机能看到的运行态：Provider 只读接口版本、宿主存活时间、快照数、工具数，
- * 以及给电脑端用的两份地址（REST / MCP）。真正的调用在电脑侧用 curl / MCP 客户端。
- */
 class DebugScreen(shell: Shell) : PageView {
 
     private val context = shell.context

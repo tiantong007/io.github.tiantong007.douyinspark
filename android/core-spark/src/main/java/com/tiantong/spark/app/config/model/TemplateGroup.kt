@@ -1,7 +1,7 @@
 package com.tiantong.spark.app.config.model
 
 import com.tiantong.spark.app.config.Hash
-/** 自定义模板（一级模板，可被会话继承）。 */
+
 data class TemplateGroup(
     val id: String,
     val name: String,

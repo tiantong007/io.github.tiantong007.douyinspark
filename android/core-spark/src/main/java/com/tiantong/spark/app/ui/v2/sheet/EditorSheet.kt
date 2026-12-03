@@ -38,25 +38,10 @@ import java.util.UUID
 import com.tiantong.spark.app.ui.v2.comp.dp
 import com.tiantong.spark.app.ui.v2.comp.dpF
 
-/**
- * 脚本编辑弹层：模板与会话共用一套。
- *
- * 会话模式多两件事 —— 告诉你现在继承的是谁、以及「重置为父模板」的入口。
- * 工具条四个动作都是从左到右变重的顺序：表情 → 变量 → 格式化 → 预览。
- */
 object EditorSheet {
 
     private const val DEFAULT_BODY = "ctx.result.push({ type: \"emoji\", name: \"续火花\" });"
 
-    /**
-     * 引擎内置的变量，与 [com.tiantong.spark.app.script.SparkScriptEngine.VARIABLES] 注入的一致。
-     *
-     * 三元组 = 变量名 / **插入时要写的完整路径** / 说明。
-     * 路径必须写对：时间类挂在 `ctx.builtin.*`，对方与会话类挂在 `ctx.io.*`
-     * （见 `SparkScriptEngine.kt` 的 `BUILTIN_OBJ` / `IO_OBJ` 与 `IO_KEYS`）；
-     * 会话 UUID 的键名是 `id`，不是 `conversationId`。
-     * 模板自定义变量是另一套，走 `ctx.template.vars["名"]`，见下方「模板变量」分组。
-     */
     private val VAR_GROUPS = listOf(
         "时间" to listOf(
             Triple("date", "ctx.builtin.date", "今天日期，如 2026-11-26"),
@@ -78,7 +63,6 @@ object EditorSheet {
         ),
     )
 
-    /** 和旧编辑器同款清理：零宽字符、花引号、Markdown 围栏。 */
     private fun normalize(text: String): String {
         val cleaned = text
             .replace("\u200B", "")
@@ -114,11 +98,11 @@ object EditorSheet {
 
         val body = conversation?.body ?: group?.body ?: DEFAULT_BODY
         val nameField: EditText? = if (isNewTemplate) context.field("模板名字", "新模板", numeric = false) else null
-        // 重置按钮在编辑器创建之前就挂上了，所以用一个可空引用回指。
+
         var editorRef: EditText? = null
-        // 「模板」按钮选了新继承时记在这里，保存时才落盘（null=没动；""=不继承；其余=模板 id）
+
         var pendingInherit: String? = null
-        // 继承提示文字（原型 tplhint），套模板/不继承后要跟着改。
+
         var inheritHint: TextView? = null
 
         Sheet.open(activity, title, subtitle) { bodyView ->
@@ -168,8 +152,6 @@ object EditorSheet {
             editorRef = editor
             bodyView.addView(editor, context.lp(MATCH, WRAP, top = 12))
 
-            // 与原型一致：没写脚本的会话发送时会被跳过，提前说一声。
-            // 判口径必须跟宿主 scriptFor 一致（会话 body + 宏），只看 body 会把「只挂宏」的会话误报成没有文案。
             if (conversationId != null && !shell.state.hasScript(conversationId)) {
                 bodyView.addView(context.note("这个会话还没有文案，发送时会被跳过。"), context.lp(MATCH, WRAP))
             }
@@ -177,7 +159,7 @@ object EditorSheet {
             bodyView.addView(
                 context.row().apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    // 工具条顺序对齐原型：模板 → 表情 → 变量 → 预览（模板只在会话模式有）
+
                     if (conversationId != null) {
                         addView(context.tbtn(Tokens.Icon.CLONE, "模板") { pickTemplate(shell, config, conversation, editor, onPick = { pendingInherit = it }, inheritHint = inheritHint) }, context.lp(WRAP, WRAP))
                         addView(context.tbtn(Tokens.Icon.FIRE, "表情", fire = true) { pickEmoji(shell, editor) }, context.lp(WRAP, WRAP, left = 7))
@@ -187,7 +169,7 @@ object EditorSheet {
                         addView(context.tbtn(Tokens.Icon.VARS, "变量") { pickVar(shell, conversationId = null, templateId = templateId, editor = editor) }, context.lp(WRAP, WRAP, left = 7))
                     }
                     addView(context.tbtn(Tokens.Icon.PREVIEW, "预览") {
-                        // 内联展开：不另开一层弹窗，避免叠在编辑弹层上面
+
                         previewBlock?.let { bodyView.removeView(it) }
                         previewBlock = PreviewSheet.inline(
                             context,
@@ -214,10 +196,10 @@ object EditorSheet {
 
             bodyView.addView(context.formHint("ctx.result 是这一轮要发的内容；ctx.commit() 可以分成多条发。"))
         }.footerButton("保存") { sheet ->
-            // 保存时顺手清掉零宽字符与花引号：从聊天里复制过来的脚本常夹着看不见的字符
+
             val text = normalize(editorRef?.text?.toString().orEmpty())
             val name = nameField?.text?.toString()?.trim().orEmpty()
-            // 变量是在弹层里直接落盘的，这里必须重新读一次，否则旧快照会把新变量覆盖回去
+
             val fresh = shell.state.config
             if (conversationId != null) {
                 saveConversation(shell, fresh, conversationId, text, pendingInherit)
@@ -267,7 +249,7 @@ object EditorSheet {
     ) {
         val now = System.currentTimeMillis()
         val existing = config.conversation(conversationId)
-        // pendingInherit：null=不动继承；""=改「不继承」；其余=换绑到该模板 id
+
         val nextInherit =
             if (pendingInherit == null) {
                 existing?.inheritFrom
@@ -297,7 +279,7 @@ object EditorSheet {
     }
 
     private fun pickEmoji(shell: Shell, editor: EditText) {
-        // 全量目录 = 宿主同步的 index.json ∪ 硬编码兜底
+
         val ctx = shell.context
         val activity = shell.activity
         val names = EmojiImages.names(ctx)
@@ -345,7 +327,6 @@ object EditorSheet {
         dialog.show()
     }
 
-    /** 表情选择格：取得到图就显示缩略图，取不到退回火焰图标，下面标名字。 */
     private fun emojiCell(shell: Shell, name: String, onClick: () -> Unit): View {
         val ctx = shell.context
         val cell = ctx.column().apply {
@@ -377,7 +358,6 @@ object EditorSheet {
         return cell
     }
 
-    /** 空脚本给整句；已有内容另起一整句（表情是对象，不能和字符串相加）。 */
     private fun insertEmoji(shell: Shell, editor: EditText, name: String) {
         val stmt = "ctx.result.push({ type: \"emoji\", name: \"$name\" });"
         val v = editor.text.toString()
@@ -405,13 +385,6 @@ object EditorSheet {
             .show()
     }
 
-    /**
-     * 「变量」按钮 —— 只负责插入，不做增删改。
-     *
-     * 变量本身属于配置（模板 / 会话的 variables 字段），在别处设置；
-     * 这里只把引擎认的路径 `${ctx.template.vars["名"]}` 插到光标处。
-     * 会话模式额外列出这个会话自己的变量名与继承父模板的变量名。
-     */
     private fun pickVar(shell: Shell, conversationId: String?, templateId: String?, editor: EditText) {
         val ctx = shell.context
         val config = shell.state.config
@@ -444,7 +417,6 @@ object EditorSheet {
             }
         }
 
-        /** 模板自定义变量：名字自己起，路径固定是 `ctx.template.vars["名"]`。 */
         fun tplVar(name: String, desc: String): Triple<String, String, String> =
             Triple(name, "ctx.template.vars[\"$name\"]", desc)
 
@@ -477,11 +449,6 @@ object EditorSheet {
             .show()
     }
 
-    /**
-     * 「模板」按钮（仅会话模式）：列全部模板 + 当前在用 + 「不继承」。
-     * 选中模板 → 编辑框换成模板 body + 记 pendingInherit（保存时落盘）；
-     * 「不继承」 → 只换绑，正文不动。
-     */
     private fun pickTemplate(
         shell: Shell,
         config: SparkConfig,
@@ -522,7 +489,6 @@ object EditorSheet {
             .show()
     }
 
-    /** 最后一条 ctx.result.push(...) 的括号位置与括号内文本。 */
     private data class PushSpan(val open: Int, val close: Int, val inner: String)
 
     private fun findLastPush(text: String): PushSpan? {
@@ -551,10 +517,6 @@ object EditorSheet {
         return null
     }
 
-    /**
-     * 智能插入变量：空脚本包成 ctx.result.push(path); 已有内容时，
-     * 若最后一条是字符串/表达式 push，就在它的右括号前拼 " + path"；否则另起一整句。
-     */
     private fun insertVarSmart(editor: EditText, path: String) {
         val v = editor.text.toString()
         if (v.isBlank()) {

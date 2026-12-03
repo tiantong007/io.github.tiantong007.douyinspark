@@ -12,17 +12,10 @@ import com.tiantong.spark.tools.features.publish.resolver.PublishResolver
 import com.tiantong.spark.tools.features.search.resolver.SearchResolver
 import com.tiantong.spark.tools.features.video.resolver.VideoResolver
 
-/**
- * 启动适配：当前模块版本 + 宿主版本没有适配记录时，在后台把全部定位跑一遍并写入缓存。
- *
- * 已适配则跳过；定位结果在首次使用时从缓存还原，不建 DexKit 索引。
- * 未定位到的项记降级日志，首次使用时仍会重新定位。
- */
 object FeatureWarmup {
-    /** 适配记录占用的缓存 feature 名（与实际定位 feature 不重名） */
+
     private const val MARK = "__adapted__"
 
-    /** 需要预热的定位项：feature 名 + 定位动作 */
     private val targets: List<Pair<String, () -> Any?>> =
         listOf(
             "account_switch" to { AccountResolver.resolveSwitchMethod() },
@@ -40,7 +33,6 @@ object FeatureWarmup {
             "interact_digg" to { InteractResolver.resolveDiggMethod() },
         )
 
-    /** 无适配记录时全量定位并写记录；定位结果走 [ResolvedCache]，按模块版本 + 宿主版本隔离。 */
     fun warmUpIfNeeded() {
         val context = ToolHostRuntime.context ?: return
         val versionCode = ToolHostRuntime.versionCode

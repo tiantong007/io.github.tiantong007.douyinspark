@@ -18,18 +18,7 @@ import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
-/**
- * DexKit 静态查询桥：按**结构**（字段/方法签名、修饰符/原始标志、数量、继承关系、字段读写、调用关系）
- * 或字符串锚点定位。
- *
- * 匹配方式用 `StringMatchType` 枚举名，**默认 `Contains`**；速度 `Equals` > `StartsWith` > `EndsWith` >
- * `Contains` > `SimilarRegex`。结构条件（类型/修饰符/数量）通常比字符串匹配更快。
- *
- * 性能要点：给定 `class` 时用 `searchInClass` 类内限定（`declaredClass` 是全表逐条比对，慢几十倍）。
- * 桥与业务定位共用同一实例，不重复建索引。结果默认全量返回，可用 `limit` 限量防爆炸。
- */
 object DexSearchBridge {
-    // ==================== 桥信息 ====================
 
     fun infoJson(): String {
         val bridge = DexKitSupport.bridgeIfReady()
@@ -49,7 +38,6 @@ object DexSearchBridge {
         return json.toString()
     }
 
-    /** 初始化 DexKit 全量缓存（占大量内存与时间，仅编译期/批量检索前用一次）。 */
     private val fullCacheInitialized =
         java.util.concurrent.atomic
             .AtomicBoolean(false)
@@ -71,8 +59,6 @@ object DexSearchBridge {
             .put("hint", "已初始化全量缓存；占用大量内存，仅建议在批量检索前调用一次")
             .toString()
     }
-
-    // ==================== 搜类 ====================
 
     fun findClassesJson(
         name: String?,
@@ -170,8 +156,6 @@ object DexSearchBridge {
         return result(results.size, arr).put("first", first).toString()
     }
 
-    // ==================== 搜方法 ====================
-
     fun findMethodsJson(
         name: String?,
         nameMatch: String?,
@@ -229,7 +213,7 @@ object DexSearchBridge {
         val results =
             bridge.findMethod {
                 if (first) findFirst = true
-                // 类内限定：比 declaredClass 全表比对快几十倍；与 package 可并存（AND）
+
                 classData?.let { searchInClass(listOf(it)) }
                 pkg?.takeIf { it.isNotBlank() }?.let { searchPackages(it) }
                 excludePkg?.takeIf { it.isNotBlank() }?.let { excludePackages(it) }
@@ -275,8 +259,6 @@ object DexSearchBridge {
         for (method in page) arr.put(methodBrief(method))
         return result(results.size, arr).put("first", first).toString()
     }
-
-    // ==================== 搜字段 ====================
 
     fun findFieldsJson(
         name: String?,
@@ -328,8 +310,6 @@ object DexSearchBridge {
         return result(results.size, arr).put("first", first).toString()
     }
 
-    // ==================== 字段细节（含谁读谁写） ====================
-
     fun dumpFieldJson(
         clazz: String?,
         field: String?,
@@ -374,8 +354,6 @@ object DexSearchBridge {
             .toString()
     }
 
-    // ==================== 找静态调用者 ====================
-
     fun findCallersJson(
         clazz: String,
         method: String,
@@ -392,8 +370,6 @@ object DexSearchBridge {
             .put("target", methodBrief(target))
             .toString()
     }
-
-    // ==================== 找字符串用处 ====================
 
     fun findStringUsageJson(
         string: String,
@@ -413,8 +389,6 @@ object DexSearchBridge {
         for (method in page) arr.put(methodBrief(method))
         return result(results.size, arr).put("string", string).toString()
     }
-
-    // ==================== 类结构 ====================
 
     fun dumpClassJson(
         clazz: String,
@@ -456,8 +430,6 @@ object DexSearchBridge {
             .put("methods", methods)
             .toString()
     }
-
-    // ==================== 方法细节 ====================
 
     fun dumpMethodJson(
         clazz: String?,
@@ -527,15 +499,6 @@ object DexSearchBridge {
             .toString()
     }
 
-    // ==================== 批量字符串搜索 ====================
-
-    /**
-     * 一次调用检索多组字符串锚点（DexKit 批量接口），比逐组查询高效。
-     *
-     * @param groups 组名 → 字符串列表。**组内为 AND**：目标需用到该组全部字符串；不同组互相独立。
-     *               匹配方式由 [stringMatch] 决定，默认 `Contains`。
-     * @param clazz 可选，限定在某个类内（方法批量用 `searchInClasses`，类批量用 `searchIn`）。
-     */
     fun batchFindJson(
         target: String,
         groups: List<Pair<String, List<String>>>,
@@ -611,13 +574,10 @@ object DexSearchBridge {
             .toString()
     }
 
-    // ==================== 内部工具 ====================
-
     private fun requireBridge(): DexKitBridge =
         DexKitSupport.bridgeOrNull()
             ?: throw IllegalStateException("DexKit 未就绪：宿主 APK 尚未初始化或 dexkit so 加载失败")
 
-    /** 字符串锚点：传了但全是空串时明确报错（避免静默退化成全量查询）。 */
     private fun requireAnchors(values: List<String>): List<String> {
         val filtered = values.filter { it.isNotEmpty() }
         if (values.isNotEmpty() && filtered.isEmpty()) {
@@ -626,7 +586,6 @@ object DexSearchBridge {
         return filtered
     }
 
-    /** DexKit 的 AccessFlagsMatcher 要求掩码非 0，提前给人话报错。 */
     private fun requireNonZeroFlags(
         modifiers: Int?,
         accessFlags: Int?,
@@ -643,10 +602,6 @@ object DexSearchBridge {
         return bridge.getClassData(clazz) ?: throw IllegalStateException("类不在 dex 中: $clazz")
     }
 
-    /**
-     * 匹配方式：直接用 DexKit 的 `StringMatchType` 枚举名，**默认 `Contains`**。
-     * 速度（快到慢）：`Equals` > `StartsWith` > `EndsWith` > `Contains` > `SimilarRegex`。
-     */
     private fun matchType(name: String?): StringMatchType =
         when (name?.trim()?.lowercase()) {
             null, "", "contains" -> {
@@ -676,10 +631,8 @@ object DexSearchBridge {
             }
         }
 
-    /** 原始 DEX 标志的包含/精确匹配。 */
     private fun flagMatch(exact: Boolean): MatchType = if (exact) MatchType.Equals else MatchType.Contains
 
-    /** 字段用途：any(默认，读或写) / read / write。 */
     private fun usingTypeOf(name: String?): UsingType =
         when (name?.trim()?.lowercase()) {
             null, "", "any" -> UsingType.Any
@@ -756,13 +709,11 @@ object DexSearchBridge {
         return arr
     }
 
-    /** 可选限量：limit 为空或非正时返回全部。 */
     private fun <T> limited(
         list: List<T>,
         limit: Int?,
     ): List<T> = if (limit != null && limit > 0) list.take(limit) else list
 
-    /** 结果外壳：总数 + 内容。 */
     private fun result(
         total: Int,
         items: JSONArray,

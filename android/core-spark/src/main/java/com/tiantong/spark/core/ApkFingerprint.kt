@@ -2,16 +2,6 @@ package com.tiantong.spark.core
 
 import java.security.MessageDigest
 
-/**
- * 直接从 APK 字节里的签名块（APK Signature Scheme v2 / v3 / v3.1）读取证书，算 SHA-256。
- *
- * 刻意**不走 PackageManager**：`PackageInfo.signatures` 拿到的是框架对象，Xposed 模块能改，
- * 拿它做自校验等于让被 hook 的进程自己证明自己干净。这里解析的是磁盘上的字节，
- * 只依赖 `applicationInfo.sourceDir` 这个路径。
- *
- * 老包只有 v1（META-INF 下的 .RSA）签名时本类返回空，调用方按「校验未通过」处理，
- * 不为了兼容旧包退回可被 hook 的接口。
- */
 object ApkFingerprint {
     private const val V2 = 0x7109871AL
     private const val V3 = 0xF05368C0L
@@ -21,9 +11,8 @@ object ApkFingerprint {
         byteArrayOf(
             0x41, 0x50, 0x4B, 0x20, 0x53, 0x69, 0x67, 0x20,
             0x42, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x34, 0x32,
-        ) // "APK Sig Block 42"
+        )
 
-    /** 证书 DER 的 SHA-256 列表；输入为 APK 字节，解析失败返回空。 */
     fun sha256Certificates(data: ByteArray): List<ByteArray> =
         runCatching {
             val eocd = findEocd(data) ?: return@runCatching emptyList()
@@ -53,7 +42,6 @@ object ApkFingerprint {
             out.distinctBy { der -> der.joinToString("") { b -> "%02x".format(b) } }
         }.getOrDefault(emptyList())
 
-    /** 从 v2/v3 的 signer block 里取第一个 signer 的证书 SHA-256。 */
     private fun certificatesOf(value: ByteArray): List<ByteArray> {
         val (signers, _) = slice(value, 0) ?: return emptyList()
         var pos = 0
@@ -75,7 +63,6 @@ object ApkFingerprint {
         return emptyList()
     }
 
-    /** 长度前缀（uint32 LE）+ 内容。 */
     private fun slice(
         data: ByteArray,
         offset: Int,
@@ -86,7 +73,6 @@ object ApkFingerprint {
         return data.copyOfRange(offset + 4, offset + 4 + length) to offset + 4 + length
     }
 
-    /** 从尾部找 ZIP End Of Central Directory（APK 不会用 ZIP64）。 */
     private fun findEocd(data: ByteArray): Int? {
         val floor = maxOf(0, data.size - 65_557)
         for (i in data.size - 22 downTo floor) {

@@ -7,13 +7,6 @@ import org.json.JSONObject
 import java.util.Collections
 import java.util.LinkedHashMap
 
-/**
- * 用户资料桥：uid / secUid → 抖音自己的用户资料对象。
- *
- * 走 profile 接口，陌生用户也能查；当前登录账号的详情也用同一接口获取。
- * 请求 URL 前缀从抖音常量类反射取得（接口域名的全局常量字段），
- * 请求方法由 [AccountResolver.resolveProfileFetchMethod] 用 DexKit 定位。
- */
 object ProfileBridge {
     private const val PROFILE_API_PATH = "/aweme/v1/user/profile/other/"
 
@@ -24,19 +17,11 @@ object ProfileBridge {
             },
         )
 
-    /** 纯数字按 uid 走 user_id 参数，其余按 secUid 走 sec_user_id 参数。 */
     private fun buildUrl(uidOrSecUid: String): String {
         val key = if (uidOrSecUid.all { it.isDigit() }) "user_id" else "sec_user_id"
         return "${ApiPrefix.get()}$PROFILE_API_PATH?$key=$uidOrSecUid"
     }
 
-    /**
-     * 获取用户资料（阻塞走网络，调用方负责后台线程）。
-     *
-     * @param uidOrSecUid 用户 ID 或 secUid（自动识别）
-     * @param full true 时递归展开全部字段（含对象 / 集合 / 数组），false 时只输出字符串与数值
-     * @return JSON 字符串
-     */
     fun getUserProfileJson(
         uidOrSecUid: String,
         full: Boolean = false,

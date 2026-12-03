@@ -24,11 +24,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
-/**
- * devtool 运行时工具注册：读取/修改宿主运行时对象、构造与调用、代理、堆栈与界面、宿主存储。
- *
- * 全部只在当前进程（MCP 所在进程）生效；且这些工具能真实改变宿主状态，后果自负。
- */
 internal fun Server.registerDevtoolRuntimeTools() {
     addDouMcpTool(
         name = "runtimeInfo",

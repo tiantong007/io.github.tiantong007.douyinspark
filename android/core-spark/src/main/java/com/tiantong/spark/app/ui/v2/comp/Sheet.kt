@@ -15,12 +15,6 @@ import android.widget.TextView
 import android.widget.Toast
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 
-/**
- * 底部弹层：编辑脚本、选模板、按条预览都在这里，不再开新 Activity。
- *
- * 结构固定：[抓手条] [标题 + 关闭] [可滚动内容] [底部按钮区（可选）]。
- * 高度自适应，最高 92% 屏高；键盘弹起时整体上推。
- */
 class Sheet private constructor(
     private val dialog: Dialog,
     val body: LinearLayout,
@@ -43,7 +37,7 @@ class Sheet private constructor(
     }
 
     companion object {
-        /** 打开一个弹层；[build] 往里塞内容，返回的 [Sheet] 可用来关闭或加底部按钮。 */
+
         fun open(
             activity: Activity,
             title: CharSequence,
@@ -56,7 +50,6 @@ class Sheet private constructor(
             val root = activity.column()
             root.setBackgroundColor(Tokens.SURFACE)
 
-            // 抓手条：告诉用户这里可以下拉（实际用系统返回/点遮罩关闭）
             root.addView(
                 View(activity).apply { setBackgroundColor(Tokens.SWITCH_OFF) },
                 activity.lp(38, 4, top = 8).also { it.gravity = Gravity.CENTER_HORIZONTAL },
@@ -117,12 +110,10 @@ class Sheet private constructor(
     }
 }
 
-/** 轻提示：不打断操作。 */
 fun Context.tip(message: CharSequence, long: Boolean = false) {
     runCatching { Toast.makeText(this, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() }
 }
 
-/** 确认对话框（原生，无第三方依赖）。 */
 fun Context.confirm(
     title: CharSequence,
     message: CharSequence,
@@ -141,7 +132,6 @@ fun Context.confirm(
     }
 }
 
-/** 单选列表对话框。 */
 fun Context.pick(
     title: CharSequence,
     items: List<String>,
@@ -157,7 +147,6 @@ fun Context.pick(
     }
 }
 
-/** 一行说明文字（表单里的帮助语）。 */
 fun Context.formHint(value: CharSequence): TextView =
     text(value, Tokens.T_TINY, Tokens.INK_DIM).apply {
         setLineSpacing(dpF(2f), 1f)

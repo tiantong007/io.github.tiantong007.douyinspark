@@ -11,7 +11,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 账号域 MCP 工具注册：账号列表 / 切换 / 用户资料。 */
 internal fun Server.registerAccountTools() {
     addDouMcpTool(
         name = "getUserAccounts",

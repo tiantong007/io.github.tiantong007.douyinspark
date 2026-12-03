@@ -41,16 +41,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 状态看板：今天还有谁没续、谁续过了，以及「自动发送名单」里都有谁。
- *
- * 层级：深色进度卡（自动人数 / 已续 / 已燃 + 名单构成 + 下一轮）→ 第 1 行五档分段（火花状态）
- * → 第 2 行两档分段（自动发送 / 不发送，与第 1 行互斥）→ 名单（两行结构：名字 + 火花天数，
- * 三态徽章 + 状态徽章 + 说明）→ 底部说明卡。
- *
- * 行尾的控件按列表来源分工：五档看板里是勾选开关（手动发谁），
- * 名单两档里是规则按钮（固定发送 / 固定不发 / 恢复默认），互不重叠。
- */
 class HomeScreen(private val shell: Shell) : PageView {
 
     private val ctx = shell.context
@@ -75,8 +65,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         root.addView(explainCard())
     }
 
-    // ── 深色进度卡 ────────────────────────────────────────────────
-
     private fun hero(): View {
         val state = shell.state
         val autoRows = state.autoRows()
@@ -85,7 +73,7 @@ class HomeScreen(private val shell: Shell) : PageView {
         val canLightIn = state.canLightInAutoCount()
         val sparkIn = (autoN - fixedIn - canLightIn).coerceAtLeast(0)
         val noN = state.noSendCount()
-        // 名单为空时退回全部会话，避免 hero 三个数字全为 0。
+
         val statRows = if (autoN > 0) autoRows else state.visible()
         val done = statRows.count { state.sentToday(it.conversationId) }
         val lit = statRows.count { it.state == 1 }
@@ -101,7 +89,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             layoutParams = ctx.lp(MATCH, WRAP, top = 10, bottom = 12)
         }
 
-        // 右上角红光晕，跟原型的一个意思。
         val glow = ctx.dp(170)
         frame.addView(
             View(ctx).apply { background = GlowDrawable(Tokens.ACCENT) },
@@ -117,7 +104,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
         frame.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
 
-        // 记录时间：最近一次抓到快照的时间，代替原来那句「今天」。
         body.addView(
             ctx.row().apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -132,9 +118,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             },
         )
 
-        // 三列等宽、左中右贴边：自动发送（左）/ 已续（中）/ 已燃（右）。
-        // 三处数字同字号（26sp），只报绝对数不摆分母 —— 分母一出现（16？22？）
-        // 就要解释口径，而口径本身是另一件事（名单构成已经在小字行里说了）。
         body.addView(
             ctx.row().apply {
                 addView(heroStat("$autoN", "自动发送", Gravity.START), ctx.lp(0, WRAP, 1f))
@@ -144,7 +127,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             ctx.lp(MATCH, WRAP, top = 10),
         )
 
-        // 小字统计行：名单构成。
         body.addView(
             ctx.row().apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -156,18 +138,12 @@ class HomeScreen(private val shell: Shell) : PageView {
             ctx.lp(MATCH, WRAP, top = 8),
         )
 
-        // 开关状态 + 下一轮：原来三个胶囊里最重要的两条，收成一行小字。
         val hint = (if (state.config.enabled) "自动续火花已开启" else "自动续火花已关闭") +
             " · 下一轮 ${nextRound()}"
         body.addView(ctx.text(hint, 11.5f, 0x80FFFFFF.toInt()), ctx.lp(MATCH, WRAP, top = 4))
         return frame
     }
 
-    /**
-     * hero 的一格：26sp 数字 + 右下角小字标签，整格按 [gravity] 贴左 / 居中 / 贴右。
-     *
-     * 三格权重都是 1f，左中右各占三分之一，所以三个数字永远贴在卡片两端与正中。
-     */
     private fun heroStat(value: String, suffix: String, gravity: Int = Gravity.CENTER_HORIZONTAL): View =
         ctx.column().apply {
             this.gravity = gravity
@@ -184,7 +160,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             )
         }
 
-    /** 小字统计项：灰色标签 + 白色数字。 */
     private fun stat(label: String, value: Int): View =
         ctx.row().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -201,9 +176,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         return if (hour < 0) "未设" else String.format(Locale.US, "%02d:%02d", hour, shell.state.config.alarmMinute)
     }
 
-    // ── 两行分段 ──────────────────────────────────────────────────
-
-    /** 第一行：火花状态五档。点它等于「退出名单视图」。 */
     private fun segmentRow1(): View {
         val state = shell.state
         val labels = listOf(
@@ -221,7 +193,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
     }
 
-    /** 第二行：发送名单两档。再点一次同一档退回五档。 */
     private fun segmentRow2(): View {
         val state = shell.state
         val labels = listOf("自动发送 ${state.autoCount()}", "不发送 ${state.noSendCount()}")
@@ -231,11 +202,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
     }
 
-    /**
-     * 分段控制器：一排等宽胶囊，选中的浮起成白底。
-     *
-     * [selected] 传 -1 表示这一行当前不生效（另一行在生效）——两行互斥就靠这个。
-     */
     private fun seg(
         labels: List<String>,
         selected: Int,
@@ -265,8 +231,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             }
         }
 
-    // ── 名单 ──────────────────────────────────────────────────────
-
     private fun listOfConversations(): View {
         val state = shell.state
         val member = state.mstat >= 0
@@ -295,7 +259,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             }
         }
 
-        // 好友在上、群聊在下；点段头折叠，只影响显示，不影响勾选与全选。
         addSection("好友", persons, state.gsecPerson) {
             state.gsecPerson = !state.gsecPerson
             shell.rebuild()
@@ -305,7 +268,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             shell.rebuild()
         }
 
-        // 失联条目：名单里指向已不存在的会话。不静默丢，灰行摆出来让用户自己清。
         if (ghosts.isNotEmpty()) {
             if (items.isNotEmpty()) box.addView(ctx.divider())
             ghosts.forEachIndexed { index, (id, mode) ->
@@ -316,7 +278,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         return box
     }
 
-    /** 群/好友分段头：▾/▸ + 标题 + 人数，整行可点折叠。 */
     private fun sectionHeader(title: String, count: Int, collapsed: Boolean, onToggle: () -> Unit): View =
         ctx.row().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -331,7 +292,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             addView(ctx.text("$count", 12.5f, Tokens.INK_FAINT, bold = true), ctx.lp(WRAP, WRAP))
         }
 
-    /** 失联名单行：id 已不在会话列表里，只留着用户设过的归属。 */
     private fun ghostRow(id: String, mode: Membership): View {
         val state = shell.state
         return ctx.row().apply {
@@ -402,11 +362,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
     }
 
-    /**
-     * 一行会话。两行结构：
-     * ① 名字 + 火花天数；② 三态徽章 + 状态徽章 + 无文案 + 说明。
-     * 行尾：[member] 为真挂名单规则按钮，否则挂勾选开关。
-     */
     private fun rowOf(snapshot: ConversationSnapshot, member: Boolean): View {
         val state = shell.state
         val id = snapshot.conversationId
@@ -415,7 +370,7 @@ class HomeScreen(private val shell: Shell) : PageView {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.dp(15), ctx.dp(12), ctx.dp(15), ctx.dp(12))
             minimumHeight = ctx.dp(66)
-            // 刚改过归属的那一行浅浅标一下：整页重建后一眼能找到人跑到哪去了。
+
             if (state.touchedId == id) background = ctx.shape(0x0F12B886, 18)
             isClickable = true
             setOnClickListener { shell.openEditor(conversationId = id) }
@@ -429,7 +384,6 @@ class HomeScreen(private val shell: Shell) : PageView {
 
             val who = ctx.column()
 
-            // ① 名字 + 火花天数（天数和名字同字号，火苗 12）
             val nameRow = ctx.row().apply { gravity = Gravity.CENTER_VERTICAL }
             nameRow.addView(
                 ctx.text(snapshot.displayName, 14.5f, Tokens.INK, bold = true).apply {
@@ -446,19 +400,17 @@ class HomeScreen(private val shell: Shell) : PageView {
             if (snapshot.isGroup) nameRow.addView(tag("群", Tokens.INFO, Tokens.INFO_SOFT), ctx.lp(WRAP, WRAP, left = 6))
             who.addView(nameRow, ctx.lp(MATCH, WRAP))
 
-            // ② 三态徽章 + 状态徽章 + 无文案 + 说明（没文案时不写说明，省略解释移到底部说明卡）
             val subRow = ctx.row().apply { gravity = Gravity.CENTER_VERTICAL }
             subRow.addView(memberTag(snapshot), ctx.lp(WRAP, WRAP, right = 5))
             subRow.addView(statusTag(snapshot), ctx.lp(WRAP, WRAP))
             if (state.noTextNeeded(snapshot)) {
                 subRow.addView(tag("无文案", Tokens.DANGER, 0x1AE5484D), ctx.lp(WRAP, WRAP, left = 5))
             }
-            // 状态一律由 [statusTag] 的整枚徽章表达，这一行不再拼「·」副标题（见 状态徽章规则.md）。
+
             who.addView(subRow, ctx.lp(MATCH, WRAP, top = 4))
 
             addView(who, ctx.lp(0, WRAP, 1f))
 
-            // 名单档位也要能勾：全选/发送作用的是当前列表；行尾顺序与网页一致：规则按钮在内，勾选开关永远是最外侧最后一个。
             if (member) addView(rules(snapshot), ctx.lp(WRAP, WRAP, right = 8))
             addView(
                 ctx.switchChip(state.isPicked(id)) { on ->
@@ -470,7 +422,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
     }
 
-    /** 名单行尾的规则按钮：默认态给「固定发送 / 固定不发」，固定后给「恢复默认 + 另一个」。竖排，最多两个。 */
     private fun rules(snapshot: ConversationSnapshot): View {
         val state = shell.state
         val id = snapshot.conversationId
@@ -489,7 +440,7 @@ class HomeScreen(private val shell: Shell) : PageView {
             )
         }
         if (inList && mode == Membership.AUTO) {
-            // 默认态、且在自动发送名单里：也给「固定发送」，不再只有「固定不发」
+
             box.addView(
                 ruleButton("固定发送", Tokens.ACCENT, 0x0EFE2C55) {
                     state.setMembership(id, Membership.RENEW)
@@ -521,7 +472,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         return box
     }
 
-    /** 规则按钮：浅底 + 同色文字 + 同色描边，跟徽章一套配色。 */
     private fun ruleButton(label: String, color: Int, tint: Int, onClick: () -> Unit): TextView =
         ctx.text(label, 11f, color, bold = true).apply {
             gravity = Gravity.CENTER
@@ -533,7 +483,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             setOnClickListener { onClick() }
         }
 
-    /** 三态徽章：默认 / 固定发送 / 固定不发。 */
     private fun memberTag(snapshot: ConversationSnapshot): TextView =
         when (shell.state.membershipOf(snapshot.conversationId)) {
             Membership.RENEW -> tag("固定发送", Tokens.OK, 0x1712B886)
@@ -541,17 +490,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             Membership.AUTO -> tag("默认", Tokens.INK_FAINT, 0x0B000000)
         }
 
-    /**
-     * 行内状态标签，和首页各档一一对应：
-     * 无火花 / 可点亮 / N 天后消失 / 重燃中 / 待燃 / 待续 / 已燃。
-     *
-     * 规则（定稿）：**到期必须是一整枚独立徽章**，徽章文案自带天数、自成一句
-     * （「5 天后消失」「3 天后消失」，取不到天数时「即将消失」），用 DANGER 红警示。
-     * 禁止写成「倒计时」徽章 + 「· 火花 N 天后消失」副标题这种“徽章+点号拼接”的两段式。
-     *
-     * 触发：火苗还在、但当前段 state<1（抖音给的是到期段）——以前这种段被算成无火花、
-     * 人会从默认名单掉出去，现在单列此档并留在默认名单。
-     */
     private fun statusTag(snapshot: ConversationSnapshot): TextView {
         val state = shell.state
         val sent = state.sentToday(snapshot.conversationId)
@@ -572,10 +510,6 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
     }
 
-    /**
-     * 到期徽章文案：整枚徽章就是「N 天后消失」，从 `expireText`（如「5 天后消失」）里抽天数，
-     * 自成一句、不再拼副标题；取不到天数就退化成「即将消失」。
-     */
     private fun willVanishLabel(snapshot: ConversationSnapshot): String {
         val days = Regex("(\\d+)\\s*天").find(snapshot.expireText)?.groupValues?.get(1)
         return if (days != null) "$days 天后消失" else "即将消失"
@@ -587,16 +521,11 @@ class HomeScreen(private val shell: Shell) : PageView {
             background = ctx.shape(tint, 6)
         }
 
-    /**
-     * 副标题已停用：到期天数并进「N 天后消失」整枚徽章，状态一律由 [statusTag] 表达。
-     * 保留空实现仅为兼容旧调用点，规则见 docs/ui/状态徽章规则.md（禁止徽章 +「·」两段式）。
-     */
     @Suppress("UNUSED_PARAMETER")
     private fun subtitle(snapshot: ConversationSnapshot): String {
         return ""
     }
 
-    /** 底部说明卡：名单四种归属各一句 + 一句「跟今天发没发过无关」。始终渲染。 */
     private fun explainCard(): View {
         val box = ctx.card()
         box.addView(ctx.text("说明", Tokens.T_SECTION, Tokens.INK_DIM, bold = true))
@@ -619,7 +548,6 @@ class HomeScreen(private val shell: Shell) : PageView {
     }
 }
 
-/** 右上角的红色光晕，画一个径向渐变圆。 */
 private class GlowDrawable(private val color: Int) : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isDither = true }

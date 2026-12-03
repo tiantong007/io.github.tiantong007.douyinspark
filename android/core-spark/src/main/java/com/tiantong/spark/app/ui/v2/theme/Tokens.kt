@@ -3,15 +3,8 @@ package com.tiantong.spark.app.ui.v2.theme
 import android.content.Context
 import android.graphics.Typeface
 
-/**
- * 设计令牌：颜色、间距、字号、圆角、图标字形。
- *
- * 全模块只在这里出现字面量，组件与页面一律引用令牌 —— 换皮只改这一个文件。
- * 配色基调：抖音红作唯一强调色，冷灰作底，状态色只有三种（已燃/待续/异常）。
- */
 object Tokens {
 
-    // ── 底色与墨色 ────────────────────────────────────────────────
     val BG = 0xFFF4F5F7.toInt()
     val SURFACE = 0xFFFFFFFF.toInt()
     val SURFACE_SUNK = 0xFFEDEFF3.toInt()
@@ -20,7 +13,6 @@ object Tokens {
     val INK_FAINT = 0xFFB9BEC8.toInt()
     val LINE = 0x14000000
 
-    // ── 强调与状态 ────────────────────────────────────────────────
     val ACCENT = 0xFFFE2C55.toInt()
     val ACCENT_SOFT = 0x14FE2C55
     val OK = 0xFF12B886.toInt()
@@ -32,7 +24,6 @@ object Tokens {
     val INFO = 0xFF3B82F6.toInt()
     val INFO_SOFT = 0x143B82F6
 
-    // ── 深色进度卡（原型里的 hero） ──────────────────────────────
     val HERO_START = 0xFF1B1D24.toInt()
     val HERO_END = 0xFF2B2F3A.toInt()
     val ON_HERO = 0xFFFFFFFF.toInt()
@@ -45,16 +36,13 @@ object Tokens {
     val SWITCH_OFF = 0xFFDDE0E6.toInt()
     val CHEV = 0xFFC3C7CF.toInt()
 
-    // 深色代码块（原型 .editor）：输入框和预览共用
     val EDITOR_BG = 0xFF17191F.toInt()
     val EDITOR_TEXT = 0xFFE4E6EB.toInt()
     val EDITOR_DIM = 0xFF6B7280.toInt().toInt()
 
-    /** 次要文字：再淡一档，只用于说明。 */
     val MUTED = 0xFFA0A5B0.toInt()
     val MUTED_SOFT = 0x0D000000
 
-    // ── 圆角与间距（dp） ─────────────────────────────────────────
     const val R_SM = 8
     const val R_MD = 12
     const val R_LG = 16
@@ -69,7 +57,6 @@ object Tokens {
 
     const val PAGE_PAD = 16
 
-    // ── 字号（sp） ───────────────────────────────────────────────
     const val T_HERO = 30f
     const val T_TITLE = 19f
     const val T_SECTION = 13f
@@ -78,7 +65,6 @@ object Tokens {
     const val T_TINY = 11f
     const val T_MONO = 13f
 
-    // ── 图标（VSCode codicon，随模块打包，离线可用） ─────────────────
     object Icon {
         const val FIRE = "\ueaf2"
         const val TEMPLATE = "\ueaf0"
@@ -118,7 +104,6 @@ object Tokens {
         const val OLD = "\ueb28"
     }
 
-    /** 图标字体懒加载；取不到就退回默认字体（界面不崩）。 */
     private var iconFace: Typeface? = null
 
     fun iconFont(context: Context): Typeface =
@@ -128,7 +113,6 @@ object Tokens {
 
     private var monoFace: Typeface? = null
 
-    /** 等宽：脚本编辑用，保证中英混排对齐。 */
     fun monoFont(): Typeface =
         monoFace ?: runCatching { Typeface.create("monospace", Typeface.NORMAL) }
             .getOrDefault(Typeface.MONOSPACE)

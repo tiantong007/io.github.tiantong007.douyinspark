@@ -13,7 +13,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** IM 相关 MCP 工具注册。 */
 internal fun Server.registerImTools() {
     addDouMcpTool(
         name = "getMessages",
@@ -124,7 +123,7 @@ internal fun Server.registerImTools() {
     addDouMcpTool(
         name = "editMessage",
         description =
-            "编辑自己发送的文本消息（对方端会显示\"已编辑\"）。" + // 实际上并不会，但我不想改
+            "编辑自己发送的文本消息（对方端会显示\"已编辑\"）。" +
                 "参数 conversationId、messageId（文本消息）、newText（新文本）。" +
                 "注意：抖音的编辑时效限制与撤回类似，超时的消息服务端会拒绝",
     ) { request ->

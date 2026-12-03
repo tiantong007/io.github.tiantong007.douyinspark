@@ -11,29 +11,13 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.concurrent.Future
 
-/**
- * 作品删除桥：按作品 ID 逐个删除自己发布的作品。
- *
- * 走宿主自己的删除接口（Retrofit 接口，端点写在注解里），接口实例由宿主的
- * Retrofit 服务工厂生成——与宿主自身删作品走同一条链路，公共参数与请求签名
- * 都由宿主的拦截器补齐。
- */
 object VideoDeleteBridge {
     private const val RETROFIT_SERVICE = "com.ss.android.ugc.aweme.services.RetrofitService"
     private const val I_RETROFIT_SERVICE = "com.ss.android.ugc.aweme.framework.services.IRetrofitService"
     private const val I_RETROFIT = "com.ss.android.ugc.aweme.framework.services.IRetrofit"
 
-    /**
-     * 软删标记（is_soft_delete）：0 直接删除，1 进「最近删除」。
-     * 该账号对软删有限制（传 1 时服务端返回不可软删），作品删除用 0。
-     */
     private const val IS_SOFT_DELETE = 0
 
-    /**
-     * 批量删除作品（逐个调用，单条失败不影响其余）。
-     *
-     * @param awemeIds 作品 ID 列表
-     */
     fun deleteAwemesJson(awemeIds: List<String>): String {
         if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录，无法删除作品")
         if (awemeIds.isEmpty()) return errorJson("awemeIds 不能为空")
@@ -51,7 +35,6 @@ object VideoDeleteBridge {
         return JSONObject().put("ok", true).put("results", results).toString()
     }
 
-    /** 删除单个作品；任何异常都收敛为带 id 的失败项。 */
     private fun deleteOne(
         method: Method,
         api: Any,
@@ -72,7 +55,6 @@ object VideoDeleteBridge {
         }.getOrElse { item.put("ok", false).put("error", (it.cause ?: it).toString()) }
     }
 
-    /** 按删除接口所在类生成实例：Retrofit 服务入口 → 主站域名 Retrofit → 接口代理。 */
     private fun createApi(apiClass: Class<*>): Any? {
         val service =
             ToolHostRuntime

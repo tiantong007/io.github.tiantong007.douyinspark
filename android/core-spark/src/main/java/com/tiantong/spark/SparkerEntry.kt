@@ -13,11 +13,6 @@ import com.tiantong.spark.host.bridge.startDayWatcher
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * 续火花的核心钩子逻辑。
- *
- * `ModuleMain : XposedModule` 只做一件事：把生命周期回调转发到这里。
- */
 object SparkerEntry {
 
     @Volatile
@@ -41,7 +36,7 @@ object SparkerEntry {
         if (!installed.compareAndSet(false, true)) return
 
         ModLog.i("onPackageReady: $packageName")
-        // 抖音进程没有 SparkApp，authority 必须在这里绑定一次，否则读模块配置全失败。
+
         ConfigContract.install(MODULE_PACKAGE)
         hostClassLoader = classLoader
         HostRuntime.classLoader = classLoader
@@ -50,7 +45,6 @@ object SparkerEntry {
         hookSettingsPage(module, classLoader)
     }
 
-    /** 热重载前保存的状态，交给 [onHotReloaded] 恢复。 */
     fun saveState(): Array<Any?> = arrayOf(appContext, hostClassLoader)
 
     fun onHotReloaded(module: XposedInterface, saved: Array<*>, processName: String) {
@@ -71,7 +65,6 @@ object SparkerEntry {
         ModLog.i("热重载完成")
     }
 
-    /** 宿主 Application attach 后取 Context 并安排开屏续火花（只取第一次 attach）。 */
     private fun hookApplicationAttach(module: XposedInterface) {
         val attach =
             runCatching { Application::class.java.getDeclaredMethod("attach", Context::class.java) }
@@ -81,8 +74,7 @@ object SparkerEntry {
             val first = attached.compareAndSet(false, true)
             val raw = chain.getArg(0) as Context
             try {
-                // 先让 attach 跑完：attach 完成前 ContextWrapper.mBase 还是 null，
-                // 这时去取 applicationContext 会 NPE（跨天值守就是这么挂不上的）
+
                 chain.proceed()
             } finally {
                 if (first) {
@@ -100,7 +92,6 @@ object SparkerEntry {
         }
     }
 
-    /** 设置页创建后注入「续火花」入口。 */
     private fun hookSettingsPage(module: XposedInterface, classLoader: ClassLoader) {
         val onCreate = SettingsInjector.targetCreateMethod(classLoader) ?: return
         module.hook(onCreate).intercept { chain ->

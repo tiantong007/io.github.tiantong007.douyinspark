@@ -8,15 +8,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-/**
- * 评论表情包（动图）桥：拉取宿主表情面板同一份清单，并按 ID 取出表情对象。
- *
- * 清单只经宿主自己的表情资源接口取（来源标记固定为评论区），响应模型里
- * 清单容器字段名混淆，按**字段类型**取列表；表情模型本身未混淆，字段即协议名。
- * 推荐列表里的表情没有名字，带名字的表情来自表情集（见 表情集桥）。
- */
 object CommentStickerBridge {
-    /** 清单来源标记：评论区（宿主按该标记区分评论区与私信） */
+
     private const val SOURCE_COMMENT = "comment"
 
     private const val TASK = "bolts.Task"
@@ -32,13 +25,6 @@ object CommentStickerBridge {
     @Volatile
     private var cachedAt = 0L
 
-    /**
-     * 拉取评论表情包清单（阻塞走网络，调用方负责后台线程）。
-     *
-     * @param awemeId 作品 ID（可空；宿主用它做推荐分组，空则不传）
-     * @param count 拉取条数
-     * @param keyword 按表情名过滤（不区分大小写，为空返回全部）
-     */
     fun getStickersJson(
         awemeId: String,
         count: Int,
@@ -63,15 +49,6 @@ object CommentStickerBridge {
             .toString()
     }
 
-    /**
-     * 按表情 ID 取表情对象（发布用）。
-     *
-     * 先查表情目录（客户端列过的清单都在里面）；未命中时顺带刷一次推荐列表
-     * 再查一次，覆盖"客户端只列过推荐列表、服务端换了一批"的情况。
-     *
-     * @param awemeId 作品 ID（透传给清单接口）
-     * @param stickerId 表情 ID（清单返回的 id）
-     */
     fun findSticker(
         awemeId: String,
         stickerId: String,
@@ -102,7 +79,6 @@ object CommentStickerBridge {
                         ?: return null
                 val taskClass = Class.forName(TASK, false, task.javaClass.classLoader)
 
-                // 限时等待用签名定位：宿主侧被改名，唯一 2 参（long, TimeUnit）方法是它
                 val await =
                     taskClass.methods.firstOrNull {
                         it.parameterCount == 2 &&
@@ -113,7 +89,7 @@ object CommentStickerBridge {
                     ToolModLog.e("表情包清单：请求超时")
                     return null
                 }
-                // 请求失败时结果为空
+
                 extractList(taskClass.getMethod("getResult").invoke(task))
                     ?: return null.also { ToolModLog.e("表情包清单：请求失败") }
             }.getOrElse {
@@ -127,7 +103,6 @@ object CommentStickerBridge {
         return list
     }
 
-    /** 从响应模型取出表情列表（清单容器字段名混淆，按字段类型取列表字段）。 */
     private fun extractList(response: Any?): List<Any>? {
         val holder = response?.let { ToolReflect.field(it, "trendingEmojis") } ?: return null
         val field =
@@ -137,7 +112,6 @@ object CommentStickerBridge {
         return runCatching { field.get(holder) as? List<*> }.getOrNull()?.filterNotNull()
     }
 
-    /** 单个表情 → JSON（id、名字、宽高、类型、动图与静图地址）。 */
     internal fun stickerJson(
         emoji: Any,
         index: Int,
@@ -157,7 +131,6 @@ object CommentStickerBridge {
         return json
     }
 
-    /** 表情某个媒体字段的完整地址列表（可直接打开）。 */
     private fun mediaUrls(
         emoji: Any,
         field: String,

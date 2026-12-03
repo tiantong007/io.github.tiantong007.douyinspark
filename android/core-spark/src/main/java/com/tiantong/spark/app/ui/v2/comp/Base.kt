@@ -15,15 +15,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 
-/**
- * 基础积木：只做「造一个 View」这一件事，不含任何业务。
- *
- * 约定：
- *  - 所有尺寸单位都是 dp / sp，内部换算，调用方不写 px；
- *  - 不抛异常，参数离谱时退化成合理值；
- *  - 函数名短，因为它们在一页里会出现几十次。
- */
-
 const val MATCH = MATCH_PARENT
 const val WRAP = WRAP_CONTENT
 
@@ -31,12 +22,6 @@ fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toI
 
 fun Context.dpF(value: Float): Float = value * resources.displayMetrics.density
 
-/**
- * 造一个 LinearLayout.LayoutParams。
- *
- * width / height 传 **dp 数值**，或者 [MATCH] / [WRAP] / 0；边距一律 dp。
- * 这样调用处不必到处写 dp()，一页代码能少一半噪音。
- */
 fun Context.lp(
     width: Int = WRAP,
     height: Int = WRAP,
@@ -69,7 +54,6 @@ fun Context.row(): LinearLayout =
         layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
     }
 
-/** 竖向滚动容器；内容宽度撑满。 */
 fun Context.scroll(): ScrollView =
     ScrollView(this).apply {
         isFillViewport = true
@@ -77,7 +61,6 @@ fun Context.scroll(): ScrollView =
         addView(column(), LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
-/** 取出 [scroll] 里那个唯一的竖向容器。 */
 fun ScrollView.body(): LinearLayout = getChildAt(0) as LinearLayout
 
 fun Context.hscroll(): HorizontalScrollView =
@@ -97,11 +80,10 @@ fun Context.text(
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         setTextColor(color)
         if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-        // 保持 true：关掉之后中文的顶横会顶到 View 边界外，被父容器裁掉一截
+
         includeFontPadding = true
     }
 
-/** 等宽文本：脚本、指纹、路径。 */
 fun Context.mono(
     value: CharSequence,
     size: Float = Tokens.T_MONO,
@@ -115,7 +97,6 @@ fun Context.mono(
         includeFontPadding = true
     }
 
-/** 图标字形（codicon）。 */
 fun Context.icon(
     glyph: String,
     size: Float = 18f,
@@ -130,7 +111,6 @@ fun Context.icon(
         gravity = Gravity.CENTER
     }
 
-/** 圆角背景。 */
 fun View.rounded(
     color: Int,
     radiusDp: Int = Tokens.R_MD,
@@ -147,7 +127,6 @@ fun View.rounded(
         background = shape
     }
 
-/** 只要一个圆角 Drawable（给 background 直接赋值时用）。 */
 fun Context.shape(
     color: Int,
     radiusDp: Int = Tokens.R_MD,
@@ -158,7 +137,6 @@ fun Context.shape(
         cornerRadius = dpF(radiusDp.toFloat())
     }
 
-/** 斜向渐变圆角块（深色进度卡用）。 */
 fun Context.gradient(
     start: Int,
     end: Int,
@@ -169,7 +147,6 @@ fun Context.gradient(
         cornerRadius = dpF(radiusDp.toFloat())
     }
 
-/** 只圆上面两个角（底部弹层）。 */
 fun Context.topRounded(color: Int, radiusDp: Int): GradientDrawable =
     GradientDrawable().apply {
         setColor(color)
@@ -177,7 +154,6 @@ fun Context.topRounded(color: Int, radiusDp: Int): GradientDrawable =
         cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
     }
 
-/** 原型里的胶囊开关：44x26，开了是强调色。 */
 fun Context.switchChip(on: Boolean, onToggle: (Boolean) -> Unit): View =
     FrameLayout(this).apply {
         layoutParams = lp(44, 26)
@@ -198,8 +174,7 @@ fun Context.switchChip(on: Boolean, onToggle: (Boolean) -> Unit): View =
             topMargin = dp(3)
         })
         knob.translationX = if (on) dpF(18f) else 0f
-        // 自己翻：设置页那种「只写配置不重建」的开关也要立刻看到变化，
-        // 否则用户点了以为没生效（重建页面又会让滚动位置跳走）。
+
         var checked = on
         fun paint(value: Boolean) {
             (background as? GradientDrawable)?.setColor(if (value) Tokens.ACCENT else Tokens.SWITCH_OFF)
@@ -212,7 +187,6 @@ fun Context.switchChip(on: Boolean, onToggle: (Boolean) -> Unit): View =
         }
     }
 
-/** 只设一个角的圆角（聊天气泡）。 */
 fun View.bubble(
     color: Int,
     radiusDp: Int,
@@ -245,15 +219,12 @@ fun Context.divider(color: Int = Tokens.LINE, heightDp: Int = 1): View =
         layoutParams = LinearLayout.LayoutParams(MATCH, dp(heightDp))
     }
 
-/** 竖向留白。 */
 fun Context.gap(dp: Int): View =
     View(this).apply { layoutParams = LinearLayout.LayoutParams(MATCH, dp(dp)) }
 
-/** 横向留白（放在 row 里）。 */
 fun Context.hgap(dp: Int): View =
     View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(dp), 1) }
 
-/** 让子 View 在 row 里占据剩余空间。 */
 fun View.stretch(): View =
     apply { layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f) }
 

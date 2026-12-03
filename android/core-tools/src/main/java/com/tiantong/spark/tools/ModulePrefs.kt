@@ -3,11 +3,6 @@ package com.tiantong.spark.tools
 import android.content.Context
 import io.fastkv.FastKV
 
-/**
- * 用户配置（FastKV 原生 API）：服务端口 / 鉴权密钥 / 总开关。
- *
- * key 不改动（老数据读取依赖）；设置页保存后需重启抖音生效。
- */
 object ModulePrefs {
     private const val STORE_NAME = "doumcp_settings"
 
@@ -37,7 +32,6 @@ object ModulePrefs {
         kv(context).putString(KEY_TOKEN, token)
     }
 
-    /** 总开关（默认开启，关闭后宿主内不启动 MCP 服务） */
     fun isEnabled(context: Context): Boolean = kv(context).getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(

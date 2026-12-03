@@ -4,18 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * 互动表情目录：从抖音自己的 keva 配置里解析 `interactive_resource_config`。
- *
- * 为什么不在模块里硬编码：抖音给表情图片的 URL 是带签名的，签名有有效期
- *（我们抓包那条 `x-expires=1826161200` 到 2027-11 就废了）。抖音每次下发策略时
- * 会把**当前有效**的签名 URL 写进 `files/keva/repo/imbase_<uid>/strategy_config.sgv`，
- * 直接读它就不会过期，也能拿到「比心」「在干嘛」这些我们没抓过的表情。
- *
- * 只做只读解析，不缓存到磁盘；进程内缓存一次，够用。
- */
 object HostEmojiCatalog {
-    /** 一条表情目录项。 */
+
     data class Item(
         val name: String,
         val staticUrl: String,
@@ -26,19 +16,17 @@ object HostEmojiCatalog {
     @Volatile
     private var cache: List<Item>? = null
 
-    /** 当前抖音下发的表情目录（解析失败返回空列表）。 */
     fun items(context: Context): List<Item> {
         cache?.let { return it }
         val loaded = runCatching { parse(context) }.getOrDefault(emptyList())
         cache = loaded
-        // 只在真正读盘那次记一行：出问题时能一眼看出是「读不到 keva」还是「读到了但条目为空」
+
         com.tiantong.spark.core.ModLog.i(
             if (loaded.isEmpty()) "表情目录：没读到（退回内置）" else "表情目录：${loaded.size} 个",
         )
         return loaded
     }
 
-    /** 清缓存（抖音更新资源后可在设置页重读）。 */
     fun invalidate() {
         cache = null
     }
@@ -64,7 +52,7 @@ object HostEmojiCatalog {
                 }
             }
             if (brace < 0) continue
-            // 花括号配对截出完整 JSON（后面还跟着别的键，不能直接读到文件尾）
+
             var depth = 0
             var end = -1
             for (i in brace until bytes.size) {
@@ -100,7 +88,6 @@ object HostEmojiCatalog {
         return emptyList()
     }
 
-    /** 目录转 `[{name,static,animate}]`（给脚本的 `ctx.emoji.list()` 用）。 */
     fun json(context: Context): String {
         val array = JSONArray()
         items(context).forEach { item ->

@@ -10,7 +10,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 搜索相关 MCP 工具注册。 */
 internal fun Server.registerSearchTools() {
     addDouMcpTool(
         name = "search",

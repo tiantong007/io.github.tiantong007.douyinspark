@@ -22,11 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
-/**
- * devtool 动态 hook 工具注册：给宿主方法挂观察/篡改 hook、读调用日志、反内联。
- *
- * 会真实改变宿主行为，后果自负；仅在 debug 包可用。
- */
 internal fun Server.registerDevtoolWatchTools() {
     addDouMcpTool(
         name = "watchMethod",

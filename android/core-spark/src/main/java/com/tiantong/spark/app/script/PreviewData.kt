@@ -7,17 +7,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 预览用的上下文数据。
- *
- * 预览只算文案、不做任何修改，但**数据要齐**：
- * 预览的「本轮」只有正在预览的这一个会话（[getAllConversation] 返回单元素数组），
- * 模板 / 宏的信息表也一起带上，这样 `getConversation` / `getTemplate` / `getMacro` 在预览里也能用。
- */
 object PreviewData {
     private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
-    /** 为某个会话（或某个模板）造一份只读的沙盒环境。 */
     fun env(
         config: SparkConfig,
         conversationId: String?,
@@ -50,7 +42,7 @@ object PreviewData {
                     .put("name", snapshot?.displayName.orEmpty())
                     .put("remark", snapshot?.remark.orEmpty())
                     .put("peerUid", snapshot?.peerUid.orEmpty())
-                    // 标签功能已移除；这个键保留成空数组，老脚本读 item.tags 不会拿到 undefined
+
                     .put("tags", JSONArray())
                     .put("days", snapshot?.days ?: 0)
                     .put("state", snapshot?.state ?: -1)
@@ -58,7 +50,7 @@ object PreviewData {
                     .put("isGroup", isGroup)
                     .put("selected", selected)
                     .put("sentToday", sentToday)
-                    // 预览的「本轮」里只有它自己，所以它就是本轮要发的那个
+
                     .put("manualSend", true)
                     .put("autoSend", autoCandidate && !sentToday)
                     .put("willSend", true),
@@ -98,12 +90,6 @@ object PreviewData {
         )
     }
 
-    /**
-     * 预览用的表情目录。
-     *
-     * 预览跑在模块自己的进程里，读不到抖音的 keva 策略，所以只能给出**名字**（取自硬编码目录），
-     * `static` / `animate` 为空——预览只看文案，不会真的发表情。
-     */
     private fun emojiPreview(): String {
         val array = JSONArray()
         com.tiantong.spark.app.config.BuiltinEmojiCatalog.names().forEach { name ->
@@ -112,7 +98,6 @@ object PreviewData {
         return array.toString()
     }
 
-    /** 数组按某个字段转成 `{id: 对象}` 的表，供 `getXxx(id)` 查。 */
     private fun keyed(
         list: JSONArray,
         field: String,

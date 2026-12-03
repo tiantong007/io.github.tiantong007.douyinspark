@@ -5,12 +5,6 @@ import com.tiantong.spark.tools.core.ToolHostRuntime
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
-/**
- * IM 域的定位器：IM 用户资料请求。
- *
- * 用户仓库类（未混淆）内返回 IM 用户模型的 2 参方法（第二参数是 Kotlin 回调）；
- * 仓库单例是类型指向自身的静态字段。
- */
 object ImResolver {
     private const val IM_USER_REPOSITORY = "com.ss.android.ugc.aweme.im.sdk.core.IMUserRepository"
     private const val IM_USER = "com.ss.android.ugc.aweme.im.service.model.IMUser"
@@ -18,7 +12,6 @@ object ImResolver {
     @Volatile
     private var repoInstance: Any? = null
 
-    /** 返回 (请求方法, 仓库实例)；无参仓库时实例为 null。 */
     fun resolveUserFetch(): Pair<Method, Any?>? =
         DexKitSupport
             .resolveCached("im_user_fetch") { dexKit ->

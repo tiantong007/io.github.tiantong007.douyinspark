@@ -5,15 +5,6 @@ import com.tiantong.spark.tools.core.ToolHostRuntime
 import java.lang.reflect.Constructor
 import java.lang.reflect.Method
 
-/**
- * 方法/构造器调用：走 libxposed 的调用器（绕过访问检查）。
- *
- * 调用类型：默认 `ORIGIN`（调原始实现、跳过所有 hook，行为可预期）；
- * `FULL` 则走完整 hook 链，可用于验证「宿主这样调会不会命中我挂的 hook」。
- *
- * 不缓存调用器：框架的 `getInvoker` 每次返回新对象、`setType` 是**原地改字段**，
- * 缓存后并发以不同 chain 调用同一方法会互相覆盖类型，故每次现取现设。
- */
 internal object InvokerSupport {
     fun invoke(
         receiver: Any?,

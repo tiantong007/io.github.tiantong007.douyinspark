@@ -10,7 +10,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 互动通知（消息页的通知中心）相关 MCP 工具注册。 */
 internal fun Server.registerNoticeTools() {
     addDouMcpTool(
         name = "getNotices",

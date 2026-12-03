@@ -2,12 +2,6 @@ package com.tiantong.spark.host.account
 
 import com.tiantong.spark.core.HostRuntime
 
-/**
- * 抖音账号能力桥（精简版）：只保留「取当前登录用户 ID」。
- *
- * 用途是续火花前的登录态判断——未登录时会话列表没有意义。
- * `AccountProxyService.userService().getCurUserId()` 均未混淆，直接调用。
- */
 object AccountBridge {
     private const val ACCOUNT_PROXY_SERVICE = "com.ss.android.ugc.aweme.account.AccountProxyService"
 

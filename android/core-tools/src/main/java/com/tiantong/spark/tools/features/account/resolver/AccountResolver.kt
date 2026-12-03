@@ -5,13 +5,6 @@ import com.tiantong.spark.tools.core.ToolHostRuntime
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Method
 
-/**
- * 账号域的定位器。
- *
- * - 账号切换：账号用户服务实现上"参数为 (用户资料对象, 目标用户ID)、返回 void"的唯一方法
- * - 用户资料请求：持有 profile 接口路径（全等锚点）的类里，
- *   静态方法 (String url, boolean, String) → 用户模型；端点同时接受 user_id 与 sec_user_id
- */
 object AccountResolver {
     private const val ACCOUNT_USER_SERVICE = "com.ss.android.ugc.aweme.account.service.IAccountUserService"
     private const val PROFILE_USER = "com.ss.android.ugc.aweme.profile.model.User"

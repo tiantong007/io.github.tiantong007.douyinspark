@@ -2,18 +2,10 @@ package com.tiantong.spark.tools.features.publish.bridge
 
 import java.util.LinkedHashMap
 
-/**
- * 发布参数的内置默认骨架（图文/视频统一的最小集，全部经二分实测）。
- *
- * 原始捕获 124~133 个字段，逐批删除实验后：埋点、美化、定位、计数、隐私标记、
- * 编辑态派生等全部可删；图文缺失 [AWEME_TYPE]/[NEW_SDK]、视频缺失 [NEW_SDK]
- * 会被服务端以「参数不合法」拒绝。其余字段由各发布桥按本次素材现算。
- */
 object PublishDefaults {
     private const val NEW_SDK = "new_sdk"
     private const val AWEME_TYPE = "aweme_type"
 
-    /** 图文骨架（images / clip_data / 文案 / 幂等键 由桥现算） */
     fun note(): LinkedHashMap<String, String> {
         val fields = LinkedHashMap<String, String>()
         fields[AWEME_TYPE] = "68"
@@ -21,7 +13,6 @@ object PublishDefaults {
         return fields
     }
 
-    /** 视频骨架：真实视频发布的静态常量（会话态/埋点/编辑态字段不内置；媒体/文案/幂等键/音乐/动态标记由桥现算）。 */
     fun video(): LinkedHashMap<String, String> {
         val fields = LinkedHashMap<String, String>()
         fields.putAll(

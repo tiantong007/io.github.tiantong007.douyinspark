@@ -10,17 +10,9 @@ import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * IM 用户桥：uid → 会话对方在 IM 里的资料（昵称/备注/头像/secUid）。
- *
- * 走 IM 用户仓库（未混淆类名）的请求方法，结构特征由 功能包 Resolver
- * 定位：请求参数对象（无参构造 + uid 字段 + 场景枚举字段），回调为
- * Kotlin Function1 动态代理。结果按 uid 缓存。
- */
 object ImUserToolBridge {
     private const val CALLBACK_TIMEOUT_SEC = 5L
 
-    /** uid → 资料缓存（容量受限）。 */
     private val cache =
         java.util.Collections.synchronizedMap(
             object : LinkedHashMap<String, JSONObject>(64, 0.75f, true) {
@@ -34,7 +26,6 @@ object ImUserToolBridge {
     @Volatile
     private var repoInstance: Any? = null
 
-    /** 取单个用户资料（内部用，失败返回 null）。 */
     fun resolve(uid: String): JSONObject? {
         if (uid.isBlank()) return null
         cache[uid]?.let { return it }
@@ -55,7 +46,6 @@ object ImUserToolBridge {
             val paramType = method.parameterTypes.first()
             val param = paramType.getDeclaredConstructor().newInstance()
 
-            // 请求参数：String 字段是 uid，枚举字段是查询场景（缓存→DB→网络）
             var uidSet = false
             for (field in ToolReflect.fieldsOf(paramType).values) {
                 if (!uidSet && field.type == String::class.java) {
@@ -69,7 +59,6 @@ object ImUserToolBridge {
                 }
             }
 
-            // 回调（Function1 动态代理）：同步返回无结果时等回调
             val function1 = ToolHostRuntime.requireClassLoader().loadClass("kotlin.jvm.functions.Function1")
             val latch = CountDownLatch(1)
             val callbackBox = arrayOfNulls<Any>(1)
@@ -107,7 +96,6 @@ object ImUserToolBridge {
         }.onFailure { ToolModLog.w("im_user uid=$uid 失败: $it") }.getOrNull()
     }
 
-    /** IM 用户模型 → JSON（语义 getter）。 */
     private fun extractUserInfo(
         imUser: Any,
         uid: String,

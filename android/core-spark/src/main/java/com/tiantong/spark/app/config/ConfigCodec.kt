@@ -51,13 +51,11 @@ object ConfigCodec {
 
     private const val INHERIT_BLANK = "blank"
 
-    /** 模板变量数组 → JSON（配置文件与「变量编辑页」的来回传参共用同一份编码）。 */
     fun encodeVars(variables: List<TemplateVar>): JSONArray =
         JSONArray().apply {
             variables.forEach { variable -> put(JSONObject().put("name", variable.name).put("expr", variable.expr)) }
         }
 
-    /** JSON → 模板变量数组（缺字段按空串处理）。 */
     fun decodeVars(array: JSONArray?): List<TemplateVar> =
         if (array == null) {
             emptyList()
@@ -67,7 +65,6 @@ object ConfigCodec {
             }
         }
 
-    /** 会话快照数组 → JSON（跨进程写快照与管理界面存盘共用同一份编码，字段不会漏）。 */
     fun encodeSnapshots(snapshots: List<ConversationSnapshot>): JSONArray {
         val array = JSONArray()
         snapshots.forEach { snapshot ->
@@ -217,12 +214,6 @@ object ConfigCodec {
 
     fun decode(text: String): SparkConfig = decodeOrNull(text) ?: SparkConfig()
 
-    /**
-     * 解析配置。
-     *
-     * **文件损坏（JSON 不合法）返回 null**，与「空文件」（返回空配置）区分开 ——
-     * 否则 ConfigStore 会把一份损坏文件当成空配置，下一次 update 就把用户数据真正清空了。
-     */
     fun decodeOrNull(text: String): SparkConfig? {
         if (text.isBlank()) return SparkConfig()
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return null
@@ -362,11 +353,10 @@ object ConfigCodec {
             }
 
         val storedVersion = root.optInt(KEY_VERSION, 1)
-        // v1 → v2：旧配置的 dailyCap=0 其实是「当时还没有这个字段」的默认值，迁移成新的默认上限 50。
+
         var migratedRules =
             if (storedVersion < 2 && renewRules.dailyCap == 0) renewRules.copy(dailyCap = 50) else renewRules
-        // v2 → v3：v3.4.11 曾把「发送间隔」默认设成 3–8 秒（本人私自加的），实测拖慢续火花。
-        // 这里把旧配置的间隔统一归零，恢复成「连续发送、不额外等待」。用户想要间隔可在设置里自己调。
+
         if (storedVersion < 3) migratedRules = migratedRules.copy(sendGapMinSec = 0, sendGapMaxSec = 0)
 
         return SparkConfig(

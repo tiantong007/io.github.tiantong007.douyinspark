@@ -7,27 +7,14 @@ import com.tiantong.spark.tools.features.video.resolver.VideoResolver
 import org.json.JSONObject
 import java.lang.reflect.InvocationTargetException
 
-/**
- * 互动能力桥：点赞作品、收藏作品。
- *
- * 动作位沿用宿主取值：点赞 1 赞 / 0 取消；收藏 1 收藏 / 0 取消。
- * 收藏请求需要作品的真实类型，先从作品详情解析出作品对象。
- */
 object InteractBridge {
     private const val DIGG_LIKE = 1
     private const val DIGG_CANCEL = 0
     private const val COLLECT_ADD = 1
     private const val COLLECT_REMOVE = 0
 
-    /** 收藏请求的页面来源（推荐流为宿主页面枚举里的基准值） */
     private const val ENTER_FROM = "homepage_hot"
 
-    /**
-     * 点赞 / 取消点赞。
-     *
-     * @param awemeId 作品 ID
-     * @param like true 点赞，false 取消
-     */
     fun diggAwemeJson(
         awemeId: String,
         like: Boolean,
@@ -46,12 +33,6 @@ object InteractBridge {
         }
     }
 
-    /**
-     * 收藏 / 取消收藏。
-     *
-     * @param awemeId 作品 ID
-     * @param collect true 收藏，false 取消
-     */
     fun collectAwemeJson(
         awemeId: String,
         collect: Boolean,
@@ -98,7 +79,6 @@ object InteractBridge {
         }
     }
 
-    /** 从作品详情取真实作品类型与作者 ID（收藏请求需要）。 */
     private fun resolveAwemeDetail(awemeId: String): AwemeDetail? {
         val method = VideoResolver.resolveDetailMethod() ?: return null
         val aweme = runCatching { method.invoke(null, awemeId, "") }.getOrNull() ?: return null
@@ -114,11 +94,6 @@ object InteractBridge {
         val authorUid: String?,
     )
 
-    /**
-     * 阻塞等待 RxJava 单值结果。
-     *
-     * 宿主的 Single 实现类把订阅方法改了名，按参数类型（SingleObserver）定位订阅入口。
-     */
     private fun awaitSingle(single: Any): Any? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = arrayOfNulls<Any>(1)

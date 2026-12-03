@@ -7,13 +7,6 @@ import org.json.JSONObject
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 
-/**
- * 抖音账号能力桥：已登录账号列表 + 切换账号。
- *
- * 账号列表只输出 uid（详细信息统一走 [ProfileBridge] 的资料接口）。
- * 多账号管理器与用户服务的类名、方法名（getAllAccounts / userService /
- * getCurUserId）均未混淆，直接调用；切换方法由 功能包 Resolver 定位。
- */
 object AccountToolBridge {
     private const val MULTI_ACCOUNTS_MANAGER = "com.ss.android.ugc.aweme.account.business.multiaccounts.MultiAccountsDataManager"
     private const val ACCOUNT_PROXY_SERVICE = "com.ss.android.ugc.aweme.account.AccountProxyService"
@@ -46,11 +39,6 @@ object AccountToolBridge {
         return userServiceInstance.javaClass.getMethod("getCurUserId").invoke(userServiceInstance) as? String
     }
 
-    /**
-     * 切换到指定账号。
-     *
-     * @param targetUid 目标账号的用户 ID（从账号列表里取）
-     */
     fun switchAccount(targetUid: String): String {
         val switchMethod =
             AccountResolver.resolveSwitchMethod()

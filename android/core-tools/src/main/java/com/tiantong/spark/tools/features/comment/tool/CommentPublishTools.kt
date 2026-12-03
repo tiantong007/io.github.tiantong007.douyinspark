@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
-/** 评论发布相关 MCP 工具注册。 */
 internal fun Server.registerCommentPublishTools() {
     addDouMcpTool(
         name = "postComment",
@@ -84,7 +83,6 @@ internal fun Server.registerCommentPublishTools() {
     }
 }
 
-/** imagePaths 参数（JSON 数组字符串）→ 本地图片路径列表。 */
 private fun parseImagePaths(raw: String?): List<String> {
     if (raw.isNullOrBlank()) return emptyList()
     val array = JSONArray(raw)
@@ -96,7 +94,6 @@ private fun parseImagePaths(raw: String?): List<String> {
     return paths
 }
 
-/** mentions 参数（JSON 数组字符串）→ 提及列表。 */
 private fun parseMentions(raw: String?): List<Mention> {
     if (raw.isNullOrBlank()) return emptyList()
     val array = JSONArray(raw)

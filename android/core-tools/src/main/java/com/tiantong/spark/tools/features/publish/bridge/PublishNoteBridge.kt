@@ -9,25 +9,14 @@ import org.json.JSONObject
 import java.util.LinkedHashMap
 import java.util.UUID
 
-/**
- * 图文发布桥：本地图片（或视频文件）→ 上传拿对象键 → 最小参数骨架 → 发送。
- *
- * 图片走图文形态（轮播图集）；视频文件走**动图/实况**形态（呈现在图集类型里）。
- * 要发普通视频作品用 [PublishVideoBridge]。
- * 最小骨架经二分实测：仅类型标记（图文 aweme_type / 通用 new_sdk）为必需，
- * 其余由本桥按素材与文案现算。
- */
 object PublishNoteBridge {
-    /** 单次最多文件数（宿主发布图文自身限制） */
+
     private const val MAX_FILES = 9
 
-    /** 图文分片类型（图片） */
     private const val CLIP_TYPE_IMAGE = 2
 
-    /** 动图分片类型（视频） */
     private const val CLIP_TYPE_VIDEO = 4
 
-    /** 图文轮播每张停留秒数 */
     private const val SLIDE_SECONDS = 2.0
 
     fun publishJson(
@@ -62,7 +51,6 @@ object PublishNoteBridge {
             .getOrElse { errorJson("发布失败: ${it.cause ?: it}") }
     }
 
-    /** 图文形态：图片逐张上传，装进轮播图集。 */
     private fun buildImageNote(
         fields: LinkedHashMap<String, String>,
         imagePaths: List<String>,
@@ -80,7 +68,6 @@ object PublishNoteBridge {
         applyCommon(fields, text, title, mentions, musicId, isStory)
     }
 
-    /** 动图/实况形态：视频逐个上传，装进视频分片（最小参数，实测可发布）。 */
     private fun buildVideoNote(
         fields: LinkedHashMap<String, String>,
         videoPaths: List<String>,
@@ -118,12 +105,11 @@ object PublishNoteBridge {
         fields["video_cover_uri"] = runCatching { clips.getJSONObject(0).optString("cover_uri") }.getOrDefault("")
         fields["clip_data"] = JSONObject().put("clips", clips).toString()
         fields["import_video_info"] = importInfo.toString()
-        // 动图形态不带图文类型标记（与视频分片冲突）
+
         fields.remove("aweme_type")
         applyCommon(fields, text, title, mentions, musicId, isStory)
     }
 
-    /** 幂等键、动态标记、文案、配乐（图文/动图共用）。 */
     private fun applyCommon(
         fields: LinkedHashMap<String, String>,
         text: String,
@@ -139,7 +125,6 @@ object PublishNoteBridge {
         PublishFieldKit.applyMusic(fields, musicId)
     }
 
-    /** 图片列表字段（每张：对象键 + 宽高）。 */
     private fun buildImages(images: List<UploadedMedia>): String {
         val array = JSONArray()
         for (image in images) {
@@ -156,7 +141,6 @@ object PublishNoteBridge {
         return array.toString()
     }
 
-    /** 图文分片数据（每张一个片段，首图作封面，含轮播时长）。 */
     private fun buildImageClipData(images: List<UploadedMedia>): String {
         val clips = JSONArray()
         for ((position, image) in images.withIndex()) {
@@ -182,7 +166,6 @@ object PublishNoteBridge {
             ).toString()
     }
 
-    /** 视频时长（毫秒）。 */
     private fun videoDurationMs(path: String): Long {
         val retriever = MediaMetadataRetriever()
         return try {

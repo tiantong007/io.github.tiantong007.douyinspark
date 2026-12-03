@@ -7,22 +7,10 @@ import com.tiantong.spark.host.account.AccountBridge
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * IM 消息读写桥。
- *
- * 消息读取：IM SDK 的消息 DAO 代理（全部未混淆语义方法），实例链：
- * `SDKManager.INSTANCE.getImSdkClient().getIIMSdkDaoService().getIMMsgDaoDelegate()`
- * - 首屏（最近 N 条）：`initMessageList(conversationId, limit)`
- * - 向旧翻页：`queryOlderMessageList(conversationId, orderIndex, minOrderIndex, limit)`
- *   （SQL 语义：order_index < orderIndex 且 >= minOrderIndex，按 order 倒序取 limit 条）
- *
- * 消息模型同样是语义 getter（getUuid/getMsgId/getContent/getSender/isRecalled 等）。
- */
 object ImMsgBridge {
     private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
     private const val SDK_CONTEXT = "com.bytedance.im.core.mi.IMSdkContext"
 
-    // 未混淆固定类名
     private const val CONV_LIST_API = "com.bytedance.ies.im.core.api.client.ConversationListModel"
     private const val TEXT_CONTENT = "com.ss.android.ugc.aweme.im.sdk.chat.model.TextContent"
     private const val GSON_UTIL = "com.bytedance.ies.im.core.api.utils.GsonUtil"
@@ -31,35 +19,21 @@ object ImMsgBridge {
     private const val MESSAGE_MODEL = "com.bytedance.im.core.model.Message"
     private const val REQUEST_LISTENER = "com.bytedance.im.core.client.callback.IRequestListener"
 
-    /** 引用消息 proto（TextContent.referenceInfo 的类型）。 */
     private const val REFERENCE_INFO = "com.bytedance.im.core.proto.ReferenceInfo"
 
-    /** 文本消息的协议类型（服务端协议枚举）。 */
     private const val MSG_TYPE_TEXT = 7
 
-    /** 图片消息的协议类型（content 含 inline_pic 缩略图与资源元数据）。 */
     private const val MSG_TYPE_IMAGE = 27
 
-    /** 互动表情（大表情包）的协议类型。 */
     private const val MSG_TYPE_EMOJI = 5
 
-    /** 互动表情 content 类（msgType=5）。 */
     private const val EMOJI_CONTENT =
         "com.ss.android.ugc.aweme.im.sdk.chat.model.StickerEmojiContent"
 
-    /** 发送回调等待时间。 */
     private const val SEND_TIMEOUT_SEC = 15L
 
-    /** 单页默认条数上限（防御参数过大拖垮 DB）。 */
     private const val MAX_PAGE_SIZE = 200
 
-    /**
-     * 消息读取（首屏或按 orderIndex 向旧翻页，阻塞走数据库，调用方负责后台线程）。
-     *
-     * @param conversationId 会话 ID（从 getConversations 结果取）
-     * @param cursor 翻页游标（null/0 取最近消息；翻页传上页返回的 nextCursor，即更旧消息的 orderIndex）
-     * @param limit 每页条数（默认 20，最大 200）
-     */
     fun getMessagesJson(
         conversationId: String,
         cursor: Long?,
@@ -94,7 +68,6 @@ object ImMsgBridge {
                 null
             } ?: return errorJson("消息查询失败（DAO 方法未定位）")
 
-        // DAO 返回新→旧，翻转为阅读顺序（旧→新）；模块层过滤（类型/发送者/文本）
         val ordered = messages.filterNotNull().reversed()
         val arr = JSONArray()
         for (msg in ordered) {
@@ -108,7 +81,7 @@ object ImMsgBridge {
         val out = JSONObject().put("ok", true).put("conversationId", conversationId)
         if (cursor != null && cursor > 0) out.put("cursor", cursor)
         out.put("count", arr.length())
-        // 本页拿满说明可能还有更旧的消息
+
         val hasMore = ordered.size >= pageSize
         out.put("hasMore", hasMore)
         ordered.firstOrNull()?.let { oldest ->
@@ -120,7 +93,6 @@ object ImMsgBridge {
         return out.toString()
     }
 
-    /** 消息过滤：msgTypes 精确集合、sender 精确 uid、keyword 按文本模糊 */
     private fun matchesMessage(
         json: JSONObject,
         msgTypes: List<Int>,
@@ -133,32 +105,14 @@ object ImMsgBridge {
         return true
     }
 
-    /** 消息 DAO 代理：SDKManager → client → SDK 上下文 → daoService → delegate。 */
     private fun resolveMsgDao(): Any? {
         val sdkClient = imSdkClient() ?: return null
-        // client 是外层封装，SDK 上下文（含 DAO 服务）在其唯一返回该类型的方法里
+
         val context = clientContext(sdkClient) ?: return null
         val daoService = Reflect.getter(context, "getIIMSdkDaoService") ?: return null
         return Reflect.getter(daoService, "getIMMsgDaoDelegate")
     }
 
-    // ==================== 消息发送 ====================
-
-    /**
-     * 发送文本消息（单聊/群聊同链路，参数用 conversationId）。
-     *
-     * 构造流程与宿主发送逻辑一致（逆向确认）：
-     * 1. 会话列表模型按 ID 取会话对象
-     * 2. 构造 TextContent（无参构造 + setText），序列化成 content JSON
-     * 3. 消息构造器：conversation(会话) + msgType(7) + content(JSON) → build()
-     *   （build 自动生成 uuid/sender/createdAt/secSender，conversation 自动填会话三件套与排序索引）
-     * 4. 回填 contentObj，补齐客户端发送 ext，交给消息工具发送并等回调
-     *
-     * @param conversationId 会话 ID（从 getConversations 结果取，群聊参数同样用 conversationId）
-     * @param text 消息正文（支持 [表情名] 语法与 @）
-     * @param quoteMessageId 被引用的消息 ID（0 表示不引用）
-     * @param quoteNickname 引用块上显示的名字（空串默认取被引用者的备注/昵称）
-     */
     fun sendTextJson(
         conversationId: String,
         text: String,
@@ -176,7 +130,7 @@ object ImMsgBridge {
 
         return runCatching {
             var referenceInfoToAttach: Any? = null
-            // 1. TextContent 实例（无参构造 + 语义 setter）
+
             val contentClass = Class.forName(TEXT_CONTENT, false, HostRuntime.requireClassLoader())
             val content = contentClass.getDeclaredConstructor().newInstance()
             val setText =
@@ -184,17 +138,13 @@ object ImMsgBridge {
                     ?: return errorJson("文本 setter 未找到")
             setText.invoke(content, text)
 
-            // 1.5 引用消息（回复某条消息）：以会话里已有的真实引用对象为模板（Wire proto 用
-            // newBuilder 拷贝），替换 referenced_message_id 后 build。Builder 的 setter 全是
-            // 混淆名且多个 Long setter 无法按名区分——对每个候选 setter 设测试值后 build
-            // 出实例、读字段名验证（referenced_message_id 字段未混淆）来判定 setter。
             if (quoteMessageId > 0) {
                 val quoted =
                     findMessageById(conversationId, quoteMessageId)
                         ?: return errorJson("被引用消息不存在（messageId=$quoteMessageId）")
                 val quotedContent = Reflect.getter(quoted, "getContent")?.toString() ?: ""
                 val senderUid = (Reflect.getter(quoted, "getSender") as? Number)?.toLong() ?: 0L
-                // 引用卡片昵称：只用调用方传入的名字（昵称解析的资料接口已随精简移除）
+
                 val nickname = quoteNickname
                 val hintJson =
                     JSONObject()
@@ -204,7 +154,6 @@ object ImMsgBridge {
                         .put("nickname", nickname)
                         .put("refmsg_content", quotedContent)
 
-                // 直接构造 proto 引用对象（Builder 无参构造 + 语义 setter，方法名=字段名）
                 val refInfoClass = Class.forName(REFERENCE_INFO, false, HostRuntime.requireClassLoader())
                 val builderClass = refInfoClass.declaredClasses.first { it.simpleName == "Builder" }
                 val refBuilder = builderClass.getDeclaredConstructor().newInstance()
@@ -223,7 +172,6 @@ object ImMsgBridge {
                         .invoke(refBuilder)
             }
 
-            // 2. content JSON（与宿主一致的序列化）
             val gsonClass = Class.forName(GSON_UTIL, false, HostRuntime.requireClassLoader())
             val gson = gsonClass.getDeclaredField("INSTANCE").get(null)!!
             val toJson =
@@ -232,7 +180,6 @@ object ImMsgBridge {
                 } ?: return errorJson("消息序列化方法未找到")
             val contentJson = toJson.invoke(gson, content) as String
 
-            // 3. 构造消息
             val builder = createMessageBuilder() ?: return errorJson("消息构造器获取失败")
             val buildMethods = builder.javaClass.methods
             buildMethods
@@ -249,16 +196,13 @@ object ImMsgBridge {
                     .first { it.name == "build" && it.parameterCount == 0 }
                     .invoke(builder) ?: return errorJson("消息构造失败")
 
-            // contentObj 回填（发送前非空校验用它；来源标记与宿主一致）
             Reflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, content)
             Reflect.fieldsOf(message.javaClass)["contentUpdateFrom"]?.set(message, "message_builder")
 
-            // 引用块挂在 Message 模型上（TextContent 上不携带）
             referenceInfoToAttach?.let {
                 Reflect.fieldsOf(message.javaClass)["referenceInfo"]?.set(message, it)
             }
 
-            // 4. 客户端发送 ext（与宿主发送链路一致）
             val now = System.currentTimeMillis()
 
             @Suppress("UNCHECKED_CAST")
@@ -267,7 +211,6 @@ object ImMsgBridge {
             ext?.put("im_client_send_msg_time", now.toString())
             ext?.put("a:ntp_ready", "0")
 
-            // 5. 发送（异步长连接，等回调）
             val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
 
             val listener = SendListener(
@@ -282,7 +225,6 @@ object ImMsgBridge {
 
             listener.await()?.let { return errorJson(it) }
 
-            // 服务端 msgId 在回调返回的 Message 上；回调未带则读本地 message 的
             val sent = listener.sentMessage ?: message
             val msgId = (Reflect.getter(sent, "getMsgId") as? Number)?.toLong() ?: 0L
             JSONObject()
@@ -298,19 +240,6 @@ object ImMsgBridge {
         }
     }
 
-
-    // ==================== 互动表情发送 ====================
-
-    /**
-     * 发送互动表情（msgType=5，如「续火花」「比心」）。
-     *
-     * 与 sendTextJson 走同一条发送链路，只有两处不同：
-     * 1. msgType 用 5（大表情/表情），不是 7
-     * 2. content 直接用抓到的表情 JSON（含 display_name/sticker_type/url），不经 TextContent
-     *
-     * @param conversationId 会话 ID
-     * @param contentJson 表情 content JSON
-     */
     fun sendEmojiJson(
         conversationId: String,
         contentJson: String,
@@ -325,7 +254,7 @@ object ImMsgBridge {
                 ?: return errorJson("会话不存在或未加载（conversationId=$conversationId）")
 
         return runCatching {
-            // 1. contentObj：Gson 反序列化成宿主的表情 content 对象（发送前非空校验要用）
+
             val contentObj =
                 runCatching {
                     val contentClass = Class.forName(EMOJI_CONTENT, false, HostRuntime.requireClassLoader())
@@ -338,7 +267,6 @@ object ImMsgBridge {
                         }.invoke(gson, contentJson, contentClass)
                 }.getOrNull()
 
-            // 2. 构造消息
             val builder = createMessageBuilder() ?: return errorJson("消息构造器获取失败")
             val buildMethods = builder.javaClass.methods
             buildMethods.first { it.name == "conversation" && it.parameterCount == 1 }.invoke(builder, conversation)
@@ -348,13 +276,11 @@ object ImMsgBridge {
                 buildMethods.first { it.name == "build" && it.parameterCount == 0 }.invoke(builder)
                     ?: return errorJson("消息构造失败")
 
-            // 3. contentObj 回填（与宿主一致）
             if (contentObj != null) {
                 Reflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, contentObj)
                 Reflect.fieldsOf(message.javaClass)["contentUpdateFrom"]?.set(message, "message_builder")
             }
 
-            // 4. 客户端发送 ext
             val now = System.currentTimeMillis()
 
             @Suppress("UNCHECKED_CAST")
@@ -363,7 +289,6 @@ object ImMsgBridge {
             ext?.put("im_client_send_msg_time", now.toString())
             ext?.put("a:ntp_ready", "0")
 
-            // 5. 发送
             val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
             val listener = SendListener(
                 Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()),
@@ -389,9 +314,6 @@ object ImMsgBridge {
         }
     }
 
-    // ==================== 图片发送 ====================
-
-    // 未混淆固定类名（宿主 IM 服务层公开模型/接口）
     private const val PHOTO_PARAM = "com.ss.android.ugc.aweme.im.service.model.PhotoParam"
     private const val IM_SERVICE_MANAGER = "com.ss.android.ugc.aweme.im.sdk.service.IMServiceManager"
     private const val CHAT_ROOM_SERVICE = "com.ss.android.ugc.aweme.im.internal.IChatRoomService"
@@ -404,16 +326,11 @@ object ImMsgBridge {
             else -> "image/jpeg"
         }
 
-    // ==================== 消息表态 ====================
-
-    // 未混淆固定类名
     private const val MODIFY_MSG_PROPERTY_MSG = "com.bytedance.im.core.model.ModifyMsgPropertyMsg"
     private const val LOCAL_PROPERTY_ITEM = "com.bytedance.im.core.model.LocalPropertyItem"
 
-    /** 表态属性 key 前缀（表情 emoji；系统 emoji 点赞另有 e: 前缀）。 */
     private const val PROPERTY_KEY_PREFIX = "se:"
 
-    /** 会话列表模型按 ID 取会话（与宿主取法一致）。 */
     private fun resolveConversation(conversationId: String): Any? {
         val apiClass = Class.forName(CONV_LIST_API, false, HostRuntime.requireClassLoader())
         val companion = apiClass.getDeclaredField("Companion").get(null)!!
@@ -427,7 +344,6 @@ object ImMsgBridge {
         return Reflect.getter(beanService, "createMessageBuilder")
     }
 
-    /** 输入状态请求包装类的结构特征：4 int + 1 String + 1 Serializable，可无参构造。 */
     private fun isTypingRequestClass(type: Class<*>): Boolean {
         if (runCatching { type.getDeclaredConstructor() }.isFailure) return false
         val fields = Reflect.fieldsOf(type).values
@@ -441,10 +357,6 @@ object ImMsgBridge {
         return intCount == 4 && stringCount == 1 && otherCount == 1
     }
 
-    /**
-     * 消息工具实例：辅助类上静态无参返回 [MESSAGE_UTILS] 的方法。
-     * 发送/撤回/编辑/表态共用同一实例获取链路。
-     */
     private fun messageUtils(): Any? =
         Class
             .forName(MULTI_INSTANCE_HELPER, false, HostRuntime.requireClassLoader())
@@ -455,7 +367,6 @@ object ImMsgBridge {
                     it.parameterCount == 0 && it.returnType.name == MESSAGE_UTILS
             }?.invoke(null)
 
-    /** 发送回调：onSuccess 携带发送后的 Message（含服务端 msgId），onFailure 带错误描述。 */
     private class SendListener(
         type: Class<*>,
         private val timeoutSec: Long,
@@ -466,7 +377,6 @@ object ImMsgBridge {
         var error: String? = null
             private set
 
-        /** 回调返回的 Message（服务端已分配 msgId）。 */
         @Volatile
         var sentMessage: Any? = null
             private set
@@ -481,15 +391,13 @@ object ImMsgBridge {
 
                     "onFailure" -> error = "IM 返回失败"
 
-                    // 成败之外不推进等待方：宿主回调真正到达前的对象访问不能被当作发送完成
                     else -> return@newProxyInstance null
                 }
-                // 成败都要放行等待方（否则失败要干等超时）
+
                 latch.countDown()
                 null
             }
 
-        /** 等待回调；超时/失败返回错误描述。 */
         fun await(): String? {
             if (!latch.await(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)) {
                 return "发送回调超时（${timeoutSec}s）"
@@ -498,7 +406,6 @@ object ImMsgBridge {
         }
     }
 
-    /** 按 ID 查消息（服务端 ID 全局查 + 校验归属会话）。 */
     private fun findMessageById(
         conversationId: String,
         messageId: Long,
@@ -529,7 +436,6 @@ object ImMsgBridge {
                 it.parameterCount == 0 && it.returnType.name == SDK_CONTEXT
             }?.invoke(client)
 
-    /** 撤回标记：以 ext 的服务端协议键为准（模型上的同名判定方法状态不可靠）。 */
     private fun isRecalledByExt(msg: Any): Boolean {
         val extMap =
             (Reflect.getter(msg, "getExt") as? Map<*, *>)
@@ -537,7 +443,6 @@ object ImMsgBridge {
         return extMap["s:is_recalled"] == "true" || extMap["s:recalled"] == "true"
     }
 
-    /** 单条消息 → JSON（字段全部语义 getter，不依赖混淆名）。 */
     private fun extractMessage(msg: Any): JSONObject {
         val json = JSONObject()
         json.put("uuid", Reflect.getter(msg, "getUuid")?.toString() ?: "")
@@ -556,7 +461,6 @@ object ImMsgBridge {
         }
         (Reflect.getter(msg, "getOrderIndex") as? Number)?.let { json.put("orderIndex", it.toLong()) }
 
-        // 引用消息块（Message 模型字段，宿主回复链路写入）
         Reflect.field(msg, "referenceInfo")?.let { ref ->
             (Reflect.field(ref, "referenced_message_id") as? Long)?.takeIf { it > 0 }?.let {
                 json.put("quoteMessageId", it)
@@ -569,24 +473,22 @@ object ImMsgBridge {
             }
         }
 
-        // 消息正文：content 是序列化 JSON，按类型提取关键字段
         val content = Reflect.getter(msg, "getContent")?.toString() ?: ""
         if (content.isNotEmpty()) {
             val parsed = runCatching { JSONObject(content) }.getOrNull()
             if (parsed != null) {
                 json.put("contentType", parsed.optInt("type", 0))
-                // 引用消息（回复某条消息时）
+
                 val quoteId = parsed.optLong("quote_message_id", 0L)
                 if (quoteId > 0) json.put("quoteMessageId", quoteId)
 
                 val msgType = json.optInt("msgType")
                 when (msgType) {
-                    // 文本：text 字段（含 [表情] 语法与 @）
+
                     7 -> {
                         parsed.optString("text").takeIf { it.isNotEmpty() }?.let { json.put("text", it) }
                     }
 
-                    // 图片：资源元数据 + 缩略图
                     MSG_TYPE_IMAGE -> {
                         parsed.optJSONObject("resource_url")?.let { res ->
                             val meta = JSONObject()
@@ -601,7 +503,6 @@ object ImMsgBridge {
                         json.put("isLongPic", parsed.optBoolean("is_long_pic", false))
                     }
 
-                    // 大表情包：表情 id 与尺寸
                     5 -> {
                         json.put("stickerId", parsed.optString("id"))
                         for (k in listOf("width", "height", "display_name", "emoji_source")) {
@@ -610,12 +511,11 @@ object ImMsgBridge {
                         }
                     }
 
-                    // 分享卡片（作品/评论/合集）：标题 + 封面 + 链接
                     8, 105, 110 -> {
                         parsed.optString("aweme_title").takeIf { it.isNotEmpty() }?.let { json.put("title", it) }
                         parsed.optString("content_name").takeIf { it.isNotEmpty() }?.let { json.put("contentName", it) }
                         parsed.optString("comment").takeIf { it.isNotEmpty() }?.let { json.put("comment", it) }
-                        // 封面/内嵌资源带 url_list（数组或单对象两种形态）
+
                         for (resKey in listOf("cover_url", "image_url", "resource_url")) {
                             parsed.optJSONObject(resKey)?.let { res ->
                                 val url =
@@ -627,7 +527,6 @@ object ImMsgBridge {
                         parsed.optString("schema")?.let { if (it.isNotEmpty()) json.put("schema", it) }
                     }
 
-                    // 其他类型：输出顶层标量键值（不过滤，有多少给多少）
                     else -> {
                         val extra = JSONObject()
                         for (key in parsed.keys()) {
@@ -651,7 +550,6 @@ object ImMsgBridge {
             .SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
             .format(java.util.Date(seconds * 1000))
 
-    /** 该会话里自己发的最新一条图片消息（msgId + 资源元数据），轮询落地用。 */
     private fun latestSelfImageMsgId(conversationId: String): Pair<Long, JSONObject?> {
         return runCatching {
             val list = JSONObject(getMessagesJson(conversationId, null, 20))

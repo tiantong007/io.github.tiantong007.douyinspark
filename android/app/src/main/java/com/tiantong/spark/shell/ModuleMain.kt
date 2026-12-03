@@ -7,11 +7,6 @@ import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import com.tiantong.spark.SparkerEntry
 
-/**
- * 模块入口。
- *
- * 全部注入逻辑在 [SparkerEntry]（`:core-spark`）里，本类只做生命周期转发。
- */
 class ModuleMain : XposedModule() {
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {

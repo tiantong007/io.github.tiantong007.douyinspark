@@ -1,9 +1,5 @@
 package com.tiantong.spark.app.ui.common
 
-/**
- * 把文档 Markdown 渲染成 HTML（够用即可：标题、代码块、表格、列表、引用、分隔线、
- * 粗体/斜体/行内代码/链接）。文档由模块自带，语法可控，因此不引入第三方渲染库。
- */
 object Markdown {
     fun toHtml(markdown: String): String {
         val out = StringBuilder()
@@ -21,7 +17,7 @@ object Markdown {
             val line = lines[index]
             val trimmed = line.trim()
             when {
-                // 代码块
+
                 trimmed.startsWith("```") -> {
                     flushParagraph()
                     val language = trimmed.removePrefix("```").trim()
@@ -35,7 +31,7 @@ object Markdown {
                     if (language.isNotEmpty()) out.append(" class=\"language-").append(escape(language)).append('"')
                     out.append('>').append(escape(code.toString())).append("</code></pre>\n")
                 }
-                // 表格：表头 + 分隔行 + 数据行
+
                 trimmed.startsWith("|") && index + 1 < lines.size && isSeparator(lines[index + 1]) -> {
                     flushParagraph()
                     val header = cells(trimmed)
@@ -56,7 +52,7 @@ object Markdown {
                     }
                     out.append("</tbody></table>\n")
                 }
-                // 标题
+
                 Regex("^#{1,6}\\s+.*$").matches(trimmed) -> {
                     flushParagraph()
                     val level = trimmed.takeWhile { it == '#' }.length
@@ -68,7 +64,7 @@ object Markdown {
                     flushParagraph()
                     out.append("<hr>\n")
                 }
-                // 引用
+
                 trimmed.startsWith(">") -> {
                     flushParagraph()
                     val quote = mutableListOf<String>()
@@ -79,7 +75,7 @@ object Markdown {
                     index--
                     out.append("<blockquote>").append(inline(quote.joinToString(" "))).append("</blockquote>\n")
                 }
-                // 无序列表
+
                 Regex("^[-*]\\s+.*$").matches(trimmed) -> {
                     flushParagraph()
                     out.append("<ul>")
@@ -90,7 +86,7 @@ object Markdown {
                     index--
                     out.append("</ul>\n")
                 }
-                // 有序列表
+
                 Regex("^\\d+\\.\\s+.*$").matches(trimmed) -> {
                     flushParagraph()
                     out.append("<ol>")
@@ -127,7 +123,6 @@ object Markdown {
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
 
-    /** 行内标记：先把行内代码抠出来，避免里面的符号被当成粗体/链接。 */
     private fun inline(text: String): String {
         val codes = mutableListOf<String>()
         var body = Regex("`([^`]+)`").replace(text) { match ->

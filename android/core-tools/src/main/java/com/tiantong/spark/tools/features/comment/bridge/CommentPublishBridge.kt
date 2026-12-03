@@ -15,33 +15,19 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** 一条 @提及：文本里的「@昵称」会被标为提及。 */
 data class Mention(
     val uid: String,
     val secUid: String,
     val nickname: String,
 )
 
-/**
- * 评论发布桥。
- *
- * 走宿主自己的发布接口（Retrofit 接口，端点在注解里写死），实参按参数上的
- * 表单字段名填充：只给业务字段赋值，其余留空——Retrofit 会跳过空值字段，
- * 服务端收到的字段与宿主自身发评论时一致。
- */
 object CommentPublishBridge {
     private const val FIELD_ANNOTATION = "retrofit2.http.Field"
     private const val TEXT_EXTRA_STRUCT = "com.ss.android.ugc.aweme.model.TextExtraStruct"
     private const val GSON_UTIL = "com.ss.android.ugc.aweme.utils.GsonUtil"
 
-    /** 提及类型（话题标签是 1） */
     private const val TYPE_MENTION = 0
 
-    /**
-     * 样式实体的语义名 → 宿主区间类型。
-     *
-     * 类型编号是宿主内部的，调用方只给语义名。
-     */
     private val ENTITY_TYPES =
         mapOf(
             "topic" to 1,
@@ -53,16 +39,13 @@ object CommentPublishBridge {
             "ai" to 32,
         )
 
-    /** 区间端点与语义名由实体自己决定，透传时跳过这三个键。 */
     private val ENTITY_LOCATOR_KEYS = setOf("type", "offset", "length")
 
-    /** 图片来源标记：相册图片（宿主的来源枚举里该值即相册） */
     private const val IMAGE_SOURCE = "picture"
 
     private const val EMPTY_TEXT_EXTRA = "[]"
     private const val TIMEOUT_SEC = 30L
 
-    /** 宿主发布参数对象的默认值（界面上下文未覆盖时即这些值）。 */
     private val DEFAULT_FIELDS =
         mapOf<String, Any?>(
             "is_self_see" to 0,
@@ -74,22 +57,6 @@ object CommentPublishBridge {
             "from_search_keyword" to "",
         )
 
-    /**
-     * 发表评论（阻塞走网络，调用方负责后台线程）。
-     *
-     * @param awemeId 作品 ID
-     * @param text 评论文本（云表情直接用 [表情名] 语法）
-     * @param replyCommentId 母评论 ID（回复一级评论时传；楼中楼时传根评论 ID）
-     * @param replyToReplyId 子评论 ID（楼中楼回复子评论时传）
-     * @param replyToUid 被回复评论的作者 uid（决定「回复 @某人」的展示与通知）
-     * @param replyUid 被回复评论自身所回复的用户 uid
-     * @param mentions @ 提及的用户
-     * @param entities 样式实体列表（Telegram 风格），每项形如
-     *   {"type":"blue","offset":0,"length":4}：type 用语义名，offset/length 定位正文区间，
-     *   其余键与宿主区间模型的字段同名、按字段类型透传
-     * @param sticker 表情包模型（getCommentStickers 里按 id 取到的表情对象）
-     * @param images 已上传的图片（由 评论图片上传器 返回）
-     */
     fun postCommentJson(
         awemeId: String,
         text: String,
@@ -161,11 +128,6 @@ object CommentPublishBridge {
         return result.toString()
     }
 
-    /**
-     * 按参数上的表单字段名生成实参。
-     *
-     * 未赋值的引用类型传 null（不发送该字段），基础类型补零。
-     */
     private fun buildArgs(
         method: Method,
         values: Map<String, Any?>,
@@ -192,7 +154,6 @@ object CommentPublishBridge {
         return args
     }
 
-    /** 参数下标 → 表单字段名。 */
     private fun fieldIndexes(method: Method): Map<String, Int> {
         val indexes = HashMap<String, Int>()
         method.parameterAnnotations.forEachIndexed { index, annotations ->
@@ -206,11 +167,6 @@ object CommentPublishBridge {
         return indexes
     }
 
-    /**
-     * 文本提及列表 → 区间模型实例。
-     *
-     * 文本里找不到「@昵称」的提及会被丢弃。
-     */
     private fun mentionStructs(
         text: String,
         mentions: List<Mention>,
@@ -231,11 +187,6 @@ object CommentPublishBridge {
         return items
     }
 
-    /**
-     * 提及与样式实体 → text_extra 字段。
-     *
-     * 两者都转成宿主的区间模型，合成一个列表后交宿主自己的序列化器。
-     */
     private fun buildTextExtra(
         text: String,
         mentions: List<Mention>,
@@ -249,12 +200,6 @@ object CommentPublishBridge {
         return toJson.invoke(null, items) as? String
     }
 
-    /**
-     * 样式实体列表 → 区间模型实例。
-     *
-     * 每项给语义名与正文区间，区间端点与宿主的类型编号在这里落定；
-     * 其余键与宿主区间模型的字段同名，按字段类型收敛（整数/长整数/布尔/字符串）后透传。
-     */
     private fun entityStructs(entities: String): List<Any> {
         if (entities.isBlank()) return emptyList()
         val array = runCatching { JSONArray(entities) }.getOrNull() ?: return emptyList()
@@ -276,7 +221,6 @@ object CommentPublishBridge {
         return items
     }
 
-    /** 逐键把 JSON 里剩下的字段写进宿主对象，按字段类型收敛；skip 里的键调用方已自己处置。 */
     private fun fillFields(
         target: Any,
         spec: JSONObject,
@@ -309,12 +253,6 @@ object CommentPublishBridge {
         ToolReflect.fieldsOf(target.javaClass)[name]?.set(target, value)
     }
 
-    /**
-     * 表情包参数。
-     *
-     * 宿主发布时从输入状态里选中的表情模型取这些字段：表情 ID、表情类型
-     * （来源标记与它同值）、表情包 ID、动图地址、宽高、动图格式、作者。
-     */
     private fun stickerFields(emoji: Any): Map<String, Any?> {
         val type = (ToolReflect.field(emoji, "stickerType") as? Number)?.toInt() ?: 0
         val animate = ToolReflect.field(emoji, "animateUrl")
@@ -331,12 +269,6 @@ object CommentPublishBridge {
         )
     }
 
-    /**
-     * 图片参数。
-     *
-     * 宿主把每张图的信息摊成六个并行的逗号分隔串（地址、宽、高、格式、来源），
-     * 六串按同一个图片顺序一一对应；定位信息宿主仅在相册定位开关打开时才带。
-     */
     private fun imageFields(images: List<UploadedImage>): Map<String, Any?> =
         mapOf(
             "image_uri_list" to images.joinToString(",") { it.uri },
@@ -346,7 +278,6 @@ object CommentPublishBridge {
             "image_sources" to images.joinToString(",") { IMAGE_SOURCE },
         )
 
-    /** 阻塞等待 Observable 的下一个结果 */
     private fun awaitObservable(observable: Any): Any? {
         val latch = CountDownLatch(1)
         val result = arrayOfNulls<Any>(1)

@@ -11,18 +11,10 @@ import java.lang.reflect.Method
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * 评论删除桥：按作品 ID + 评论 ID 逐个删除自己发布的评论。
- *
- * 走宿主自己的删除接口（Retrofit 接口，端点写在注解里），实参按参数上的
- * 表单字段名填充；接口实例复用评论域已有的实例。评论场景等参数取宿主自身
- * 删除评论时的基准值（无界面上下文时即这些值）。
- */
 object CommentDeleteBridge {
     private const val COMMENT_API = "com.ss.android.ugc.aweme.comment.api.CommentRealApi"
     private const val FIELD_ANNOTATION = "retrofit2.http.Field"
 
-    /** 无界面上下文时宿主自身删除评论所用的基准值。 */
     private const val CHANNEL_ID = 0
     private const val SERVICE_ID = "0"
     private const val COMMENT_SCENE = "0"
@@ -30,12 +22,6 @@ object CommentDeleteBridge {
 
     private const val TIMEOUT_SEC = 30L
 
-    /**
-     * 批量删除评论（逐个调用，单条失败不影响其余）。
-     *
-     * @param awemeId 评论所属作品 ID
-     * @param cids 评论 ID 列表
-     */
     fun deleteCommentsJson(
         awemeId: String,
         cids: List<String>,
@@ -54,14 +40,12 @@ object CommentDeleteBridge {
         return JSONObject().put("ok", true).put("results", results).toString()
     }
 
-    /** 删除方法：同时带 cid 与 aweme_id 表单字段的接口方法（单条删除唯一的形状）。 */
     private fun resolveDeleteMethod(): Method? =
         ToolHostRuntime.hostClass(COMMENT_API).methods.firstOrNull { method ->
             val fields = fieldNames(method)
             "cid" in fields && "aweme_id" in fields
         }
 
-    /** 方法参数上的表单字段名集合。 */
     private fun fieldNames(method: Method): Set<String> {
         val names = HashSet<String>()
         method.parameterAnnotations.forEach { annotations ->
@@ -70,7 +54,6 @@ object CommentDeleteBridge {
         return names
     }
 
-    /** 参数注解里的表单字段名；无 @Field 注解返回 null。 */
     private fun fieldName(annotations: Array<Annotation>): String? {
         val field = annotations.firstOrNull { it.annotationClass.java.name == FIELD_ANNOTATION } ?: return null
         return field.annotationClass.java
@@ -113,7 +96,6 @@ object CommentDeleteBridge {
         }.getOrElse { item.put("ok", false).put("error", (it.cause ?: it).toString()) }
     }
 
-    /** 按参数上的表单字段名生成实参（未赋值的引用类型传 null，基础类型补零）。 */
     private fun buildArgs(
         method: Method,
         values: Map<String, Any?>,
@@ -135,7 +117,6 @@ object CommentDeleteBridge {
         return args
     }
 
-    /** 阻塞等待 Observable 的下一个结果 */
     private fun awaitObservable(observable: Any): Any? {
         val latch = CountDownLatch(1)
         val result = arrayOfNulls<Any>(1)

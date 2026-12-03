@@ -90,6 +90,14 @@ def check_banned():
 
 
 # ── 3b. 跨模块同名类型（提示，不阻断） ──────────────────────────
+def check_no_comments():
+    import subprocess, sys
+    r = subprocess.run([sys.executable, "tools/lint_comments.py", "--quiet"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        fail("注释 lint 未通过：" + (r.stdout or "").strip())
+
+
 def check_duplicate_types():
     seen = {}
     roots = [ROOT / "android/core-spark/src/main/java",
@@ -186,6 +194,7 @@ def main():
     check_banned()
     check_duplicate_types()
     check_versions()
+    check_no_comments()
     check_identity()
     check_tools_catalog()
     check_prototypes()

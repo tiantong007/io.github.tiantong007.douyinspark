@@ -21,14 +21,7 @@ import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.security.MessageDigest
 
-/**
- * 运行时观测与执行桥：真实反射读写、类加载器、枚举、静态字段、对象构造与调用、动态代理、
- * 线程与 Activity 堆栈、进程信息、堆快照、SharedPreferences、包信息。
- *
- * 全部只在**当前进程**（MCP 所在进程）生效：宿主子进程里的类与对象在本进程不可见。
- */
 object RuntimeBridge {
-    // ==================== 进程与运行态 ====================
 
     fun runtimeInfoJson(): String {
         val context = ToolHostRuntime.requireContext()
@@ -70,8 +63,6 @@ object RuntimeBridge {
             .put("hint", "运行时工具只对当前进程生效；其它进程（如 IM、推送）里的类与对象在本进程不可见")
             .toString()
     }
-
-    // ==================== 类结构 ====================
 
     fun reflectClassJson(
         clazz: String,
@@ -193,8 +184,6 @@ object RuntimeBridge {
             .toString()
     }
 
-    // ==================== 对象观测 ====================
-
     fun inspectObjectJson(
         path: String?,
         handle: String?,
@@ -290,8 +279,6 @@ object RuntimeBridge {
             .toString()
     }
 
-    // ==================== 构造与调用 ====================
-
     fun newInstanceJson(
         clazz: String,
         args: JsonArray?,
@@ -330,7 +317,7 @@ object RuntimeBridge {
             } else {
                 byName.filter { it.parameterCount == items.size }
             }
-        // 参数过滤后为空先报参数不匹配（带全部候选签名）；否则静态上下文会把真实原因吞成「不能调实例方法」
+
         if (candidates.isEmpty()) {
             throw IllegalStateException(
                 "参数不匹配: ${owner.name}.$method，候选：${byName.joinToString("; ") { it.signatureText() }}",
@@ -368,7 +355,7 @@ object RuntimeBridge {
                 }
                 return json.toString()
             } catch (t: java.lang.reflect.InvocationTargetException) {
-                // 目标方法已执行并自身抛出：直接解包抛出，不再尝试其它重载
+
                 throw (t.cause ?: t)
             } catch (t: Throwable) {
                 lastError = t
@@ -393,8 +380,6 @@ object RuntimeBridge {
             .put("hint", "把 handle 传进需要的接口参数即可；未配置的方法按返回类型给默认值")
             .toString()
     }
-
-    // ==================== 堆栈与界面 ====================
 
     fun dumpStackJson(
         thread: String?,
@@ -456,8 +441,6 @@ object RuntimeBridge {
             .put("activities", arr)
             .toString()
     }
-
-    // ==================== 宿主存储与包信息 ====================
 
     fun dumpHeapJson(path: String?): String {
         val dir = File(path?.takeIf { it.isNotBlank() } ?: "/sdcard/DouMCP")
@@ -531,8 +514,6 @@ object RuntimeBridge {
             .toString()
     }
 
-    // ==================== 内部工具 ====================
-
     private fun holder(
         path: String?,
         handle: String?,
@@ -575,7 +556,6 @@ object RuntimeBridge {
             owner.getDeclaredField(name).apply { isAccessible = true }.get(receiver)
         }.getOrNull()
 
-    /** 尝试去掉 final 修饰符（去掉才能写）；失败返回 false，由后续 set 抛出真实原因。 */
     private fun stripFinal(field: Field): Boolean {
         field.isAccessible = true
         return runCatching {

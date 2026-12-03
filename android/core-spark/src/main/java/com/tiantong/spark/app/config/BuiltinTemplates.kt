@@ -1,6 +1,5 @@
 package com.tiantong.spark.app.config
 
-/** 内置文案模板（模板页里可直接「添加为我的模板」或一键复制给会话）。 */
 data class BuiltinTemplate(
     val id: String,
     val name: String,
@@ -8,14 +7,8 @@ data class BuiltinTemplate(
     val body: String,
 )
 
-/**
- * 内置模板：只是**可选**的起点，不会自动套给任何会话。
- *
- * 显示顺序 = [ALL] 的顺序。cc 版精简为 3 个：
- * 空白模板 / 续火花表情 / 通用问候。
- */
 object BuiltinTemplates {
-    /** 空白：不用模板，会话自己写文案（照常发送）。 */
+
     val BLANK =
         BuiltinTemplate(
             id = "blank",
@@ -24,7 +17,6 @@ object BuiltinTemplates {
             body = "",
         )
 
-    /** 互动表情「续火花」（火焰）。走 msgType=5 富消息通道，对方看到的是火焰表情。 */
     val SPARK_EMOJI =
         BuiltinTemplate(
             id = "spark_emoji",
@@ -33,12 +25,6 @@ object BuiltinTemplates {
             body = """ctx.result.push({ type: "emoji", name: "续火花" });""",
         )
 
-    /**
-     * 通用问候：合并了原来的「按时问候 / 火花天数打卡 / 简短提醒」。
-     *
-     * 按当前时段选招呼语（凌晨不说早安），再从四个句子里随机抽一条，
-     * 带上称呼、火花天数、当天日期。
-     */
     val GREETING =
         BuiltinTemplate(
             id = "greeting",
@@ -52,7 +38,6 @@ ctx.result.push(ctx.builtin.pick([
 ]));""",
         )
 
-    /** cc 版：模板页不再展示「空白模板」（它作为「不跟随任何模板」的状态标识保留）。 */
     val ALL = listOf(SPARK_EMOJI, GREETING)
 
     fun byId(id: String): BuiltinTemplate? = ALL.firstOrNull { it.id == id }

@@ -14,15 +14,6 @@ import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 import org.json.JSONObject
 
-/**
- * 工具台（仅 B 版）。
- *
- * 工具清单来自构建时生成的 `assets/tools_catalog.json`（由 tools/gen_tools_catalog.py
- * 扫描 `:core-tools` 里的 addDouMcpTool 调用生成），所以原生界面和真实注册的工具
- * 永远同源：改工具 → 重跑脚本 → 校验脚本会拦住不同步。
- *
- * 这里只做「看」和「照着调」：真正执行走本机 19320 端口的 REST / MCP。
- */
 class ToolsScreen(shell: Shell) : PageView {
 
     private val context = shell.context
@@ -88,8 +79,6 @@ class ToolsScreen(shell: Shell) : PageView {
             )
         }
     }
-
-    // ── 清单模型 ─────────────────────────────────────────────────
 
     private fun shortDesc(s: String): String {
         if (s.isBlank()) return s

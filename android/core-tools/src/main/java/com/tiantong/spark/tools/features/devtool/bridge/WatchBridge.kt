@@ -21,16 +21,6 @@ import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * 动态 hook 桥：给宿主方法挂观察/篡改 hook，记录每次调用的参数、返回值、耗时与（可选）调用栈。
- *
- * 用满 libxposed：`setId` 支持同 id 原子替换（对同一目标再次 watch 即替换，不摘再挂）、
- * `hookClassInitializer` 挂 `<clinit>`、`Chain.proceedWith` 换 `this`、`ExceptionMode` 可切严格模式、
- * `deoptimize` 反内联调用方。
- *
- * 记录在**回调当场**就转成文本，不长期强引用宿主对象；环形缓冲满后不再抓栈（省开销）。
- * 摘除在工具线程同步执行（不在 hook 回调栈内，安全）。
- */
 object WatchBridge {
     private const val MAX_STACK_DEPTH = 64
     private const val MAX_RECORDS = 10000
@@ -38,7 +28,6 @@ object WatchBridge {
     private val watches = ConcurrentHashMap<String, Watch>()
     private val idSeq = AtomicLong(0)
 
-    /** 安装串行化：确保「按 label 查已有 → 分配 id → 注册」在同一临界区完成。 */
     private val installLock = Any()
 
     private class Condition(
@@ -80,7 +69,6 @@ object WatchBridge {
         private val records = ArrayDeque<Record>()
         private var seq = 0L
 
-        /** 入队（序号分配与入队在同一临界区，保证序号与插入顺序一致）。 */
         fun add(
             timeMs: Long,
             thread: String,
@@ -105,7 +93,6 @@ object WatchBridge {
 
         fun isFull(): Boolean = synchronized(records) { records.size >= maxCalls }
 
-        /** 缓冲已满时只记丢弃次数，不再做值文本化（热方法省 CPU）。 */
         fun noteDropped() {
             dropped.incrementAndGet()
         }
@@ -133,8 +120,6 @@ object WatchBridge {
                 .put("hasReturnOverride", returnOverride != null)
                 .put("hasThisOverride", thisOverride != null)
     }
-
-    // ==================== 安装 / 摘除 ====================
 
     fun watchJson(
         clazz: String,
@@ -234,7 +219,7 @@ object WatchBridge {
                     } else {
                         module().hook(executable!!)
                     }
-                // 同一目标复用 id：libxposed 按相同 id 原子替换并返回有效的新句柄
+
                 created.handle =
                     builder
                         .setId(created.id)
@@ -264,8 +249,7 @@ object WatchBridge {
         clazz: String?,
         method: String?,
     ): String {
-        // 移表与摘钩同处 installLock 内：既不与并发安装交错（避免瞬时双 hook），
-        // 也不会死锁——hook 回调 intercept() 从不获取 installLock。
+
         val removed = JSONArray()
         synchronized(installLock) {
             val targets: List<Watch> =
@@ -341,10 +325,6 @@ object WatchBridge {
             .toString()
     }
 
-    /**
-     * 反内联：短方法被内联时 hook 不触发，需反内联其**调用方**。
-     * 用 DexKit 调用关系找出全部调用方逐个反内联（API 语义即反内联调用方）。
-     */
     fun deoptimizeJson(
         clazz: String,
         method: String,
@@ -378,12 +358,9 @@ object WatchBridge {
             ).toString()
     }
 
-    /** 热重载前调用：清空注册表。摘钩子交给 onHotReloaded 对 oldHookHandles 的统一处理。 */
     fun stop() {
         synchronized(installLock) { watches.clear() }
     }
-
-    // ==================== 拦截逻辑 ====================
 
     private class CallOutcome(
         val result: Any?,
@@ -410,7 +387,7 @@ object WatchBridge {
             error = t.toString()
             throw t
         } finally {
-            // 记录失败不得影响被 hook 方法的结果/异常
+
             runCatching {
                 if (watch.isFull()) {
                     watch.noteDropped()
@@ -506,7 +483,6 @@ object WatchBridge {
             }
         }
 
-    /** 目标方法的调用方（DexKit 调用关系）；同名重载取并集，构造器按构造器解析。 */
     private fun callerExecutables(
         clazz: String,
         method: String,

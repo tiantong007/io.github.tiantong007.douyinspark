@@ -6,7 +6,6 @@ import com.tiantong.spark.tools.core.toolCall
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import org.json.JSONObject
 
-/** 系统信息相关 MCP 工具注册。 */
 internal fun Server.registerSystemTools() {
     addDouMcpTool(
         name = "getCurrentTime",

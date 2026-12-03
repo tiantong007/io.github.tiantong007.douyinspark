@@ -13,20 +13,6 @@ import kotlinx.serialization.json.longOrNull
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
 
-/**
- * 参数表达式求值：把工具收到的 JSON 参数转成真实的 Java 值。
- *
- * 支持的形态：
- * - 标量：字符串 / 数字 / true·false / null（按目标参数类型转换）
- * - `{"ref": "<对象路径>"}`、`{"static": "<类名>#<字段>"}`：取既有对象
- * - `{"handle": "obj:N"}`：取之前创建的对象
- * - `{"new": "<类名>", "args": [...]}`：构造实例
- * - `{"class": "<类名>"}`：Class 对象
- * - `{"enum": "<枚举类>", "name": "<常量>"}`：枚举常量
- * - `{"proxy": {"interfaces": [...], "returns": {"方法名": 值}}}`：动态代理
- *
- * 目标类型未知（target 为 null）时按 JSON 自然类型取值。
- */
 object Expr {
     fun eval(
         element: JsonElement?,
@@ -37,7 +23,7 @@ object Expr {
         if (element is JsonArray) {
             val component = target?.takeIf { it.isArray }?.componentType
             if (component != null) {
-                // 按目标元素类型真实构造（基础类型不装箱、对象数组不丢组件类型）
+
                 val array =
                     java.lang.reflect.Array
                         .newInstance(component, element.size)
@@ -60,7 +46,6 @@ object Expr {
         return coerce(primitive.content, target)
     }
 
-    /** 按目标参数类型逐个求值。 */
     fun evalArgs(
         array: JsonArray?,
         paramTypes: Array<Class<*>>,
@@ -72,7 +57,6 @@ object Expr {
         return paramTypes.indices.map { eval(items[it], paramTypes[it]) }.toTypedArray()
     }
 
-    /** 构造实例：按参数个数筛构造器，逐个尝试参数转换。 */
     fun newInstance(
         className: String,
         args: JsonArray?,
@@ -95,7 +79,7 @@ object Expr {
                 val values = evalArgs(items, constructor.parameterTypes)
                 return InvokerSupport.newInstance(constructor, values)
             } catch (t: java.lang.reflect.InvocationTargetException) {
-                // 构造器已执行并自身抛出：解包抛出，不再尝试其它重载
+
                 throw (t.cause ?: t)
             } catch (t: Exception) {
                 lastError = t
@@ -104,7 +88,6 @@ object Expr {
         throw IllegalStateException("构造失败: $className（${lastError?.message ?: lastError}）")
     }
 
-    /** 动态代理：用配置值应答指定方法，其余按返回类型给默认值。 */
     fun createProxy(
         interfaces: List<Class<*>>,
         returns: JsonObject?,
@@ -141,11 +124,6 @@ object Expr {
         } as Any
     }
 
-    /**
-     * 把值转换成目标类型；target 为 null 时原样返回。
-     *
-     * @throws IllegalStateException 类型无法转换（明确报错，不静默兜底）
-     */
     fun coerce(
         value: Any?,
         target: Class<*>?,
@@ -301,7 +279,6 @@ object Expr {
             else -> null
         }
 
-    /** 基础类型与其包装类型的对应。 */
     private fun boxed(type: Class<*>): Class<*> =
         when (type) {
             Boolean::class.javaPrimitiveType -> Boolean::class.javaObjectType

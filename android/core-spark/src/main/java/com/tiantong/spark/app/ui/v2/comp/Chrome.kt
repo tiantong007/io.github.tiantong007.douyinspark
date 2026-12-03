@@ -7,15 +7,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 
-/**
- * 页面外壳与控件：顶栏、按钮、胶囊、状态徽章、空态、提示条。
- * 这些是「看一眼就知道是什么」的东西，不需要业务知识。
- */
-
-/**
- * 顶栏：左侧菜单钮，中间 23sp 大标题，右侧动作钮。
- * 底色跟页面一致（看起来像浮在内容上），按钮是白底小方块。
- */
 class AppBar(
     context: Context,
     title: CharSequence,
@@ -60,7 +51,6 @@ class AppBar(
         }
 }
 
-/** 一个 44dp 的方形图标按钮。 */
 fun Context.iconTap(
     glyph: String,
     color: Int = Tokens.INK,
@@ -75,7 +65,6 @@ fun Context.iconTap(
         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
     }
 
-/** 主按钮：实心强调色，通栏。 */
 fun Context.primaryButton(label: CharSequence, enabled: Boolean = true, onClick: () -> Unit): TextView =
     text(label, 13.5f, 0xFFFFFFFF.toInt(), bold = true).apply {
         gravity = Gravity.CENTER
@@ -87,7 +76,6 @@ fun Context.primaryButton(label: CharSequence, enabled: Boolean = true, onClick:
         layoutParams = lp(MATCH, WRAP, top = 12)
     }
 
-/** 次按钮：描边，用在「取消 / 次要动作」。 */
 fun Context.ghostButton(label: CharSequence, onClick: () -> Unit): TextView =
     text(label, 13.5f, Tokens.INK).apply {
         gravity = Gravity.CENTER
@@ -97,7 +85,6 @@ fun Context.ghostButton(label: CharSequence, onClick: () -> Unit): TextView =
         setOnClickListener { onClick() }
     }
 
-/** 卡片里的动作按钮：比主按钮小一号，灰底，原型 .btn.ghost。 */
 fun Context.miniButton(
     label: CharSequence,
     primary: Boolean = false,
@@ -111,7 +98,6 @@ fun Context.miniButton(
         setOnClickListener { onClick() }
     }
 
-/** 文字动作（无背景），用在卡片底部。 */
 fun Context.textAction(label: CharSequence, color: Int = Tokens.ACCENT, onClick: () -> Unit): TextView =
     text(label, 13f, color, bold = true).apply {
         setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -119,7 +105,6 @@ fun Context.textAction(label: CharSequence, color: Int = Tokens.ACCENT, onClick:
         setOnClickListener { onClick() }
     }
 
-/** 分段控制器：一排胶囊，选中的填强调色。 */
 fun Context.chips(
     labels: List<String>,
     selected: Int,
@@ -147,7 +132,6 @@ fun Context.chips(
         }
     }
 
-/** 编辑器工具条按钮：小胶囊，图标 + 文字（原型 .tbtn）。 */
 fun Context.tbtn(
     glyph: String,
     label: CharSequence,
@@ -164,7 +148,6 @@ fun Context.tbtn(
         setOnClickListener { onClick() }
     }
 
-/** 状态徽章：小圆点 + 文案，胶囊底。 */
 fun Context.badge(label: CharSequence, color: Int, tint: Int): TextView =
     text(label, 10.5f, color, bold = true).apply {
         setPadding(dp(7), dp(2), dp(7), dp(2))
@@ -172,7 +155,6 @@ fun Context.badge(label: CharSequence, color: Int, tint: Int): TextView =
         gravity = Gravity.CENTER
     }
 
-/** 空态：大图标 + 一句主文案 + 一句说明。 */
 fun Context.emptyState(glyph: String, title: String, hint: String = ""): LinearLayout =
     column().apply {
         gravity = Gravity.CENTER
@@ -191,7 +173,6 @@ fun Context.emptyState(glyph: String, title: String, hint: String = ""): LinearL
         }
     }
 
-/** 提示条：左侧一条彩色竖线 + 说明文字。 */
 fun Context.note(value: CharSequence, color: Int = Tokens.WARN, tint: Int = Tokens.WARN_SOFT): LinearLayout =
     row().apply {
         setPadding(dp(14), dp(11), dp(14), dp(11))
@@ -201,14 +182,12 @@ fun Context.note(value: CharSequence, color: Int = Tokens.WARN, tint: Int = Toke
         addView(text(value, Tokens.T_SUB, Tokens.INK).apply { setLineSpacing(dpF(3f), 1f) }, lp(0, WRAP, 1f))
     }
 
-/** 分组标题（卡片外的灰色小字）。 */
 fun Context.sectionLabel(value: CharSequence): TextView =
     text(value, Tokens.T_SECTION, Tokens.INK_DIM, bold = true).apply {
         setPadding(dp(4), dp(18), dp(4), dp(8))
         layoutParams = lp(MATCH, WRAP)
     }
 
-/** 卡片：白底圆角 + 内边距，子 View 直接 add 进来。 */
 fun Context.card(pad: Int = 15): LinearLayout =
     column().apply {
         setPadding(dp(16), dp(pad), dp(16), dp(pad))
@@ -216,7 +195,6 @@ fun Context.card(pad: Int = 15): LinearLayout =
         layoutParams = lp(MATCH, WRAP, top = 12)
     }
 
-/** 卡片里的一行：左图标 + 主/副两行字 + 右侧附加。 */
 fun Context.settingRow(
     glyph: String,
     title: CharSequence,

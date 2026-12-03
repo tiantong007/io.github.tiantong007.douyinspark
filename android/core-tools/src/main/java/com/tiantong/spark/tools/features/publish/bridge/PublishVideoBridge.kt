@@ -8,14 +8,8 @@ import org.json.JSONObject
 import java.util.LinkedHashMap
 import java.util.UUID
 
-/**
- * 视频发布桥：本地视频 → 上传拿 videoId/封面 → 完整视频参数骨架 → 发送。
- *
- * 骨架取自真实视频发布的静态常量（保留全部，会话态/埋点字段不内置）；媒体字段
- * 替换成新上传的视频，文案/配乐/动态标记按调用方给的替换。
- */
 object PublishVideoBridge {
-    /** 视频分片类型 */
+
     private const val CLIP_TYPE_VIDEO = 4
 
     fun publishJson(
@@ -68,7 +62,6 @@ object PublishVideoBridge {
         PublishFieldKit.applyMusic(fields, musicId)
     }
 
-    /** 视频分片数据（单片段：视频号 + 封面 + 宽高）。 */
     private fun buildClipData(video: UploadedVideo): String =
         JSONObject()
             .put(

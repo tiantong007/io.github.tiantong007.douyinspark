@@ -25,7 +25,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** devtool 静态定位工具注册：基于 DexKit 搜类 / 搜方法 / 搜字段 / 找 caller / 打印结构。 */
 internal fun Server.registerDevtoolSearchTools() {
     addDouMcpTool(
         name = "dexKitInfo",

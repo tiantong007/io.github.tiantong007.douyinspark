@@ -14,22 +14,9 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * IM 能力桥：会话列表 + 火花（亲密度火焰）信息。
- *
- * 实例链（全部未混淆语义方法）：
- * `SDKManager.INSTANCE.getImSdkClient().getIIMSdkModelService().getConversationListModel()`
- * → `getAllConversationSync()` 返回全部会话。
- *
- * 会话对象同样是语义 getter（getConversationId / getCoreInfo / getUnreadCount / …），
- * 直接调用。火花数据源（逆向确认）：会话 coreInfo.ext 里的
- * `a:consecutive_chat_data` JSON（flame_infos / effect_list / consecutive_relation_info），
- * 小火人则是 ext 里的 pet 相关键。
- */
 object ImBridge {
     private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
 
-    /** 会话 ext 里的火花数据键与小火人键（服务端协议字符串，语义稳定）。 */
     private const val EXT_KEY_SPARK = "a:consecutive_chat_data"
     private val EXT_KEYS_PET =
         listOf(
@@ -39,12 +26,6 @@ object ImBridge {
             "a:pet_v2_deploy_status",
         )
 
-    /**
-     * 获取当前账号的会话列表（阻塞走网络/数据库，调用方负责后台线程）。
-     *
-     * @param limit 最多返回的会话数
-     * @param withSpark 是否附带火花/小火人状态
-     */
     fun getConversationsJson(
         limit: Int,
         withSpark: Boolean,
@@ -63,9 +44,7 @@ object ImBridge {
                 ?: return errorJson("会话列表读取失败")
 
         val ownerUid = currentUid()
-        // 对方资料（昵称/备注/头像/uid 校验）要先查用户仓库，单次最多等 3 秒。
-        // 以前是边遍历边查，22 个会话冷启动最坏就是 66 秒——外面的探测循环根本等不到。
-        // 现在先并发查完再组装；探测阶段（resolveUsers=false）干脆一个都不查。
+
         val users: Map<String, ImUserBridge.Info?> =
             if (resolveUsers) {
                 prefetchUsers(conversations, ownerUid, limit, isGroup)
@@ -77,7 +56,7 @@ object ImBridge {
         for (conv in conversations) {
             conv ?: continue
             if (result.length() >= limit) break
-            // 群/单聊先过滤：类型读取不涉及对方资料，不匹配的会话零成本跳过
+
             if (isGroup != null) {
                 val convIsGroup = conversationIsGroup(conv) ?: continue
                 if (convIsGroup != isGroup) continue
@@ -96,7 +75,6 @@ object ImBridge {
             .toString()
     }
 
-    /** SDKManager 语义链获取会话列表模型（宿主未就绪/链路变动时返回 null）。 */
     internal fun resolveConversationListModel(): Any? =
         runCatching {
             val sdkClass = Class.forName(SDK_MANAGER, false, HostRuntime.requireClassLoader())
@@ -106,21 +84,11 @@ object ImBridge {
             Reflect.getter(service, "getConversationListModel")
         }.getOrNull()
 
-    /** 单聊的对方 uid：成员列表里第一个非本人、非空、非 "0" 的 uid。 */
     private fun peerUidOf(
         memberIds: List<String>,
         ownerUid: String?,
     ): String = memberIds.firstOrNull { it != ownerUid && it.isNotBlank() && it != "0" } ?: ""
 
-    /**
-     * 并发把单聊会话的对方资料查出来。
-     *
-     * 串行查明智每个最多 3 秒（[ImUserBridge] 的 latch 超时），而会话可能有二十多个；
-     * 冷启动时 IM 刚起、用户仓库还在初始化，几乎每个都会走满超时。
-     * 这里用固定 6 路线程池并发查，最坏从「N×3 秒」压到「约 3 秒」。
-     *
-     * @return 查过的 uid → 资料（查不到也会放进 map，值为 null，避免组装时再查一次）
-     */
     private fun prefetchUsers(
         conversations: List<*>,
         ownerUid: String?,
@@ -148,7 +116,6 @@ object ImBridge {
         return ImUserBridge.prefetch(uids)
     }
 
-    /** 单个会话 → JSON（身份 + 状态 + 最后消息 + 火花）。 */
     private fun extractConversation(
         conv: Any,
         ownerUid: String?,
@@ -164,7 +131,6 @@ object ImBridge {
         val isGroup = (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
         json.put("isGroup", isGroup)
 
-        // 对方 UID（单聊）：成员列表第一个非本人 uid（模型上没有对方 ID 的直接访问器）
         if (!isGroup) {
             val memberIds =
                 (Reflect.getter(conv, "getMemberIds") as? List<*>)
@@ -172,13 +138,12 @@ object ImBridge {
                     .orEmpty()
             val peer = peerUidOf(memberIds, ownerUid)
             json.put("peerUid", peer)
-            // 成员只有本人：抖音的「我自己」会话，没有对方可查
+
             if (peer.isEmpty() && memberIds.isNotEmpty() && memberIds.all { it == ownerUid }) {
                 json.put("name", "我自己")
             }
         }
 
-        // 会话信息（名字/头像/置顶/免打扰/未读）。这里的名字只有群聊有值
         Reflect.getter(conv, "getCoreInfo")?.let { coreInfo ->
             (Reflect.getter(coreInfo, "getName") as? String)?.takeIf { it.isNotEmpty() }?.let {
                 json.put("name", it)
@@ -188,11 +153,9 @@ object ImBridge {
             }
         }
 
-        // 单聊的会话模型不存昵称/备注/头像：即便 coreInfo 里带了名字（可能只是旧昵称），
-        // 也要按对方 uid 去用户仓库查一次，否则备注和头像永远是空的。
         if (!isGroup && lookupUser) {
             json.optString("peerUid").takeIf { it.isNotBlank() }?.let { peer ->
-                // 预取表里有（哪怕是 null，表示查过没查到）就不再走一次网络
+
                 val user: ImUserBridge.Info? =
                     if (users.containsKey(peer)) users[peer] else ImUserBridge.resolve(peer)
                 user?.let { info ->
@@ -206,7 +169,6 @@ object ImBridge {
         (Reflect.getter(conv, "getMuted") as? Boolean)?.let { json.put("muted", it) }
         (Reflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
 
-        // 最后一条消息（时间 + 摘要文本）
         (Reflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
             json.put("lastMessageTime", formatTime(it.toLong() / 1000))
         }
@@ -215,7 +177,6 @@ object ImBridge {
             if (text != null) json.put("lastMessage", text)
         }
 
-        // 会话扩展（服务端 ext / 本地 localExt）
         mapToJson(Reflect.getter(conv, "getExt"))?.let { json.put("ext", it) }
         mapToJson(Reflect.getter(conv, "getLocalExt"))?.let { json.put("localExt", it) }
 
@@ -225,20 +186,6 @@ object ImBridge {
         return json
     }
 
-    /**
-     * 解析火花状态。
-     *
-     * 数据源：coreInfo.ext["a:consecutive_chat_data"]，形如
-     * `{expire_time, can_recover_days, flame_infos:[{start,end,state,days,real_days,level,text,
-     * simplify_text,recover_days,recover_need_days}...], biz_flame_infos:[{text:"可点亮"}...]}`。
-     *
-     * `flame_infos` 是一条**时间轴**，每段描述那段时间里火苗的状态，取「覆盖当前时刻」的那段：
-     * - `1`：今天已互动，火苗是亮的（今天不用再发）
-     * - `2`：今天还没互动，火苗变灰（今天必须发，否则进入待重燃）
-     * - `3`：待重燃（火苗已断），要靠连续互发 `recover_need_days` 天恢复，`recover_days` 是已恢复进度
-     *
-     * 没有 `flame_infos`（只有 `biz_flame_infos` 的「可点亮」引导）就是没有火苗。
-     */
     private fun extractSpark(conv: Any): JSONObject? {
         val coreInfo = Reflect.getter(conv, "getCoreInfo") ?: return null
         val ext = Reflect.getter(coreInfo, "getExt") as? Map<*, *> ?: return null
@@ -246,7 +193,7 @@ object ImBridge {
         val hasPetElf = EXT_KEYS_PET.any { ext[it]?.toString()?.isNotBlank() == true }
         val raw = ext[EXT_KEY_SPARK]?.toString()
         if (raw.isNullOrBlank()) {
-            // 无火花数据但有小火人
+
             if (!hasPetElf) return null
             return JSONObject().put("hasSpark", false).put("petElf", true)
         }
@@ -255,13 +202,12 @@ object ImBridge {
         val out = JSONObject()
         out.put("petElf", hasPetElf)
         out.put("relationType", root.optJSONObject("consecutive_relation_info")?.optString("type") ?: "")
-        // 原始负载（服务端协议串），宿主简报会原样带出来对照语义
+
         out.put("raw", raw)
 
         val nowSec = System.currentTimeMillis() / 1000
         val expireTime = root.optLong("expire_time")
-        // 只认时间轴上「真正覆盖当前时刻」的那一段；没有 flame_infos 或没有段覆盖 = 没有火花。
-        // expire_time 是服务端生成那一刻的缓存值，不是死亡时间，不能拿它判死。
+
         val current = root.optJSONArray("flame_infos")?.let { segmentAt(it, nowSec) }
         if (current == null) {
             out.put("hasSpark", false)
@@ -281,7 +227,7 @@ object ImBridge {
         val primaryText = current.optString("text")
         out.put("hasSpark", state >= 1)
         out.put("state", state)
-        // days / real_days 是火花年龄（170 天就是 170 天）；待重燃期间不会清零。
+
         out.put("days", current.optInt("real_days").takeIf { it > 0 } ?: current.optInt("days"))
         out.put("stateText", primaryText.ifBlank { current.optString("simplify_text") })
         out.put("level", current.optString("level"))
@@ -289,17 +235,16 @@ object ImBridge {
         out.put("end", current.optLong("end"))
         out.put("recoverDays", current.optInt("recover_days"))
         out.put("recoverNeedDays", current.optInt("recover_need_days", root.optInt("can_recover_days")))
-        // 抖音原生展示文案：当前段就是「N 天后消失」或天数 / 重燃进度，直接用它。
+
         out.put("flameText", primaryText)
-        // 到期提示只在当前段本身是「N 天后消失」时成立，不扫未来段（未来段会和今天的界面差一天）。
+
         out.put("expireText", if (primaryText.contains("消失")) primaryText else "")
         out.put("expireTime", expireTime)
-        // 今天还没互动（火苗灰 state=2 / 待重燃 state=3）就要发；今天已互动（state=1）今天不用再发。
+
         out.put("needsRenewal", state == 2 || state == 3)
         return out
     }
 
-    /** 时间轴上覆盖 [nowSec] 的那一段；都不覆盖时返回 null（不能瞎回退第一段）。 */
     private fun segmentAt(
         segments: JSONArray,
         nowSec: Long,
@@ -311,7 +256,6 @@ object ImBridge {
         return null
     }
 
-    /** Map<String,String> → JSON 对象（空返回 null）。 */
     private fun mapToJson(map: Any?): JSONObject? {
         val source = map as? Map<*, *> ?: return null
         val json = JSONObject()
@@ -340,14 +284,12 @@ object ImBridge {
     private fun formatTime(seconds: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
 
-    /** 会话群/单聊标记（仅读类型字段，不涉及对方资料） */
     private fun conversationIsGroup(conv: Any): Boolean? =
         runCatching {
             val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
             (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
         }.getOrNull()
 
-    /** 会话过滤：keyword 按名字/备注/会话ID 模糊；isGroup 精确匹配群/单聊 */
     private fun matchesConversation(
         json: JSONObject,
         keyword: String,
@@ -367,46 +309,26 @@ object ImBridge {
     private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }
 
-/**
- * IM 用户资料桥：会话模型不含昵称/备注，单聊只能按对方 uid 查。
- *
- * 链路（与宿主自己的取法一致，已实测验证）：
- * `IMUserRepository` 上 `(请求参数, Function1) -> IMUser` 的两参方法，结果可能直接返回、
- * 也可能走回调，两条路都要认；请求参数里 String 字段填 uid、枚举字段填查询场景
- * `CACHE_DB_NET`（缓存 → DB → 网络）。取回的用户用 `getUid()` 校验：uid 字段填错时请求会被
- * 忽略并返回「当前登录用户」，表现就是所有会话昵称都变成自己（历史事故）。
- */
 private object ImUserBridge {
     private const val REPO = "com.ss.android.ugc.aweme.im.sdk.core.IMUserRepository"
     private const val IM_USER = "com.ss.android.ugc.aweme.im.service.model.IMUser"
     private const val FUNCTION1 = "kotlin.jvm.functions.Function1"
 
-    /** 请求参数里承载 uid 的字段（实测优先试它，其余 String 字段作兜底）。 */
     private const val UID_FIELD = "LIZ"
 
-    /** 查询场景枚举常量名：缓存 → DB → 网络。 */
     private const val SCENE = "CACHE_DB_NET"
 
-    /** 回调等待上限（超时就算这个 uid 没取到，下次刷新再试）。 */
     private const val CALLBACK_TIMEOUT_SEC = 3L
 
-    /**
-     * 并发查对方资料的线程池。
-     *
-     * 6 路是折中：再多对 IM 用户仓库没有必要（缓存命中很快），还容易在冷启动时抢资源。
-     * 进程内复用一个池，避免每轮刷新都新建线程。
-     */
     private val userPool =
         java.util.concurrent.Executors.newFixedThreadPool(6) { runnable ->
             Thread(runnable, "spark-user").apply { isDaemon = true }
         }
 
-    /** 单个 uid 等待上限：比 [CALLBACK_TIMEOUT_SEC] 多一点余量。 */
     private const val USER_LOOKUP_TIMEOUT_MS = 6_000L
 
     private const val MAX_CACHE = 128
 
-    /** IMUser 上可能返回头像的访问器。 */
     private val AVATAR_GETTERS =
         listOf("getDisplayAvatar", "getAvatarThumb", "getAvatar", "getAvatarPreview", "getLocalAvatar")
 
@@ -416,7 +338,6 @@ private object ImUserBridge {
         val avatar: String,
     )
 
-    /** uid → 资料缓存（刷新快照会对每个会话各查一次，命中就不重复走网络）。 */
     private val cache =
         java.util.Collections.synchronizedMap(
             object : LinkedHashMap<String, Info>(64, 0.75f, true) {
@@ -436,7 +357,6 @@ private object ImUserBridge {
     @Volatile
     private var handles: Handles? = null
 
-    /** 链路不可用时置位，避免每个会话都重试一次反射。 */
     @Volatile
     private var broken = false
 
@@ -444,7 +364,7 @@ private object ImUserBridge {
         if (uid.isBlank()) return null
         cache[uid]?.let { return it }
         val h = handles() ?: return null
-        // uid 字段名被混淆过：按「先 UID_FIELD、再其余 String 字段」逐个试，每次都校验返回的 uid
+
         for (field in h.uidFields) {
             fetch(h, uid, field)?.let {
                 cache[uid] = it
@@ -454,11 +374,6 @@ private object ImUserBridge {
         return null
     }
 
-    /**
-     * 并发查一批 uid 的资料。
-     *
-     * @return uid → 资料；查不到的键也会在 map 里（值为 null），调用方据此避免重复查询。
-     */
     fun prefetch(uids: Collection<String>): Map<String, Info?> {
         if (uids.isEmpty()) return emptyMap()
         val map = LinkedHashMap<String, Info?>(uids.size)
@@ -471,7 +386,6 @@ private object ImUserBridge {
         return map
     }
 
-    /** 用指定 uid 字段查一次：候选方法 × 仓库实例 逐个组合试。 */
     private fun fetch(
         h: Handles,
         uid: String,
@@ -502,7 +416,6 @@ private object ImUserBridge {
         return null
     }
 
-    /** 调一次请求方法：返回值与回调结果两条路都认。 */
     private fun call(
         fetcher: Method,
         repository: Any,
@@ -525,7 +438,6 @@ private object ImUserBridge {
         return box[0]
     }
 
-    /** 取用户头像地址：返回头像对象时从 urlList 取第一个，字符串则容错抽第一个 http 链接。 */
     private fun avatarOf(user: Any): String {
         for (name in AVATAR_GETTERS) {
             val value = Reflect.getter(user, name) ?: continue
@@ -541,7 +453,6 @@ private object ImUserBridge {
         return ""
     }
 
-    /** 头像字段可能是 URL、JSON 数组或 {"url_list":[...]}，统一抽第一个 http 地址。 */
     private fun firstUrl(raw: String?): String {
         if (raw.isNullOrBlank() || raw == "null") return ""
         if (raw.startsWith("http")) return raw
@@ -576,7 +487,6 @@ private object ImUserBridge {
             }
         if (repositories.isEmpty()) error("IMUserRepository 实例获取失败")
 
-        // 请求方法：返回 IMUser、「(请求参数, Kotlin 回调)」两参
         val userClass = Class.forName(IM_USER, false, classLoader)
         val fetchers =
             repoClass.declaredMethods.filter {

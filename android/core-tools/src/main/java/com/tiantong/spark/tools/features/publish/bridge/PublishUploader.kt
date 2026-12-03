@@ -13,7 +13,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** 一条上传完成的视频（videoId 为 VOD 视频号，coverUri 为封面对象键）。 */
 data class UploadedVideo(
     val videoId: String,
     val coverUri: String,
@@ -21,7 +20,6 @@ data class UploadedVideo(
     val height: Int,
 )
 
-/** 一张上传完成的图片（uri 为对象存储里的对象键）。 */
 data class UploadedMedia(
     val uri: String,
     val width: Int,
@@ -29,15 +27,6 @@ data class UploadedMedia(
     val format: String,
 )
 
-/**
- * 发布素材上传器：走宿主自己的上传链路（与发作品时上传图片/视频完全相同）。
- *
- * 链路：发布上传凭证接口（参数为空 map）→ `UploadAuthKeyConfig` → 宿主上传器工厂建
- * `BDImageUploader` → 逐张上传，回调里拿对象键。凭证优先取宿主缓存，未命中再请求。
- *
- * 全部锚点只用未混淆类型/字段名（UploadAuthKeyConfig / BDImageUploader / mListener 等），
- * 混淆类名与字段一律运行时取，不写字面量。
- */
 object PublishUploader {
     private const val UPLOAD_AUTH_CONFIG = "com.ss.android.ugc.aweme.shortvideo.UploadAuthKeyConfig"
     private const val BD_IMAGE_UPLOADER = "com.ss.bduploader.BDImageUploader"
@@ -46,38 +35,26 @@ object PublishUploader {
     private const val BD_VIDEO_LISTENER = "com.ss.bduploader.BDVideoUploaderListener"
     private const val FUNCTION1 = "kotlin.jvm.functions.Function1"
 
-    /** 上传场景标记（宿主用它区分上传来源） */
     private const val SCENE_TAG = "ImageListUploader"
 
     private const val TIMEOUT_MS = 180_000L
     private const val AUTH_TIMEOUT_SEC = 30L
 
-    /** 上传回调：单张完成 */
     private const val NOTIFY_FILE_FINISHED = 6
 
-    /** 上传回调：全部完成 */
     private const val NOTIFY_ALL_FINISHED = 0
 
-    /** 上传回调：失败 */
     private const val NOTIFY_FAILED = 7
 
-    /** 视频上传回调：失败 */
     private const val VIDEO_NOTIFY_FAILED = 2
 
-    /** 视频上传回调：单条完成（结果里带 videoId/封面） */
     private const val VIDEO_NOTIFY_SINGLE_FINISHED = 8
 
-    /** 视频上传回调：上传结束（收尾） */
     private const val VIDEO_NOTIFY_END = 10
 
     @Volatile
     private var authConfig: Any? = null
 
-    /**
-     * 上传本地图片（阻塞，调用方负责后台线程）。
-     *
-     * @param paths 本地图片绝对路径
-     */
     fun uploadImages(paths: List<String>): List<UploadedMedia> {
         require(paths.isNotEmpty()) { "图片路径为空" }
 
@@ -114,11 +91,6 @@ object PublishUploader {
         }
     }
 
-    /**
-     * 上传本地视频（阻塞，调用方负责后台线程）。
-     *
-     * @param path 本地视频绝对路径
-     */
     fun uploadVideo(path: String): UploadedVideo {
         val config = authConfig() ?: throw IllegalStateException("上传凭证获取失败")
         val uploader = buildVideoUploader(config) ?: throw IllegalStateException("视频上传器创建失败")
@@ -158,7 +130,6 @@ object PublishUploader {
         }
     }
 
-    /** 视频上传回调：8 单条完成（带结果）、2 失败、0/10 收尾；单文件上传不一定发 0。 */
     private fun handleVideoNotify(
         args: Array<Any?>,
         result: Array<UploadedVideo?>,
@@ -179,7 +150,6 @@ object PublishUploader {
                 latch.countDown()
             }
 
-            // 全部完成/收尾：只在已拿到结果时放行，避免空 info 被当成成功
             NOTIFY_ALL_FINISHED, VIDEO_NOTIFY_END -> {
                 if (result[0] != null || error[0] != null) latch.countDown()
             }
@@ -193,7 +163,6 @@ object PublishUploader {
         }
     }
 
-    /** 宿主上传器工厂：静态方法（UploadAuthKeyConfig）→ BDVideoUploader。 */
     private fun buildVideoUploader(config: Any): Any? =
         DexKitSupport
             .resolveCached("publish_video_uploader_factory") { dexKit ->
@@ -211,14 +180,12 @@ object PublishUploader {
                     ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
             }?.invoke(null, config)
 
-    /** 视频宽高（宿主上传信息里的 Width/Height）。 */
     private fun parseMediaSize(mediaInfo: String?): Pair<Int, Int> =
         runCatching {
             val json = org.json.JSONObject(mediaInfo ?: "")
             json.optInt("Width") to json.optInt("Height")
         }.getOrDefault(0 to 0)
 
-    /** 上传凭证：优先读宿主缓存（宿主自行刷新失效），本地仅在宿主没有时请求一次兜底。 */
     private fun authConfig(): Any? {
         cachedAuthConfig()?.let {
             authConfig = it
@@ -237,12 +204,10 @@ object PublishUploader {
         }
     }
 
-    /** 上传失败时丢弃本地兜底凭证，下次重新向宿主取。 */
     private fun invalidateAuthConfig() {
         authConfig = null
     }
 
-    /** 宿主已缓存的凭证（持有者里类型为 [UPLOAD_AUTH_CONFIG] 的静态字段）。 */
     private fun cachedAuthConfig(): Any? {
         val holder = authHolderClass() ?: return null
         val configClass = ToolHostRuntime.hostClass(UPLOAD_AUTH_CONFIG)
@@ -254,7 +219,6 @@ object PublishUploader {
         return field.get(null)
     }
 
-    /** 主动请求凭证：调持有者里「两个 Function1 + boolean → void」的静态请求方法。 */
     private fun requestAuthConfig(): Any? {
         val holder = authHolderClass() ?: return null
         val request =
@@ -292,7 +256,6 @@ object PublishUploader {
         return result[0]
     }
 
-    /** 凭证持有者类：含类型为 [UPLOAD_AUTH_CONFIG] 的静态字段的那个类。 */
     private fun authHolderClass(): Class<*>? =
         DexKitSupport
             .resolveCached("publish_upload_auth_holder") { dexKit ->
@@ -310,7 +273,6 @@ object PublishUploader {
                     ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
             }?.declaringClass
 
-    /** 宿主上传器工厂：静态方法（imgConfig, uploadSettingConfig, String）→ BDImageUploader。 */
     private fun buildImageUploader(
         imgConfig: Any,
         settingConfig: Any,
@@ -331,7 +293,6 @@ object PublishUploader {
                     ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
             }?.invoke(null, imgConfig, settingConfig, SCENE_TAG)
 
-    /** 挂上传监听：单张完成取对象键，失败置标志。回调里按字段顺序取值，不写混淆字段名。 */
     private fun attachListener(
         uploader: Any,
         keys: Array<String?>,
@@ -344,7 +305,7 @@ object PublishUploader {
         val listenerClass = listenerField.type
         val listener =
             Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { proxy, method, args ->
-                // 按参数形状分派：三元组(int,long,info)为上传回调，单参数字为网络自检
+
                 if (args != null && args.size == 3 && args[0] is Number) {
                     runCatching { handleNotify(args, keys, latch, failed) }
                     null
@@ -373,7 +334,7 @@ object PublishUploader {
         when (code) {
             NOTIFY_FILE_FINISHED -> {
                 if (info == null) return
-                // 按类型取：对象键是字符串、文件下标是数字（不依赖字段声明顺序）
+
                 val values = orderedValues(info)
                 val key = values.firstOrNull { it is String && it.isNotBlank() } as? String
                 val index = (values.firstOrNull { it is Number } as? Number)?.toInt() ?: -1
@@ -446,7 +407,6 @@ object PublishUploader {
         while (latch.count > 0) latch.countDown()
     }
 
-    /** 图片像素尺寸（只解码边界，不加载位图）。 */
     private fun imageSize(path: String): Pair<Int, Int> {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, options)
@@ -456,7 +416,6 @@ object PublishUploader {
         return options.outWidth to options.outHeight
     }
 
-    /** 是否视频文件：按内容探测（能读到视频轨），不依赖扩展名。 */
     fun isVideoFile(path: String): Boolean =
         runCatching {
             val retriever = android.media.MediaMetadataRetriever()
@@ -468,7 +427,6 @@ object PublishUploader {
             }
         }.getOrDefault(false)
 
-    /** 视频时长（毫秒）。 */
     fun videoDurationMs(path: String): Long {
         val retriever = android.media.MediaMetadataRetriever()
         return try {
@@ -481,7 +439,6 @@ object PublishUploader {
         }
     }
 
-    /** 图片格式（取文件扩展名，统一成常见写法）。 */
     private fun formatOf(path: String): String =
         when (path.substringAfterLast('.', "").lowercase()) {
             "png" -> "png"

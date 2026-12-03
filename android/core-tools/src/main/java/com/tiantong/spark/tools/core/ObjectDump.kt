@@ -4,17 +4,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Collections
 
-/**
- * 对象字段 dump：浅层只取字符串与数值，深层递归展开对象/集合/数组/Map。
- *
- * 宿主对象图很深且常带环，深层展开有深度上限与访问环去重（这是防死循环，不是截断）；
- * 内容不截断，由调用方按需限制。
- */
 object ObjectDump {
-    /** 默认最大展开层数。 */
+
     const val DEFAULT_DEPTH = 16
 
-    /** 精简字段：只保留字符串与数值，空串跳过，复杂结构丢弃。 */
     fun shallow(obj: Any): JSONObject {
         val out = JSONObject()
         var currentClass: Class<*>? = obj.javaClass
@@ -40,11 +33,6 @@ object ObjectDump {
         return out
     }
 
-    /**
-     * 全量字段：递归展开对象 / 集合 / 数组 / Map，只滤空值。
-     *
-     * @param depth 最大展开层数（防递归过深）
-     */
     fun deep(
         obj: Any,
         depth: Int = DEFAULT_DEPTH,
@@ -104,7 +92,6 @@ object ObjectDump {
                 convertContainer(value, visited, depth)
             }
 
-            // 原生类型数组（byte[] / int[] 等）不是 Array<*>，单独处理，避免被当作无字段对象丢弃
             else -> {
                 if (value.javaClass.isArray) {
                     val length =
@@ -130,7 +117,6 @@ object ObjectDump {
             }
         }
 
-    /** 容器展开：同样受深度与访问环约束（自引用集合/数组/Map 不会无界递归）。 */
     private fun convertContainer(
         value: Any,
         visited: MutableSet<Any>,

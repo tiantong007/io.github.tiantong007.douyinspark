@@ -9,7 +9,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 互动域 MCP 工具注册：点赞作品、收藏作品。 */
 internal fun Server.registerInteractTools() {
     addDouMcpTool(
         name = "diggAweme",

@@ -10,14 +10,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-/**
- * 音乐搜索桥：按关键词搜配乐，返回可用于发布的音乐 ID。
- *
- * 走抖音搜索的通用请求方法（路径 + 参数 Map → Retrofit Call），命中音乐搜索接口，
- * 响应是原始 JSON，直接解析——不经过抖音的混淆模型。
- */
 object PublishMusicBridge {
-    /** 音乐搜索接口路径 */
+
     private const val MUSIC_SEARCH_PATH = "/aweme/v1/music/search/"
 
     fun searchJson(
@@ -51,7 +45,6 @@ object PublishMusicBridge {
         return parseResponse(body, cursor)
     }
 
-    /** 解析音乐搜索响应：顶层 music_info_list 数组，每项的 music 字段即音乐对象。 */
     private fun parseResponse(
         bodyText: String,
         cursor: Int,
@@ -73,7 +66,6 @@ object PublishMusicBridge {
         return out.toString()
     }
 
-    /** 音乐摘要：ID / 标题 / 作者 / 时长 / 是否原创 / 试听地址。 */
     private fun summarize(music: JSONObject): JSONObject {
         val out = JSONObject()
         out.put("id", music.optString("id_str").ifEmpty { music.optString("id") })
@@ -90,7 +82,6 @@ object PublishMusicBridge {
 
     private fun firstUrl(urlModel: JSONObject?): String? = urlModel?.optJSONArray("url_list")?.optString(0)?.takeIf { it.isNotEmpty() }
 
-    /** 生成搜索请求 ID（格式：yyyyMMddHHmmss + 16 位大写 hex）。 */
     private fun newRequestId(): String {
         val time = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
         val random =

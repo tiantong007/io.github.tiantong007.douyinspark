@@ -29,12 +29,6 @@ import com.tiantong.spark.app.ui.v2.theme.Tokens
 import java.util.UUID
 import com.tiantong.spark.app.ui.v2.comp.dpF
 
-/**
- * 模板页：内置的两条起点在上，自己的模板在下。
- *
- * 每张卡就是「一个模板 + 谁在用它 + 几个动作」。不做展开折叠，
- * 动作直接摆在卡片底部，点一下就发生。
- */
 class TemplatesScreen(private val shell: Shell) : PageView {
 
     private val ctx = shell.context
@@ -156,8 +150,6 @@ class TemplatesScreen(private val shell: Shell) : PageView {
             ctx.lp(MATCH, WRAP, top = 8),
         )
 
-        // 五个动作平铺：编辑 → 预览 → 克隆 → 重命名 → 删除（破坏性放最后）。
-        // 等宽，11.5sp 小字；删除用 danger 浅底，其余走中性灰或强调色。
         card.addView(
             ctx.row().apply {
                 addView(cardAction("编辑", Tokens.ACCENT, 0x14FE2C55) {
@@ -185,7 +177,6 @@ class TemplatesScreen(private val shell: Shell) : PageView {
         return card
     }
 
-    /** 模板卡底部的等宽小按钮：文字居中、单行，强调/危险色带同色描边。 */
     private fun cardAction(label: String, color: Int, tint: Int, onClick: () -> Unit): TextView =
         ctx.text(label, 11.5f, color, bold = true).apply {
             gravity = Gravity.CENTER
@@ -262,12 +253,6 @@ class TemplatesScreen(private val shell: Shell) : PageView {
         }
     }
 
-    /**
-     * 克隆到会话：多选。
-     *
-     * 原来这里是单选的 `pick()`，一个模板想铺给一批人得点十几次；改成勾选列表 +
-     * 全选 / 清空，一次写完。已经继承这个模板的会话预勾上，等于「再确认一遍」。
-     */
     private fun cloneTo(group: TemplateGroup) {
         val config = shell.state.config
         val targets = config.snapshots.filter { !it.isHidden }
@@ -276,7 +261,6 @@ class TemplatesScreen(private val shell: Shell) : PageView {
             return
         }
 
-        // 七档火花分组（全部 + 6 种状态），与首页状态标签一一对应
         val groups: List<Pair<String, (com.tiantong.spark.app.config.model.ConversationSnapshot) -> Boolean>> = listOf(
             "全部" to { _ -> true },
             "已燃" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.LIT },
@@ -301,7 +285,6 @@ class TemplatesScreen(private val shell: Shell) : PageView {
         var filterIdx = 0
         var current: List<com.tiantong.spark.app.config.model.ConversationSnapshot> = emptyList()
 
-        // 已经继承这个模板的预勾上（跨分组保留）
         targets.forEach { t ->
             if (config.conversation(t.conversationId)?.inheritFrom == group.id) picked.add(t.conversationId)
         }

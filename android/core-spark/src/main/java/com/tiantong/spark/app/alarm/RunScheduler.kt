@@ -2,26 +2,14 @@ package com.tiantong.spark.app.alarm
 
 import java.util.Calendar
 
-/**
- * 纯函数排程器：不读配置、不写存储、不排闹钟，只根据「今天跑了几轮」算出下一步。
- *
- * 把它从 [RetryPlanner] 里拆出来，是为了能在 JVM 单测里直接验证轮数/跨天行为，
- * 不用拉起 Android 的 ConfigStore / AlarmManager。
- */
 internal object RunScheduler {
-    /** 一轮补发的计划：下一轮序号、触发时刻（0/-1 表示不再排）、是否清掉 pending。 */
+
     data class RetryPlan(
         val nextRound: Int,
         val at: Long,
         val clearPending: Boolean,
     )
 
-    /**
-     * @param retryDay 配置里记录的补发日期（yyyy-MM-dd）
-     * @param today 今天（yyyy-MM-dd）
-     * @param retryRound 配置里记录的已跑轮数
-     * @param now 当前时间戳（毫秒），测试可注入
-     */
     fun planRetry(
         enabled: Boolean,
         maxRounds: Int,
@@ -42,7 +30,6 @@ internal object RunScheduler {
         return RetryPlan(nextRound, at, clearPending = false)
     }
 
-    /** 计算第 [round] 轮补发的时刻；跨越到明天或间隔非法返回 -1。 */
     fun nextAt(
         startHour: Int,
         startMinute: Int,

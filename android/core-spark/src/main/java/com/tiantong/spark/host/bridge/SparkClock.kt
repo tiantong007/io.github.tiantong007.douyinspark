@@ -34,18 +34,6 @@ import com.tiantong.spark.app.config.model.SandboxVar
 import com.tiantong.spark.app.script.TemplateVarPrelude
 import com.tiantong.spark.core.DouToastHelper
 
-/**
- * 自动续火花（运行在抖音进程内）。
- *
- * 流程：读配置 → 扫描会话 → 取「需要续」的 → 用模板脚本渲染文案 → 发送 → 记录当日已发。
- * 文案来源：该会话的模板内容；无则用默认模板；再无则用 [DEFAULT_SCRIPT]。
- */
-
-/**
- * 日期时间。每次调用都新建 [SimpleDateFormat] —— 原来是共享实例，
- * 多线程下（宿主进程里探测线程与发送线程同时在跑）会串日期。
- */
-
 internal fun dayKey(): String = dayKey(Date())
 
 internal fun dayKey(at: Date): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(at)

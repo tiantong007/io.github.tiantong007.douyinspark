@@ -13,15 +13,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * 工具层入口（B 版专用）：把 doumcp 的 MCP 服务接进本模块的统一 Xposed 入口。
- *
- * 由 `:app` 的 ModuleMain 在 full flavor 下调用；lite flavor 不依赖本模块，
- * 对应 ToolsBridge 是空实现。
- *
- * 只做三件事：绑定 Xposed 模块实例/进程名 → 宿主 Application attach 后启动 MCP 服务
- * → 热重载/停用时关停服务与动态 hook。
- */
 object ToolsEntry {
     @Volatile
     private var module: XposedModule? = null
@@ -53,7 +44,6 @@ object ToolsEntry {
             .onFailure { ToolModLog.e("工具层任务投递失败（线程池可能已关停）", it) }
     }
 
-    /** onModuleLoaded 阶段：绑定日志与宿主运行时。 */
     fun onModuleLoaded(m: XposedModule, processName: String) {
         module = m
         ToolModLog.bind(m)
@@ -61,7 +51,6 @@ object ToolsEntry {
         ToolHostRuntime.processName = processName
     }
 
-    /** onPackageReady 阶段：安装 Application.attach hook，attach 后启动 MCP 服务。 */
     fun onPackageReady(m: XposedModule, classLoader: ClassLoader) {
         if (!installed.compareAndSet(false, true)) return
         module = m
@@ -84,7 +73,6 @@ object ToolsEntry {
         startMcpServer(m, context)
     }
 
-    /** 热重载前/停用：先停 MCP 服务与动态 hook，再停自有线程。 */
     fun stop() {
         runCatching { McpServerHost.stop() }
         runCatching { WatchBridge.stop() }

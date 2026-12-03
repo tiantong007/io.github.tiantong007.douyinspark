@@ -7,15 +7,6 @@ import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * 用户作品列表桥：uid/secUid → 该账号的作品 / 喜欢 / 收藏列表（分页）。
- *
- * 请求构造逆向自用户主页数据源（全等证据）：
- * `API_URL_PREFIX_SI + /aweme/v1/aweme/post/`（作品）、`/aweme/v1/aweme/favorite/`（喜欢）、
- * `/aweme/v1/aweme/listcollection/`（收藏）；参数 sec_user_id（或 user_id）、max_cursor、count 等。
- * 网络走抖音自己的同步请求入口（带完整签名），响应是作品列表模型，
- * 数据在 getItems()，翻页游标 getCursor()、是否还有 getHasMore()。
- */
 object UserAwemeBridge {
     private const val API_CLASS = "com.ss.android.ugc.aweme.app.api.Api"
     private const val FEED_ITEM_LIST = "com.ss.android.ugc.aweme.feed.model.FeedItemList"
@@ -24,13 +15,6 @@ object UserAwemeBridge {
     private const val FAVORITE_PATH = "/aweme/v1/aweme/favorite/"
     private const val COLLECTION_PATH = "/aweme/v1/aweme/listcollection/"
 
-    /**
-     * 获取用户发布的作品列表（分页，阻塞走网络，调用方负责后台线程）。
-     *
-     * @param uidOrSecUid 用户 ID 或 secUid（自动识别）
-     * @param cursor 翻页游标（首页传 0，翻页传上页返回的 nextCursor）
-     * @param count 每页条数
-     */
     fun getUserAwemesJson(
         uidOrSecUid: String,
         cursor: Long,
@@ -45,14 +29,12 @@ object UserAwemeBridge {
         return feedListJson(url, keyword)
     }
 
-    /** 获取用户的「喜欢」列表（该账号点过赞的作品，分页）。 */
     fun getLikedAwemesJson(
         uidOrSecUid: String,
         cursor: Long,
         count: Int,
     ): String = listJson(FAVORITE_PATH, uidOrSecUid, cursor, count)
 
-    /** 获取用户的「收藏」列表（分页）。 */
     fun getCollectedAwemesJson(
         uidOrSecUid: String,
         cursor: Long,
@@ -94,7 +76,7 @@ object UserAwemeBridge {
         url: String,
         keyword: String,
     ): String {
-        // 同步请求入口：Api 类里静态方法，签名 (String url, Class, String, 回调容器)
+
         val apiClass = Class.forName(API_CLASS, false, ToolHostRuntime.requireClassLoader())
         val requestMethod =
             apiClass.declaredMethods.firstOrNull { method ->
@@ -136,7 +118,6 @@ object UserAwemeBridge {
 
     private fun profilePrefix(): String = ApiPrefix.get()
 
-    /** 作品摘要（字段是服务端协议名；desc 的 getter 被混淆，直接读字段）。 */
     private fun extractSummary(aweme: Any): JSONObject {
         val out = JSONObject()
         out.put("awemeId", ToolReflect.getter(aweme, "getAid")?.toString() ?: "")

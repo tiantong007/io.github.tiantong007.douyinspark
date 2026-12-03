@@ -34,13 +34,6 @@ import com.tiantong.spark.app.config.model.SandboxVar
 import com.tiantong.spark.app.script.TemplateVarPrelude
 import com.tiantong.spark.core.DouToastHelper
 
-/**
- * 自动续火花（运行在抖音进程内）。
- *
- * 流程：读配置 → 扫描会话 → 取「需要续」的 → 用模板脚本渲染文案 → 发送 → 记录当日已发。
- * 文案来源：该会话的模板内容；无则用默认模板；再无则用 [DEFAULT_SCRIPT]。
- */
-
 fun scriptFor(
     config: SparkConfig,
     conversationId: String,
@@ -50,8 +43,6 @@ fun scriptFor(
     if (body.isEmpty() && macros.isEmpty()) return ""
     return config.composeProgram(body, macros)
 }
-
-/** 脚本可见的沙盒环境：归属、已有数据、会话列表。 */
 
 internal fun sandboxEnv(
     context: Context,
@@ -68,12 +59,10 @@ internal fun sandboxEnv(
         templateInfo = templateInfoJson(config, conversationId),
         macroNames = macroNamesJson(config),
         info = infoJson(config, conversations, only, ignoreSentToday),
-        // 表情目录：从抖音自己的 keva 策略里读出当前下发的表情（没读到就是空数组，脚本只能按名字发硬编码的那个）
+
         emojis = HostEmojiCatalog.json(context),
         preview = false,
     )
-
-/** 宏 id → 名字（`ctx.macro.name` 用）。 */
 
 internal fun macroNamesJson(config: SparkConfig): String {
     val names = JSONObject()
@@ -81,24 +70,14 @@ internal fun macroNamesJson(config: SparkConfig): String {
     return names.toString()
 }
 
-/** 一个会话在本轮里的三种发送口径（供脚本筛选）。 */
-
 internal class SendFlags(
-    /** 自动一轮会不会发它（按抖音判定 / 手动归属，且今天还没发）。 */
+
     val auto: Boolean,
-    /** 手动一轮会不会发它（点名时只看点名，否则按候选；手动不受「今日已发」限制）。 */
+
     val manual: Boolean,
-    /** 本轮实际会不会发（当前是哪种轮次就按哪种口径）。 */
+
     val will: Boolean,
 )
-
-/**
- * 算出会话的三种发送口径。
- *
- * [only] 非空 = 手动点名发送；[ignoreSentToday] = 这一轮不看「今日已发」（手动发送就是）。
- * 自动轮的口径和 [runRenew] 的候选筛选保持一致：群聊只有手动移进「已选目标」才发、
- * 强制移出的不发、其余看抖音的 needsRenewal。
- */
 
 internal fun sendFlags(
     config: SparkConfig,
@@ -124,8 +103,6 @@ internal fun sendFlags(
     return SendFlags(auto, manual, will)
 }
 
-/** `ctx.system.getAllConversation()` 的返回值（字段少而稳定，不把原始负载带进脚本）。 */
-
 internal fun conversationsJson(
     config: SparkConfig,
     conversations: org.json.JSONArray,
@@ -150,7 +127,7 @@ internal fun conversationsJson(
                 .put("name", displayName(item))
                 .put("remark", item.optString("remarkName"))
                 .put("peerUid", item.optString("peerUid"))
-                // 标签功能已移除；保留空数组键，老脚本读 item.tags 不会拿到 undefined
+
                 .put("tags", JSONArray())
                 .put("days", spark?.optInt("days") ?: 0)
                 .put("state", spark?.optInt("state", -1) ?: -1)
@@ -166,8 +143,6 @@ internal fun conversationsJson(
     return array.toString()
 }
 
-/** 这个会话要跑的宏名下的挂载目标（按宏名去重）。 */
-
 internal fun mountTargetsJson(
     config: SparkConfig,
     conversationId: String,
@@ -180,8 +155,6 @@ internal fun mountTargetsJson(
     }
     return org.json.JSONArray(targets.toList()).toString()
 }
-
-/** 按 id 取信息的三张表：会话 / 模板 / 宏。 */
 
 internal fun infoJson(
     config: SparkConfig,
@@ -221,7 +194,7 @@ internal fun infoJson(
                 .put("name", displayName(item))
                 .put("remark", item.optString("remarkName"))
                 .put("peerUid", item.optString("peerUid"))
-                // 标签功能已移除；保留空数组键，老脚本读 item.tags 不会拿到 undefined
+
                 .put("tags", JSONArray())
                 .put("days", spark?.optInt("days") ?: 0)
                 .put("state", spark?.optInt("state", -1) ?: -1)
@@ -283,8 +256,6 @@ internal fun infoJson(
         .toString()
 }
 
-/** 模板信息：当前模板 id、父模板 id、父模板的派生列表。 */
-
 internal fun templateInfoJson(
     config: SparkConfig,
     conversationId: String,
@@ -310,8 +281,6 @@ internal fun templateInfoJson(
         .toString()
 }
 
-/** `ctx.template.template`：当前生效的模板名（空白模板就是「空白模板」）。 */
-
 internal fun templateNameOf(
     config: SparkConfig,
     conversationId: String,
@@ -320,14 +289,10 @@ internal fun templateNameOf(
     return parent ?: BuiltinTemplates.BLANK.name
 }
 
-/** `ctx.template.parent_template`：父模板名（两层结构下一般为空）。 */
-
 internal fun parentTemplateNameOf(
     config: SparkConfig,
     conversationId: String,
 ): String = config.conversation(conversationId)?.inheritFrom?.let { config.templateName(it) }?.let { "" } ?: ""
-
-/** 把脚本改动写回配置（沙盒变量 + 宏挂载）。 */
 
 internal fun applyScriptMutations(
     context: Context,
@@ -337,8 +302,7 @@ internal fun applyScriptMutations(
     macroOps: List<SparkScriptEngine.MacroOp>,
 ) {
     if (writes.isEmpty() && deletes.isEmpty() && macroOps.isEmpty()) return
-    // 重新读一次：这一轮里 markSent 已经改过配置，
-    // 拿跑步时的快照写回会把「今日已发」覆盖掉
+
     val latest = ConfigClient.read(context) ?: config
     val sandbox = latest.sandbox.toMutableList()
     writes.forEach { write ->
@@ -353,7 +317,7 @@ internal fun applyScriptMutations(
             val macro = macros[index]
             val applies = macro.appliesTo.toMutableSet()
             val only = macro.templateOnly.toMutableSet()
-            // 目标是模板时：传播 → appliesTo，仅模板 → templateOnly；两边互斥
+
             val isTemplate = op.targetId.isNotBlank() && !op.targetId.contains(":")
             when (op.kind) {
                 "mount" -> if (isTemplate && !op.inherit) {
@@ -380,13 +344,6 @@ internal fun applyScriptMutations(
     }
 }
 
-/**
- * 触发脚本注册的会话结果回调，并把回调里改的沙盒 / 宏挂载并进这一轮统一落盘。
- *
- * @param result [SparkScriptEngine.SEND_SUCCEED] / [SparkScriptEngine.SEND_SKIPPED] / [SparkScriptEngine.SEND_FAILED]
- * @param reason 具体原因（成功时为空串）
- */
-
 internal fun fireResultCallbacks(
     callbacks: List<Function>,
     conversationId: String,
@@ -406,21 +363,6 @@ internal fun fireResultCallbacks(
     macroOps += extra.macroOps.map { op -> if (op.targetId.isBlank()) op.copy(targetId = conversationId) else op }
 }
 
-/**
- * 把当前会话列表写入快照（供管理界面展示）。
- *
- * 空扫描结果不写：冷启动时 IM 还没加载完会先给空列表，此时写入没有意义，
- * 也让调用方的重试（[pushSnapshotToModule]、[scheduleOnAppStart]）继续等。
- * 非空结果由 App 侧 [SparkConfig.mergeSnapshots] 合并进已有快照
- * （IM 是分批吐会话的，一次扫描不能代表完整列表）。
- */
-/**
- * 表情名 → content JSON。
- *
- * 两级：先按抖音当前下发的目录（keva `strategy_config.sgv`）取**有效签名地址**，
- * 套我们抓包的全量字段；目录里没有（或解析失败）再退回硬编码的「续火花」。
- */
-
 internal fun emojiContentFor(context: Context, name: String): String? {
     val trimmed = name.trim()
     if (trimmed.isBlank()) return null
@@ -431,15 +373,6 @@ internal fun emojiContentFor(context: Context, name: String): String? {
     }
     return BuiltinEmojiCatalog.content(trimmed)
 }
-
-/**
- * 扫描会话并写快照。
- *
- * @param light 轻量模式：只取会话与火花，不查对方昵称/备注/头像。
- *   冷启动探测 IM 是否就绪时用它——全量模式每个单聊都要查一次用户仓库
- *   （单次最多 3 秒），22 个会话最坏 66 秒，探测循环根本等不到就绪。
- *   IM 一旦就绪立刻再跑一次全量，昵称与头像那时补上。
- */
 
 internal fun buildVariables(
     conversation: JSONObject,

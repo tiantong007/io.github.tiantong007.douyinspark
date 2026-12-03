@@ -7,24 +7,9 @@ import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * 云表情（小表情）目录桥。
- *
- * 数据源是宿主的小表情资源助手单例（未混淆类，含未混淆的加载接口）：
- * - 常驻目录：`getAllEmojiCount()` 取总数，`loadBaseEmoji(start, count)` 分页取全量，
- *   元素是表情模型（getText()=[显示名]）
- * - 限时活动表情：助手上唯一"无参返回列表"的方法（按签名定位，避免写混淆名），
- *   只包含当前处于活动时间窗口内的限定表情；窗口外的活动表情宿主已过滤，取不到
- */
 object ImEmojiBridge {
     private const val EMOJI_HELPER = "com.ss.android.ugc.aweme.emoji.smallemoji.utils.EmojiResHelper"
 
-    /**
-     * 拉取表情目录。
-     *
-     * @param keyword 按表情名过滤（匹配 [名] 或 名，不区分大小写，为空返回全部）
-     * @param includeHidden 是否附带限时活动表情（默认 false，只返回常驻目录）
-     */
     fun getEmojisJson(
         keyword: String?,
         includeHidden: Boolean,
@@ -68,7 +53,7 @@ object ImEmojiBridge {
             for (e in all) {
                 e ?: continue
                 val text = textOf(e)
-                if (text.isEmpty()) continue // 尾部补位的空模型
+                if (text.isEmpty()) continue
                 val name = text.removeSurrounding("[", "]")
                 if (kw.isNotEmpty() &&
                     !name.contains(kw, ignoreCase = true) &&
@@ -85,7 +70,6 @@ object ImEmojiBridge {
                     .put("count", emojis.length())
                     .put("emojis", emojis)
 
-            // 限时活动表情（仅活动时间窗口内的可见；按"无参返回列表"签名定位）
             if (includeHidden) {
                 val limitedList =
                     helperClass.methods

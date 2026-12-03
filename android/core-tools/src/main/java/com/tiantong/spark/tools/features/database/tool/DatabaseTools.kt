@@ -10,7 +10,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 数据库相关 MCP 工具注册：直接 SQL 查询/执行抖音本地库。 */
 internal fun Server.registerDatabaseTools() {
     addDouMcpTool(
         name = "listDatabases",

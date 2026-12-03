@@ -17,12 +17,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import org.json.JSONArray
 
-/**
- * 发布（作品）相关 MCP 工具注册。
- *
- * 两个发布工具直接吃本地文件：图文（publishNote，图片/视频均可）与普通视频
- * （publishVideo）；配乐先经 searchMusic 搜 id。
- */
 internal fun Server.registerPublishTools() {
     addDouMcpTool(
         name = "publishNote",
@@ -102,7 +96,6 @@ internal fun Server.registerPublishTools() {
     }
 }
 
-/** 文件路径参数（JSON 数组，或内容是 JSON 数组的字符串）→ 路径列表。 */
 private fun parseFiles(element: kotlinx.serialization.json.JsonElement?): List<String> {
     val array =
         when (element) {
@@ -118,7 +111,6 @@ private fun parseFiles(element: kotlinx.serialization.json.JsonElement?): List<S
     return paths
 }
 
-/** mentions 参数（JSON 数组，或内容是 JSON 数组的字符串）→ 提及列表。 */
 private fun parseMentions(element: kotlinx.serialization.json.JsonElement?): List<PublishMention> {
     val array =
         when (element) {

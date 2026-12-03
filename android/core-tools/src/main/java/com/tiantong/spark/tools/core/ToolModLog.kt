@@ -3,16 +3,12 @@ package com.tiantong.spark.tools.core
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
 
-/**
- * 统一日志出口（libxposed 通道）：未 bind 前静默丢弃，不落系统 Log。
- */
 object ToolModLog {
     private const val TAG = "DouMCP"
 
     @Volatile
     private var xposed: XposedInterface? = null
 
-    /** 入口时机绑定（onModuleLoaded 调用一次） */
     fun bind(module: XposedInterface) {
         xposed = module
     }

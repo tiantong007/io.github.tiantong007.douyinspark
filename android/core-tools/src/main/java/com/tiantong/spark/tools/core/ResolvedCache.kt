@@ -4,9 +4,6 @@ import android.content.Context
 import io.fastkv.FastKV
 import com.tiantong.spark.tools.BuildConfig
 
-/**
- * DexKit 定位结果的持久化缓存（FastKV），键按模块版本 + 宿主版本隔离。
- */
 object ResolvedCache {
     private const val STORE_NAME = "doumcp_resolved"
 
@@ -25,12 +22,6 @@ object ResolvedCache {
         key: String,
     ): String? = kv(context).getString(key, "")?.takeIf { it.isNotEmpty() }
 
-    /**
-     * 构造带版本的缓存键：任一版本变化后旧缓存自然失效。
-     *
-     * @param hostVersionCode 宿主版本号
-     * @param feature 功能名
-     */
     fun versionedKey(
         hostVersionCode: Long,
         feature: String,

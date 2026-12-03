@@ -6,17 +6,8 @@ import org.json.JSONObject
 import java.lang.reflect.Method
 import java.util.LinkedHashMap
 
-/**
- * 发布发送器：以宿主自身的发布链路把一份完整表单发送出去。
- *
- * 收口方法与真实发布走同一条通道，公共参数与请求签名由宿主网络层照常补齐。
- */
 object PublishReplayBridge {
-    /**
-     * 发送一份完整表单。
-     *
-     * 收口方法为实例方法时现场构造收口对象，静态方法则直接调用。
-     */
+
     fun sendJson(
         caller: Method,
         fields: LinkedHashMap<String, String>,
@@ -44,7 +35,6 @@ object PublishReplayBridge {
         val httpCode = (ToolReflect.invoke(response, "code") as? Number)?.toInt()
         val body = ToolReflect.invoke(response, "body") ?: return errorJson("发布无响应体（http=$httpCode）")
 
-        // 成功必须同时满足：响应体带 status_code 且为 0、返回作品 id 非空
         val statusField = ToolReflect.field(body, "status_code")
         if (statusField == null) return errorJson("发布响应缺少 status_code（可能未真正发布）")
         val statusCode = (statusField as? Number)?.toInt() ?: -1
@@ -54,7 +44,7 @@ object PublishReplayBridge {
         }
 
         val aweme = ToolReflect.field(body, "aweme")
-        // 作品 id 取 getter 或字段，再转字符串（不同版本字段类型不一致）
+
         val awemeId =
             aweme
                 ?.let { holder -> (ToolReflect.getter(holder, "getAid") ?: ToolReflect.field(holder, "aid"))?.toString() }
@@ -72,7 +62,6 @@ object PublishReplayBridge {
         return result.toString()
     }
 
-    /** 服务端异常转错误信息：错误码 + 服务端人话提示（status_msg）。 */
     private fun serverErrorJson(t: Throwable): String = errorJson("发布失败：${ApiError.describe(t)}")
 
     private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()

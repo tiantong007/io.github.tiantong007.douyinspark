@@ -29,12 +29,6 @@ import com.tiantong.spark.app.ui.v2.comp.dp
 import com.tiantong.spark.app.ui.v2.comp.dpF
 import com.tiantong.spark.app.ui.v2.comp.shape
 
-/**
- * 按条预览：把脚本跑一遍，看看实际会发出几条消息、每条长什么样。
- *
- * 用真实引擎渲染，所以变量、宏、分段、表情的写法和发送时完全一致；
- * 只是不真的发出去（沙箱标记 preview=true，写操作与回调都被挡住）。
- */
 object PreviewSheet {
 
     fun open(
@@ -58,10 +52,6 @@ object PreviewSheet {
         }
     }
 
-    /**
-     * 内联预览：把预览块直接铺进已有的容器（编辑弹层里用），不另开一层弹窗。
-     * 返回的 View 可以留着，下次点预览先移除它再重画。
-     */
     fun inline(
         context: android.content.Context,
         container: LinearLayout,

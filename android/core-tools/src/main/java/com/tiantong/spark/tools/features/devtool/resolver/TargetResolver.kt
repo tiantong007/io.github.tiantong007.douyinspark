@@ -6,16 +6,6 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
-/**
- * 目标定位器：把用户输入的类名 / 方法 / 字段定位成宿主里的 [Class] / [Method] / [Field]，
- * 并解析对象路径。
- *
- * 对象路径语法：`类全名 [ '#' 静态字段 ( '.' 字段 | '[' 下标 ']' )* ]`，
- * 例如 `com.x.Y#sInstance.user.id`、`com.x.Y#sList[0].name`。
- * 无 `#` 时表示类本身（静态上下文）。
- *
- * 所有工具只在当前进程（MCP 所在进程）生效；宿主子进程里的类在本进程不可见。
- */
 object TargetResolver {
     private val methodCache = java.util.concurrent.ConcurrentHashMap<Class<*>, List<Method>>()
     private val staticFieldCache = java.util.concurrent.ConcurrentHashMap<Class<*>, List<Field>>()
@@ -30,7 +20,6 @@ object TargetResolver {
         ) : Step()
     }
 
-    /** 按名加载宿主类（不触发类初始化）；支持描述符写法。 */
     fun loadClass(name: String): Class<*> {
         val normalized =
             if (name.startsWith("L") && name.endsWith(";")) {
@@ -53,7 +42,6 @@ object TargetResolver {
         }
     }
 
-    /** 按名与方法签名取方法（含继承链与接口）；无签名且重名时要求消歧。 */
     fun findMethod(
         clazz: Class<*>,
         name: String,
@@ -83,7 +71,6 @@ object TargetResolver {
         return matched.first().also { it.isAccessible = true }
     }
 
-    /** 取构造器（含继承无关，仅本类）；无签名且重载时要求消歧。 */
     fun findConstructor(
         clazz: Class<*>,
         paramTypes: List<String>? = null,
@@ -109,7 +96,6 @@ object TargetResolver {
         return matched.first().also { it.isAccessible = true }
     }
 
-    /** 按名取字段（含继承链与接口）。 */
     fun findField(
         clazz: Class<*>,
         name: String,
@@ -126,11 +112,6 @@ object TargetResolver {
         return null
     }
 
-    /**
-     * 解析对象路径，返回被测对象；路径只有类名时返回该 [Class]（静态上下文）。
-     *
-     * @throws IllegalStateException 类/字段不存在、下标越界、或中途为 null
-     */
     fun resolveHolder(path: String): Any {
         val hash = path.indexOf('#')
         val className = (if (hash >= 0) path.substring(0, hash) else path).trim()
@@ -222,10 +203,8 @@ object TargetResolver {
         return steps
     }
 
-    /** 类及其接口、父类的全部方法（结果缓存，宿主类不会重复反射）。 */
     fun methodsOf(clazz: Class<*>): List<Method> = methodCache.computeIfAbsent(clazz) { buildMethods(it) }
 
-    /** 类的静态字段（含继承链）；结果缓存。 */
     fun staticFieldsOf(clazz: Class<*>): List<Field> = staticFieldCache.computeIfAbsent(clazz) { buildStaticFields(it) }
 
     private fun buildMethods(clazz: Class<*>): List<Method> {
