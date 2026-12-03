@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""一致性检查：命名规范 / 版本锚点 / 工具目录 / 原型同步。
+
+用法： python tools/check_consistency.py
+返回码 0 = 全部通过；1 = 有错误。
+改完代码提交前跑一遍（可挂到 .git/hooks/pre-commit）。
+"""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+errors = []
+warns = []
+
+
+def err(msg):
+    errors.append(msg)
+
+
+def warn(msg):
+    warns.append(msg)
+
+
+# ── 1. package 与目录一致 ───────────────────────────────────────────
+def check_packages():
+    for src_root in (ROOT / "android/core-spark/src/main/java",
+                     ROOT / "android/core-tools/src/main/java",
+                     ROOT / "android/app/src/main/java",
+                     ROOT / "android/app/src/full/java",
+                     ROOT / "android/app/src/lite/java"):
+        if not src_root.exists():
+            continue
+        for f in src_root.rglob("*.kt"):
+            rel = f.relative_to(src_root)
+            expect = ".".join(rel.parent.parts)
+            text = f.read_text(encoding="utf-8")
+            m = re.search(r"^package\s+([\w.]+)", text, re.M)
+            if not m:
+                err(f"缺少 package：{f.relative_to(ROOT)}")
+                continue
+            pkg = m.group(1)
+            # 顶层文件包名必须等于目录；嵌套类文件允许包名是目录前缀
+            if pkg != expect:
+                err(f"包名与路径不一致：{f.relative_to(ROOT)}  package={pkg}")
+
+
+# ── 2. 类名 / 文件名一致 ───────────────────────────────────────────
+def check_class_names():
+    for src_root in (ROOT / "android/core-spark/src/main/java",
+                     ROOT / "android/core-tools/src/main/java",
+                     ROOT / "android/app/src/main/java"):
+        if not src_root.exists():
+            continue
+        for f in src_root.rglob("*.kt"):
+            stem = f.stem
+            if stem.startswith("_") or stem[0].islower() and "." not in stem:
+                pass
+            text = f.read_text(encoding="utf-8")
+            if re.search(rf"\b(class|object|interface|enum class)\s+{re.escape(stem)}\b", text):
+                continue
+            decls = re.findall(r"^(?:internal |private |public )?(?:data |sealed |abstract |open )*(?:class|object|interface)\s+\w+", text, re.M)
+            if len(decls) == 1:
+                warn(f"文件名与主类型不同名：{f.relative_to(ROOT)}")
+
+
+# ── 3. 禁用旧标识（源码里出现旧工程名/上游名） ────────────────────
+BANNED = ("yfishyon", "io.github.yfishyon", "com.worldmargin.autospark")
+ALLOW = {"NOTICE", "README.md", "LICENSE"}
+
+
+def check_banned():
+    for base in ("android", "tools"):
+        for f in (ROOT / base).rglob("*"):
+            if not f.is_file() or f.suffix not in {".kt", ".kts", ".java", ".xml", ".py"}:
+                continue
+            if f.name in ALLOW or f.resolve() == Path(__file__).resolve():
+                continue
+            text = f.read_text(encoding="utf-8", errors="ignore")
+            for bad in BANNED:
+                if bad in text:
+                    # AndroidManifest 的兼容 action 属于有意保留
+                    if bad == "com.worldmargin.autospark" and f.name == "AndroidManifest.xml":
+                        continue
+                    err(f"源码出现旧标识 {bad}：{f.relative_to(ROOT)}")
+
+
+# ── 3b. 跨模块同名类型（提示，不阻断） ──────────────────────────
+def check_duplicate_types():
+    seen = {}
+    roots = [ROOT / "android/core-spark/src/main/java",
+             ROOT / "android/core-tools/src/main/java",
+             ROOT / "android/app/src/main/java"]
+    for src_root in roots:
+        if not src_root.exists():
+            continue
+        for f in src_root.rglob("*.kt"):
+            text = f.read_text(encoding="utf-8", errors="ignore")
+            pkg = re.search(r"^package\s+([\w.]+)", text, re.M)
+            for m in re.finditer(r"^(?:internal |private |public )?(?:data |sealed |abstract |open )*(?:class|object|interface)\s+(\w+)", text, re.M):
+                name = m.group(1)
+                pkgname = pkg.group(1) if pkg else "?"
+                seen.setdefault(name, []).append(pkgname)
+    allow = {"R", "BuildConfig"}
+    for name, pkgs in seen.items():
+        if name in allow:
+            continue
+        uniq = sorted(set(pkgs))
+        if len(uniq) > 1:
+            warn(f"跨模块同名类型 {name}：{', '.join(uniq)}")
+
+
+# ── 4. 版本锚点同步 ────────────────────────────────────────────────
+def check_versions():
+    gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+    vc = re.search(r"versionCode\s*=\s*(\d+)", gradle)
+    vn = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
+    if not vc or not vn:
+        err("build.gradle.kts 读不到 versionCode/versionName")
+        return
+    vc, vn = vc.group(1), vn.group(1)
+    targets = {
+        "README.md": [vn if vn.startswith("v") else "v" + vn, vc],
+        "docs/ui/index.html": [vc],
+        "docs/ui/index-b.html": [vc],
+    }
+    for rel, needles in targets.items():
+        p = ROOT / rel
+        if not p.exists():
+            continue
+        text = p.read_text(encoding="utf-8", errors="ignore")
+        for n in needles:
+            if n not in text:
+                err(f"{rel} 缺少版本锚点 {n}（当前 v{vn}/{vc}）")
+
+
+# ── 5. 应用名 / 包名一致 ──────────────────────────────────────────
+def check_identity():
+    gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+    appid = re.search(r'applicationId\s*=\s*"([^"]+)"', gradle)
+    if not appid:
+        err("build.gradle.kts 读不到 applicationId")
+    else:
+        manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        if "${applicationId}" not in manifest and appid.group(1) not in manifest:
+            err("Manifest 未使用 applicationId 占位/值")
+
+
+# ── 6. 工具目录是否过期 ───────────────────────────────────────────
+def check_tools_catalog():
+    asset = ROOT / "android/app/src/main/assets/tools_catalog.json"
+    if not asset.exists():
+        err("缺少 tools_catalog.json（跑 tools/gen_tools_catalog.py）")
+        return
+    before = asset.read_text(encoding="utf-8")
+    subprocess.run([sys.executable, str(ROOT / "tools/gen_tools_catalog.py")],
+                   cwd=str(ROOT), capture_output=True)
+    after = asset.read_text(encoding="utf-8")
+    if before != after:
+        err("tools_catalog.json 已过期，请重跑 tools/gen_tools_catalog.py")
+
+
+# ── 7. 原型 A/B 同步 ─────────────────────────────────────────────
+def check_prototypes():
+    a = ROOT / "docs/ui/index.html"
+    b = ROOT / "docs/ui/index-b.html"
+    if not a.exists():
+        err("缺少 docs/ui/index.html")
+        return
+    ta = a.read_text(encoding="utf-8", errors="ignore")
+    if "toolsPage" in ta or "debugPage" in ta:
+        err("index.html（A 版）不应包含 toolsPage/debugPage")
+    if b.exists():
+        tb = b.read_text(encoding="utf-8", errors="ignore")
+        if "toolsPage" not in tb or "debugPage" not in tb:
+            err("index-b.html（B 版）缺少 toolsPage/debugPage")
+
+
+def main():
+    check_packages()
+    check_class_names()
+    check_banned()
+    check_duplicate_types()
+    check_versions()
+    check_identity()
+    check_tools_catalog()
+    check_prototypes()
+
+    for w in warns:
+        print("WARN ", w)
+    for e in errors:
+        print("ERROR", e)
+    if errors:
+        print(f"\n失败：{len(errors)} 个错误，{len(warns)} 个警告")
+        return 1
+    print(f"通过：0 错误，{len(warns)} 个警告")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

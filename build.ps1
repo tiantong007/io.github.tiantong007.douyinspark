@@ -1,8 +1,8 @@
 ﻿# build.ps1 — 一键：编译 → zipalign → 签名 → 输出到 release\
 #
 # 用法:
-#   .\build.ps1                    签 standalone 包 → release\douyinspark.apk
-#   .\build.ps1 -Flavor bridge     签 bridge 包    → release\douyinspark-bridge.apk
+#   .\build.ps1                    签 A 版(lite)  → release\douyinspark.apk
+#   .\build.ps1 -Flavor full       签 B 版(full)  → release\douyinspark-full.apk
 #
 # 工程无 native 库，只出一个通用 APK（不再按 ABI 分包）。
 # -Arm64Only 仅为兼容旧脚本保留，无实际作用。
@@ -21,8 +21,8 @@
 param(
     [switch]$Arm64Only,
     [switch]$SkipCheck,
-    [ValidateSet("standalone","bridge")]
-    [string]$Flavor = "standalone"
+    [ValidateSet("lite","full")]
+    [string]$Flavor = "lite"
 )
 
 $ErrorActionPreference = "Stop"
@@ -74,11 +74,11 @@ Pop-Location
 
 $outDir = "$root\android\app\build\outputs\apk\$Flavor\release"
 
-# 单包：splits 关闭后产物名不带 ABI，形如 app-standalone-release-unsigned.apk
+# 单包：splits 关闭后产物名不带 ABI，形如 app-lite-release-unsigned.apk
 $unsigned = "$outDir\app-$Flavor-release-unsigned.apk"
 if (-not (Test-Path $unsigned)) { throw "没找到产物：$unsigned" }
 $aligned = "$root\.tmp\aligned.apk"
-$signed  = if ($Flavor -eq "bridge") { "$root\release\douyinspark-bridge.apk" } else { "$root\release\douyinspark.apk" }
+$signed  = if ($Flavor -eq "full") { "$root\release\douyinspark-full.apk" } else { "$root\release\douyinspark.apk" }
 New-Item -ItemType Directory -Force "$root\.tmp" | Out-Null
 New-Item -ItemType Directory -Force "$root\release" | Out-Null
 

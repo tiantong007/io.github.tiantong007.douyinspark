@@ -26,3 +26,13 @@
 # Rhino 内部有一条 JSON 转换路径引用 java.beans.*（Android 上没有这些类），
 # R8 的 missing class 检查会因此中断构建；那条路径在 Android 上不会执行。
 -dontwarn java.beans.**
+
+# ---- :core-tools (doumcp MCP 工具层) ----
+-dontwarn java.lang.management.**
+-keep class com.tiantong.spark.tools.** { *; }
+-keep class io.ktor.** { *; }
+-keep class io.modelcontextprotocol.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-dontwarn io.ktor.**
+-dontwarn io.modelcontextprotocol.**
+-dontwarn kotlinx.coroutines.**

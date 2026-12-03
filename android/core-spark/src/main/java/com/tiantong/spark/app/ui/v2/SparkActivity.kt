@@ -38,6 +38,8 @@ import com.tiantong.spark.app.ui.v2.screen.DocsScreen
 import com.tiantong.spark.app.ui.v2.screen.HomeScreen
 import com.tiantong.spark.app.ui.v2.screen.SettingsScreen
 import com.tiantong.spark.app.ui.v2.screen.TemplatesScreen
+import com.tiantong.spark.app.ui.v2.screen.ToolsScreen
+import com.tiantong.spark.app.ui.v2.screen.DebugScreen
 import com.tiantong.spark.app.ui.v2.sheet.EditorSheet
 import com.tiantong.spark.app.ui.v2.state.AppState
 import com.tiantong.spark.app.ui.v2.theme.Tokens
@@ -87,6 +89,10 @@ class SparkActivity : Activity(), Shell {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ConfigContract.install(packageName)
+        Page.toolsVisible = runCatching {
+            packageManager.getApplicationInfo(packageName, android.content.pm.PackageManager.GET_META_DATA)
+                .metaData?.getBoolean("spark.bridge", false) == true
+        }.getOrDefault(false)
         enterEdgeToEdge()
         SelfCheck.runOnce(this)
         setContentView(buildRoot())
@@ -451,6 +457,8 @@ class SparkActivity : Activity(), Shell {
         Page.HOME -> HomeScreen(this)
         Page.TEMPLATES -> TemplatesScreen(this)
         Page.SETTINGS -> SettingsScreen(this)
+        Page.TOOLS -> ToolsScreen(this)
+        Page.DEBUG -> DebugScreen(this)
         Page.DOCS -> DocsScreen(this)
     }
 

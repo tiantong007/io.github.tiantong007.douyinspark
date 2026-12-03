@@ -48,16 +48,22 @@ android {
     //   standalone —— 只服务续火花，Provider 仅允许本模块 / 抖音 / root
     //   bridge     —— 额外允许 adb shell 与 AutoJs6 只读，供 dy.js 等外部脚本取数据
     // 两者 applicationId 相同，不能同时安装；按需选一个出包。
-    flavorDimensions += "bridge"
+    flavorDimensions += "edition"
     productFlavors {
-        create("standalone") {
-            dimension = "bridge"
+        // A 版：只续火花，给别人用，无工具层、无外部接口
+        create("lite") {
+            dimension = "edition"
             manifestPlaceholders["bridgeEnabled"] = "false"
+            manifestPlaceholders["appLabel"] = "抖音续火花cc"
+            buildConfigField("boolean", "HAS_TOOLS", "false")
         }
-        create("bridge") {
-            dimension = "bridge"
-            versionNameSuffix = "-bridge"
+        // B 版：自用全功能，带工具层 + 只读 Provider 接口
+        create("full") {
+            dimension = "edition"
+            versionNameSuffix = "-full"
             manifestPlaceholders["bridgeEnabled"] = "true"
+            manifestPlaceholders["appLabel"] = "抖音续火花cc·全功能"
+            buildConfigField("boolean", "HAS_TOOLS", "true")
         }
     }
 
@@ -107,6 +113,7 @@ android {
 
 dependencies {
     implementation(project(":core-spark"))
+    "fullImplementation"(project(":core-tools"))
     compileOnly(libs.libxposed.api)
 
 }

@@ -3,11 +3,18 @@ package com.tiantong.spark.app.ui.v2.nav
 import android.view.View
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 
-/** 主页面。抽屉按这个顺序排列，也决定返回栈的根。 */
+/**
+ * 主页面。抽屉按这个顺序排列，也决定返回栈的根。
+ *
+ * 工具台 / 调试两页只在 B 版（full，manifest `spark.bridge=true`）出现，
+ * 由 [toolsVisible] 控制；A 版（lite）拿到的是同一份枚举，但抽屉里看不到。
+ */
 enum class Page(val label: String, val glyph: String) {
     HOME("状态看板", Tokens.Icon.FIRE),
     TEMPLATES("模板", Tokens.Icon.TEMPLATE),
     SETTINGS("设置", Tokens.Icon.GEAR),
+    TOOLS("工具台", Tokens.Icon.SERVER),
+    DEBUG("调试", Tokens.Icon.GRAPH),
 
     /** 使用文档。不在抽屉主列表里，藏在下方的独立入口。 */
     DOCS("使用文档", Tokens.Icon.BOOK),
@@ -22,8 +29,20 @@ enum class Page(val label: String, val glyph: String) {
     val drawerLabel: String get() = if (this == HOME) "状态看板" else label
 
     companion object {
+        /**
+         * 是否显示工具台 / 调试。工程里只由 [com.tiantong.spark.app.ui.v2.SparkActivity]
+         * 在启动时按 manifest 的 `spark.bridge` 置位；A 版恒为 false。
+         */
+        @Volatile
+        var toolsVisible: Boolean = false
+
         /** 抽屉主列表里的页面（文档页走独立入口，不在这里）。 */
-        val main: List<Page> get() = entries.filter { it != DOCS }
+        val main: List<Page>
+            get() = entries.filter {
+                if (it == DOCS) return@filter false
+                if (it == TOOLS || it == DEBUG) return@filter toolsVisible
+                true
+            }
     }
 }
 

@@ -23,7 +23,7 @@
         android:description="@string/spark_description"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="@string/spark_name">
+        android:label="${appLabel}">
 
         <!-- 产品形态开关：standalone=false / bridge=true，由 app/build.gradle.kts 的 flavor 注入 -->
         <meta-data
@@ -42,6 +42,8 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.tiantong.spark.action.WAKE" />
+                <!-- 兼容老脚本：dy.js / dymcp 版一直写的是旧工程名下的 action，
+                     保留这个别名，改脚本前旧脚本也能唤醒本模块。 -->
             </intent-filter>
         </receiver>
 
@@ -74,7 +76,7 @@
             android:name="com.tiantong.spark.app.ui.v2.SparkActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:label="@string/spark_name"
+            android:label="${appLabel}"
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
