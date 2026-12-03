@@ -413,7 +413,7 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 **变量**：不再单独占一页。变量是**模板配置**——模板里写 `<名字>` + `<表达式>`，脚本里用 `${ctx.template.vars["名字"]}` 取；编辑器里的「变量」按钮只负责把路径插进光标处，内置路径都是 `ctx.builtin.*` / `ctx.io.*`，会话层同名覆盖模板层。
 
-**设置**：固定四张卡——续火花（总开关 / 定时唤醒 / 只在设定时间检查 / 检查范围 / 唤醒时间 / 启动方式 / 调度兜底 / 唤醒日志）→ 续火花规则（规则状态 / 续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 会话间随机间隔 / 连续失败上限 / 单条发送超时）→ 补发重试 → 任务收尾。上级开关关闭时，下级行保留可见但置灰不可点。顶部有概览卡（自动续火花状态 · 每天几点唤醒 · 调度兜底 · 只在设定时间）。
+**设置**：固定四张卡——续火花（总开关 / 定时唤醒 / 唤醒时间 / 唤醒权限 / 调度兜底 / 唤醒日志 / 只在设定时间检查 / 检查范围）→ 续火花规则（规则状态 / 续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 会话间随机间隔 / 连续失败上限 / 单条发送超时）→ 补发重试 → 任务收尾。上级开关关闭时，下级行保留可见但置灰不可点。顶部有概览卡（自动续火花状态 · 每天几点唤醒 · 调度兜底 · 只在设定时间）。
 
 **编辑弹层**：会话模式底部四个按钮——模板 / 表情 / 变量 / 预览（模板模式没有「模板」按钮）。表情点开是 21 个表情的网格，内容空就插整句、非空就插片段。保存时自动清掉零宽字符和中文引号。
 
@@ -927,12 +927,13 @@ function openWakeLog(){
     '<div class="row2" style="margin-top:14px"><button class="pri" onclick="closeDialog()">确定</button></div>');
 }
 const PERMS = [
-  {k:'exact',   t:'精确闹钟',    s:'到点准时叫醒；系统不给会明显不准甚至不触发', must:true},
-  {k:'auto',    t:'自启动/后台', s:'开机或清理后仍能拉起，国产 ROM 建议开', must:false},
-  {k:'battery', t:'电池不限制',  s:'不被省电策略冻结后台', must:false},
-  {k:'lock',    t:'锁定任务',    s:'在最近任务里锁定，防止被一键清理（按需开启）', must:false},
+  {k:'exact',   t:'精确闹钟',     s:'到点准时触发（Android 12+ 需授权）', must:true},
+  {k:'battery', t:'电池不限制',   s:'防止后台被省电策略冻结', must:false},
+  {k:'self',    t:'本应用自启动', s:'系统清理后台后仍能被闹钟叫醒', must:false},
+  {k:'douyin',  t:'抖音自启动',   s:'免 root 唤醒要靠系统把抖音进程拉起来', must:false},
 ];
 function permMissing(){ return PERMS.filter(function(p){ return !S.perm[p.k]; }); }
+function permSummary(){ var m = permMissing(); return m.length ? '还需：' + m.map(function(p){return p.t;}).join('、') : '已就绪'; }
 function permRow(){
   const miss = permMissing();
   if (!miss.length){
@@ -959,8 +960,9 @@ function permSheet(){
            : '<button class="mini primary" onclick="permGrant(\'' + p.k + '\')">去开启</button>') + '</div>';
   }).join('');
   dialog('<h4>定时唤醒相关权限</h4>' +
-    '<p style="margin:2px 0 12px;color:var(--dim);font-size:12.5px">下面这些按需自行开启，不开也能用，只是个别场景可能不够稳（精确闹钟不开会明显不准）。</p>' +
+    '<p style="margin:2px 0 12px;color:var(--dim);font-size:12.5px">为确保到点能唤醒，建议开启下面各项。点「去开启」跳到系统设置，开不开由你自己决定。</p>' +
     '<div class="pmlist">' + rows + '</div>' +
+    '<p style="margin:10px 2px 0;color:var(--dim);font-size:12px">抖音省电策略无法自动检测：到抖音「应用信息 → 省电策略」设为「无限制」，否则拉起后可能被立刻冻结。</p>' +
     '<div class="row2" style="margin-top:14px">' +
       '<button onclick="closeDialog()">取消</button>' +
       '<button class="pri" onclick="closeDialog()">确定</button>' +
@@ -1005,12 +1007,12 @@ function settings(){
   h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
   h += etrow('🔥', '自动续火花', '总开关，关掉后只能手动发', on, 'S.enabled=!S.enabled;render()', true);
   h += etrow('⏰', '定时唤醒', '开启后到点自动打开抖音，锁屏也能发', alarmOn, 'toggleAlarm()', on);
-  h += etrow('📅', '只在设定时间检查', '关掉就是每次打开抖音都检查一遍', at, 'S.checkAtAlarm=!S.checkAtAlarm;render()', on && alarmOn, 'sub1');
-  h += erow('⏱', '检查范围', '只在唤醒时间前 10 分钟到后 ' + (S.checkWindow||10) + ' 分钟内检查', (S.checkWindow||10) + ' 分钟', "editNum('检查范围（分钟）', S.checkWindow||10, 1, 720, function(v){S.checkWindow=v;render()})", on && alarmOn && at, 'sub2');
   h += erow('📅', '唤醒时间', '每天这个时间自动叫醒抖音', tstr, 'pickTime()', on && alarmOn, 'sub1');
-  h += erow('▶️', '启动方式', '自动=有 root 就拉起界面，没 root 才后台；root=只走 root；免root=只起后台进程', launchModeLabel(), 'pickLaunchMode()', on && alarmOn, 'sub1');
+  h += erow('🛡', '唤醒权限', permSummary(), '查看', 'permSheet()', on && alarmOn, 'sub1');
   h += erow('🛡', '调度兜底', '定时唤醒被系统清掉时，每 15 分钟自动补排一次', '正常', null, on && alarmOn, 'sub1');
   h += erow('📖', '唤醒日志', '共 ' + ws.n + ' 次 · 免 root ' + ws.preload + ' / root ' + ws.monkey + ' / 失败 ' + ws.fail, '查看', 'openWakeLog()', on && alarmOn, 'sub1');
+  h += etrow('📅', '只在设定时间检查', '关掉就是每次打开抖音都检查一遍', at, 'S.checkAtAlarm=!S.checkAtAlarm;render()', on && alarmOn, 'sub1');
+  h += erow('⏱', '检查范围', '只在唤醒时间前 10 分钟到后 ' + (S.checkWindow||10) + ' 分钟内检查', (S.checkWindow||10) + ' 分钟', "editNum('检查范围（分钟）', S.checkWindow||10, 1, 720, function(v){S.checkWindow=v;render()})", on && alarmOn && at, 'sub2');
   h += '</div>';
 
   h += secHead('续火花规则', '只决定哪些会话会被自动续，不改变抖音给出的真实状态；自动续火花关闭时整卡置灰、不生效。');
