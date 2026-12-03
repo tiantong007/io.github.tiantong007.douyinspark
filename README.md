@@ -21,7 +21,12 @@
 - [**原版 A · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)
 - [**MCP 版 B · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)
 
-[![A 版界面（网页原型，点击打开）](docs/ui/preview.png)](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)
+<p align="center">
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="docs/ui/preview-status.png" width="380" alt="状态看板"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="docs/ui/preview-settings.png" width="380" alt="设置页"></a>
+</p>
+
+<p align="center"><sub>左：状态看板 · 右：设置页（点击进入可点的网页原型）</sub></p>
 
 原型与原生 App 的同步规则见 [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md)。
 
