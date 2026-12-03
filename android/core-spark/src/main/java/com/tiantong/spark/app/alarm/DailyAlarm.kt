@@ -98,10 +98,10 @@ object DailyAlarm {
         lastLaunchError = null
         if (RootShell.hasRoot()) {
             RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let { return it }
-            lastLaunchError = "monkey 启动失败（抖音未安装或被系统拦截）"
-        } else {
-            lastLaunchError = "root 未授权"
+            lastLaunchError = "root 已授权，但启动失败（抖音未安装或被系统拦截）"
+            return LaunchMethod.FAILED
         }
+        lastLaunchError = "root 未授权"
         if (tryPreload(context)) return LaunchMethod.PRELOAD
         lastLaunchError = listOfNotNull(lastLaunchError, lastPreloadError).joinToString("；")
         return LaunchMethod.FAILED
