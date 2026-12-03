@@ -68,12 +68,14 @@ def check_class_names():
                 warn(f"文件名与主类型不同名：{f.relative_to(ROOT)}")
 
 
-# ── 3. 禁用旧标识（源码里出现旧工程名/上游名） ────────────────────
-BANNED = ("yfishyon", "io.github.yfishyon", "com.worldmargin.autospark")
+# ── 3. 旧命名空间残留（重命名后源码里不该再出现旧包路径） ──────────
+# 只针对包名/命名空间标识，不含品牌词：fork 换包名后旧路径必须清干净，
+# 否则打出来的包会自称是别人的模块。署名文件按许可要求保留，故放行。
+LEGACY = ("com.worldmargin.autospark", "io.github.yfishyon")
 ALLOW = {"NOTICE", "README.md", "LICENSE"}
 
 
-def check_banned():
+def check_legacy_ns():
     for base in ("android", "tools"):
         for f in (ROOT / base).rglob("*"):
             if not f.is_file() or f.suffix not in {".kt", ".kts", ".java", ".xml", ".py"}:
@@ -81,12 +83,9 @@ def check_banned():
             if f.name in ALLOW or f.resolve() == Path(__file__).resolve():
                 continue
             text = f.read_text(encoding="utf-8", errors="ignore")
-            for bad in BANNED:
-                if bad in text:
-                    # AndroidManifest 的兼容 action 属于有意保留
-                    if bad == "com.worldmargin.autospark" and f.name == "AndroidManifest.xml":
-                        continue
-                    err(f"源码出现旧标识 {bad}：{f.relative_to(ROOT)}")
+            for bad in LEGACY:
+                if bad in text.lower():
+                    err(f"源码出现旧包路径 {bad}：{f.relative_to(ROOT)}")
 
 
 # ── 3b. 跨模块同名类型（提示，不阻断） ──────────────────────────
@@ -95,7 +94,7 @@ def check_no_comments():
     r = subprocess.run([sys.executable, "tools/lint_comments.py", "--quiet"],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        fail("注释 lint 未通过：" + (r.stdout or "").strip())
+        err("注释 lint 未通过：" + (r.stdout or "").strip())
 
 
 def check_duplicate_types():
@@ -191,7 +190,7 @@ def check_prototypes():
 def main():
     check_packages()
     check_class_names()
-    check_banned()
+    check_legacy_ns()
     check_duplicate_types()
     check_versions()
     check_no_comments()

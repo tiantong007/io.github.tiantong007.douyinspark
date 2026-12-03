@@ -143,7 +143,7 @@ fun scheduleOnAppStart() {
                 com.tiantong.spark.core.DouToastHelper.show(context, "（抖音续火花cc：执行异常）")
             }
         },
-        "spark-autospark",
+        "spark-renew",
     ).apply { isDaemon = true }.start()
 }
 

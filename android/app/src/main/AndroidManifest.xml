@@ -42,8 +42,6 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.tiantong.spark.action.WAKE" />
-                <!-- 兼容老脚本：dy.js / dymcp 版一直写的是旧工程名下的 action，
-                     保留这个别名，改脚本前旧脚本也能唤醒本模块。 -->
             </intent-filter>
         </receiver>
 

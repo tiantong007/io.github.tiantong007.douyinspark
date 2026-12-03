@@ -71,7 +71,7 @@ python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 
 | 文档 | 内容 |
 |---|---|
-| [docs/接口契约.md](docs/接口契约.md) | Provider / REST / MCP / 工具清单 / dy.js 迁移 |
+| [docs/接口契约.md](docs/接口契约.md) | Provider / REST / MCP / 工具清单 |
 | [docs/工具目录.md](docs/工具目录.md) | 73 个工具（自动生成） |
 | [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md) | 原生与网页原型如何保持一致 |
 | [docs/Git与文档管理.md](docs/Git与文档管理.md) | 哪些进仓库、哪些只留本地 |
