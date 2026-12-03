@@ -8,7 +8,7 @@
 |---|---|
 | 源码 | `android/**/src/**`、`android/**/*.gradle.kts`、`android/gradle/libs.versions.toml`、`android/settings.gradle.kts`、`android/gradle.properties`、`android/app/proguard-base.pro` |
 | 构建脚本 | `build.ps1`、`tools/*.py`、`gradlew`/`gradlew.bat`/`gradle/wrapper/*` |
-| 公开文档 | `README.md`、`LICENSE`、`docs/接口契约.md`、`docs/工具目录.md`（自动生成、脱敏）、`docs/UI与原型同步规范.md`、`docs/Git与文档管理.md`、`docs/思考规则.md`、`docs/项目复盘-2026-12-03.md`、`docs/示例数据设计.md`、`docs/ui/状态徽章规则.md` |
+| 公开文档 | `README.md`、`LICENSE`、`docs/接口契约.md`、`docs/工具目录.md`（自动生成、脱敏）、`docs/UI与原型同步规范.md`、`docs/Git与文档管理.md`、`docs/ui/状态徽章规则.md` |
 | 原型 | `docs/ui/index.html`、`docs/ui/index-b.html`（脚本生成）、`docs/ui/emoji/*` |
 | 生成资产 | `android/app/src/main/assets/tools_catalog.json`（无隐私，供原生工具台读） |
 
@@ -19,10 +19,10 @@
 | 密钥 | `keystore/`、`*.keystore`、`*.jks`、`*.p12`、`keystore/local.env.ps1`、`keystore/signing.txt` | 签名口令 |
 | 构建产物 | `release/*.apk`、`*.idsig`、`android/**/build/`、`.gradle/`、`android/local.properties`、`.idea/` | 体积大、可重建 |
 | 隐私数据 | `.cfg*.json`（真机配置快照，含真实昵称/peerUid）、`docs/ui/local.html`（真机数据版原型）、真机截图 `s*.png`/`shot*.png`/`docs/ui/real-*.png` | 个人隐私 |
-| 内部笔记 | `.internal/开发手册.md`、`brainstorms/`（访谈与决策草稿，含真实昵称） | 开发内参 |
+| 内部笔记 | `.internal/开发手册.md`、`.internal/思考规则.md`、`brainstorms/`（访谈与决策草稿，含真实昵称） | 开发内参 |
 | 临时 | `.tmp/`、`*.log` | 临时 |
 
-> `brainstorms/` 已在 `.gitignore` 中，只留本地；需要长期保留的结论已并入 `docs/项目复盘-2026-12-03.md` 或 `docs/ui/状态徽章规则.md`。
+> `brainstorms/` 已在 `.gitignore` 中，只留本地；需要长期保留的结论已并入 `README.md`「已知限制」、ADR 或 `docs/ui/状态徽章规则.md`。
 
 ## 三、文档分层
 

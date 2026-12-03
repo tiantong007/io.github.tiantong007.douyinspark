@@ -71,9 +71,12 @@ python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 | [docs/工具目录.md](docs/工具目录.md) | 73 个工具（自动生成） |
 | [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md) | 原生与网页原型如何保持一致 |
 | [docs/Git与文档管理.md](docs/Git与文档管理.md) | 哪些进仓库、哪些只留本地 |
-| [docs/思考规则.md](docs/思考规则.md) | 项目思考规则与 L1/L2/L3 执行分级 |
-| [docs/项目复盘-2026-12-03.md](docs/项目复盘-2026-12-03.md) | 本轮全历史复盘、决策与 P0–P2 执行结果 |
 | [docs/ui/状态徽章规则.md](docs/ui/状态徽章规则.md) | 火花状态、徽章铁律、排序与续火花规则 |
+
+## 已知限制
+
+- 配置字段在 `SparkConfig`、`ConfigCodec`、`ConfigProvider` 三处同步；新增或删除字段时要一起改，否则 UI 与宿主可能读到不同的规则。
+- 原生设置页与网页原型是两套实现，只保证效果一致，不做长期强制同步；改 UI 时两边都要手动对齐。
 
 ## 许可
 

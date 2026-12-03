@@ -136,3 +136,9 @@
 - 下级行统一缩进：一级子项 16dp，二级子项 32dp（原型 `padding-left:16px` / `32px`）。
 - 子项必须紧跟上级行，中间不插其他设置项。
 - `settingRow` / `toggleRow` 新增 `enabled: Boolean = true`、`indent: Int = 0`；`switchChip` 新增 `enabled` 参数。原生与原型同名同义。
+
+## 八、示例数据
+
+- 原型示例数据的唯一来源是 `docs/ui/index.html` 的 `D.rows`，不另建清单文档。
+- 覆盖 5 种真实状态（已燃 / 待发 / 待互动 / 待重燃 / 无火花）× 火花天数段；名字用化名，不出现真实昵称。
+- 改完示例数据后跑 `python tools/make-self-ui.py` 重新生成 `docs/ui/index-b.html`。
