@@ -375,7 +375,7 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 - **自动续火花**：五档分类（全部 / 已燃 / 待互动 / 待发 / 无火花）；第二行另有一套发送名单（自动发送 / 不发送），决定「该续的时候谁会被自动续」，该发的自动发，也可以手动勾选发
 - **互动表情**：发抖音的火焰表情（`msgType=5`），不是文字；目录从抖音配置里读，当前 21 个
-- **定时唤醒**：每天到点拉起抖音发完再关掉，不亮屏、不解锁（优先免 root 预加载，失败自动回退 root；另有 15 分钟 JobScheduler 调度兜底）
+- **定时唤醒**：每天到点拉起抖音发完再关掉，不亮屏、不解锁（默认自动：root 优先，失败回退免 root 预加载；另有 15 分钟 JobScheduler 调度兜底）
 - **执行与补发**：任务跑完可「回到运行前的应用 / 关闭抖音 / 留在抖音」；运行期间可静音并自动恢复；对今天还没点亮的会话可按条数 / 间隔 / 轮数重复补发同一条
 - **模板**：内置 2 个，自定义支持继承（跟随父模板）和克隆（复制后独立）
 - **零联网**：不申请 `INTERNET`，头像和表情图都由抖音进程取好后推过来（表情图不打包进 APK，运行时从抖音下载并缓存到 `cache/emojis`；缓存就绪前预览先显示火焰图标兜底）
@@ -428,17 +428,17 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 **总开关只管自动轮，不拦手动点**。
 
-## 定时唤醒（优先免 root，回退 root）
+## 定时唤醒（root 优先，回退免 root）
 
 模块代码跑在抖音进程里，抖音不启动就没人干活。所以到点用 `AlarmManager` 把抖音拉起来：
 
 ```
-到点 → AlarmManager 叫醒模块 → 优先免 root：向抖音 preload provider 取 client 拉起主进程
-                              （不可达则回退 su -c monkey，不亮屏）
+到点 → AlarmManager 叫醒模块 → 优先 root：su -c monkey 直接拉起界面（不亮屏）
+                              （未授权或失败则回退抖音 preload provider 拉起后台进程）
      → 扫描 → 发送 → 写标记 → 模块检测到已发 → am force-stop 关掉抖音
 ```
 
-优先走免 root 的 `content://com.ss.android.ugc.aweme.depths.pre.load`（`acquireUnstableContentProviderClient` 会触发抖音主进程启动，不需要 su）；该 provider 不可达时自动回退 root + `monkey`（`monkey` 只接受 root / shell 身份，普通 App 执行会被 `Killed`）。另外登记一个 15 分钟周期的 JobScheduler 作调度兜底，只负责把一次性闹钟重新排上，绝不重复触发发送。
+先走 root + `monkey`（`monkey` 只接受 root / shell 身份，普通 App 执行会被 `Killed`）；未授权或启动失败时回退免 root 的 `content://com.ss.android.ugc.aweme.depths.pre.load`（`acquireUnstableContentProviderClient` 会触发抖音主进程启动，不需要 su）。另外登记一个 15 分钟周期的 JobScheduler 作调度兜底，只负责把一次性闹钟重新排上，绝不重复触发发送。
 
 申请 4 个权限：`SCHEDULE_EXACT_ALARM` `USE_EXACT_ALARM` `RECEIVE_BOOT_COMPLETED` `WAKE_LOCK`。没有 `INTERNET`、没有悬浮窗、没有存储权限。
 
@@ -922,7 +922,7 @@ function openWakeLog(){
     return '<div class="pmrow"><div class="pmmid"><div class="pmt">' + w.t + '</div></div><span class="tag ' + cls + '">' + WAKE_M[w.m] + '</span></div>';
   }).join('');
   dialog('<h4>唤醒日志</h4>' +
-    '<p style="margin:2px 0 12px;color:var(--dim);font-size:12.5px">共 ' + s.n + ' 次 · 免 root ' + s.preload + ' 次 / root+monkey ' + s.monkey + ' 次 / 失败 ' + s.fail + ' 次。免 root 用抖音 preload provider，失败才回退 root。</p>' +
+    '<p style="margin:2px 0 12px;color:var(--dim);font-size:12.5px">共 ' + s.n + ' 次 · 免 root ' + s.preload + ' 次 / root+monkey ' + s.monkey + ' 次 / 失败 ' + s.fail + ' 次。默认先走 root，失败才回退免 root provider。</p>' +
     '<div class="pmlist">' + rows + '</div>' +
     '<div class="row2" style="margin-top:14px"><button class="pri" onclick="closeDialog()">确定</button></div>');
 }
@@ -988,7 +988,6 @@ function etrow(emoji,t,s,on,fn,en,cls){
 function ruleDefault(){ return {state2:true,state3:true,minDays:0,state3MinDays:0,skipGroups:false,winS:'',winE:'',sendGapMin:0,sendGapMax:0,maxFail:2,timeout:15}; }
 function isDefaultRules(){ return JSON.stringify(S.rules)===JSON.stringify(ruleDefault()); }
 function resetRules(){ S.rules=ruleDefault(); render(); toast('续火花规则已恢复默认'); }
-function launchModeLabel(){ return S.launchMode==='root'?'root':(S.launchMode==='noroot'?'免root':'自动'); }
 function pickLaunchMode(){ var v=prompt('启动方式：auto（自动）/ root（仅 root）/ preload（仅免 root）', S.launchMode||'auto'); if(v===null)return; v=(''+v).trim().toLowerCase(); if(v==='noroot')v='preload'; if(v==='auto'||v==='root'||v==='preload'){ S.launchMode=v; render(); } }
 
 function settings(){
