@@ -250,11 +250,14 @@ fun Context.settingRow(
     color: Int = Tokens.INK,
     glyphColor: Int = Tokens.INK_DIM,
     emoji: String = "",
+    enabled: Boolean = true,
+    indent: Int = 0,
     onClick: (() -> Unit)? = null,
 ): LinearLayout =
     row().apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(4), dp(11), dp(4), dp(11))
+        alpha = if (enabled) 1f else 0.38f
+        setPadding(dp(4 + indent), dp(11), dp(4), dp(11))
         layoutParams = lp(MATCH, WRAP)
         if (emoji.isNotBlank()) {
             addView(emojiChip(emoji), lp(30, 30).also { it.rightMargin = dp(10) })
@@ -272,7 +275,7 @@ fun Context.settingRow(
             lp(0, WRAP, 1f),
         )
         if (value.isNotBlank()) addView(text(value, Tokens.T_SUB, Tokens.INK_DIM), lp(WRAP, WRAP).also { it.leftMargin = dp(8) })
-        if (onClick != null) {
+        if (onClick != null && enabled) {
             addView(icon(Tokens.Icon.CHEVRON, 14f, Tokens.INK_FAINT), lp(WRAP, WRAP).also { it.leftMargin = dp(6) })
             isClickable = true
             setOnClickListener { onClick() }

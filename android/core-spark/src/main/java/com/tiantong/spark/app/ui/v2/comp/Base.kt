@@ -154,9 +154,11 @@ fun Context.topRounded(color: Int, radiusDp: Int): GradientDrawable =
         cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
     }
 
-fun Context.switchChip(on: Boolean, onToggle: (Boolean) -> Unit): View =
+fun Context.switchChip(on: Boolean, onToggle: (Boolean) -> Unit, enabled: Boolean = true): View =
     FrameLayout(this).apply {
         layoutParams = lp(44, 26)
+        isEnabled = enabled
+        alpha = if (enabled) 1f else 0.6f
         background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dpF(13f)
@@ -181,6 +183,7 @@ fun Context.switchChip(on: Boolean, onToggle: (Boolean) -> Unit): View =
             knob.animate().translationX(if (value) dpF(18f) else 0f).setDuration(120L).start()
         }
         setOnClickListener {
+            if (!enabled) return@setOnClickListener
             checked = !checked
             paint(checked)
             onToggle(checked)

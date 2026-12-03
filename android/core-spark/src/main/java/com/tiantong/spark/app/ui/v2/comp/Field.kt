@@ -76,10 +76,13 @@ fun Context.toggleRow(
     glyph: String = "",
     glyphColor: Int = Tokens.INK_DIM,
     emoji: String = "",
+    enabled: Boolean = true,
+    indent: Int = 0,
     onChange: (Boolean) -> Unit,
 ): LinearLayout =
     row().apply {
-        setPadding(0, dp(10), 0, dp(10))
+        alpha = if (enabled) 1f else 0.38f
+        setPadding(dp(indent), dp(10), 0, dp(10))
         layoutParams = lp(MATCH, WRAP)
         gravity = android.view.Gravity.CENTER_VERTICAL
         if (emoji.isNotBlank()) {
@@ -97,7 +100,7 @@ fun Context.toggleRow(
             },
             lp(0, WRAP, 1f),
         )
-        addView(switchChip(checked, onChange), lp(44, 26, left = 8))
+        addView(switchChip(checked, onChange, enabled), lp(44, 26, left = 8))
     }
 
 fun Context.stepperRow(

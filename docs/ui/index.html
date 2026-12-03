@@ -144,6 +144,10 @@ font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.75;overflo
 .iconrow .st{font-size:13px;color:var(--dim);margin-top:3px}
 .iconrow .val{font-size:13px;color:var(--dim);margin-left:8px;flex:0 0 auto}
 .iconrow .ch{font-size:14px;color:var(--faint);margin-left:6px;flex:0 0 auto}
+.iconrow .em{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.iconrow.disabled{opacity:.38}
+.iconrow.sub1{padding-left:20px}
+.iconrow.sub2{padding-left:36px}
 .pickbar{display:flex;align-items:center;gap:10px;padding:0 4px 8px}
 .pickbar .hint{margin:0}
 .pickbar .mini{margin-left:auto}
@@ -401,15 +405,15 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 往下是**两行分段**：第一行火花五档（全部 / 已燃 / 待互动 / 待发 / 无火花），第二行发送名单两档（自动发送 N / 不发送 N）。两行互斥——点哪一行就按哪一行的口径看列表，再点一次同一档退出。
 
-每一行会话是两行结构：第一行名字 + 🔥火花天数（群聊多一个蓝色「群」徽章）；第二行「规则 / 固定发 / 固定不发」三态徽章 + 状态徽章（已燃 / 待互动 / 待发 / 重燃中 / 可点亮 / 无火花）+ 没文案时的「未配文案」+ 一句说明。行尾：看板档是勾选开关，名单档是「恢复规则 / 固定发 / 固定不发」按钮。
+每一行会话是两行结构：第一行名字 + 🔥火花天数（群聊多一个蓝色「群」徽章）；第二行「规则 / 固定发 / 固定不发」三态徽章 + 状态徽章（已燃 / 待互动 / 待发 / 重燃中 / 无火花）+ 没文案时的「未配文案」+ 一句说明。行尾：看板档是勾选开关，名单档是「恢复规则 / 固定发 / 固定不发」按钮。
 
 **自动发送名单**：只回答「总开关开着、今天该续的时候，谁会被自动续」，跟今天续没续过**完全无关**。有火花就默认在名单里（已燃只是今天续过了，明天照样续）；固定发让没火花的也每天发；固定不发永远不自动续，点「恢复规则」放回抖音判定。名单里没文案的人排在最前并标「未配文案」，自动发送会跳过。手动勾选发送不受名单影响。
 
-**模板**：内置两张 + 我的模板。每张卡底部平铺五个等宽按钮：**编辑 / 预览 / 克隆 / 重命名 / 删除**（删除是浅红，破坏性放最后），不再有「更多」二级菜单。克隆是**多选**：勾一批人一次写完，顶部按火花状态分**七档**（全部 / 已燃 / 重燃中 / 待互动 / 待发 / 可点亮 / 无火花）筛选，并有「全选 / 清空」和已选计数，已经继承这个模板的会预勾上并标「已继承」；主按钮跟着勾选数变，一个没勾时压暗成「先勾几个会话」。
+**模板**：内置两张 + 我的模板。每张卡底部平铺五个等宽按钮：**编辑 / 预览 / 克隆 / 重命名 / 删除**（删除是浅红，破坏性放最后），不再有「更多」二级菜单。克隆是**多选**：勾一批人一次写完，顶部按火花状态分**六档**（全部 / 已燃 / 重燃中 / 待互动 / 待发 / 无火花）筛选，并有「全选 / 清空」和已选计数，已经继承这个模板的会预勾上并标「已继承」；主按钮跟着勾选数变，一个没勾时压暗成「先勾几个会话」。
 
 **变量**：不再单独占一页。变量是**模板配置**——模板里写 `<名字>` + `<表达式>`，脚本里用 `${ctx.template.vars["名字"]}` 取；编辑器里的「变量」按钮只负责把路径插进光标处，内置路径都是 `ctx.builtin.*` / `ctx.io.*`，会话层同名覆盖模板层。
 
-**设置**：续火花分组下按执行顺序集中了自动续火花 → 定时唤醒（开关 / 只在设定时间检查 / 唤醒时间 / 权限检查 / 调度兜底 / 唤醒日志）→ 补发（开始时间 / 每次条数 / 间隔 / 最多轮数）→ 任务完成后与运行期间静音；另有数据与工具（运行日志 / 系统诊断）、关于（版本 / 许可与来源 / 源码 / 使用文档）。顶部有概览卡（自动续火花状态 · 每天几点唤醒 · 调度兜底 · 只在设定时间）。
+**设置**：固定四张卡——续火花（总开关 / 定时唤醒 / 只在设定时间检查 / 检查范围 / 唤醒时间 / 启动方式 / 调度兜底 / 唤醒日志）→ 续火花规则（规则状态 / 续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 会话间随机间隔 / 连续失败上限 / 单条发送超时）→ 补发重试 → 任务收尾。上级开关关闭时，下级行保留可见但置灰不可点。顶部有概览卡（自动续火花状态 · 每天几点唤醒 · 调度兜底 · 只在设定时间）。
 
 **编辑弹层**：会话模式底部四个按钮——模板 / 表情 / 变量 / 预览（模板模式没有「模板」按钮）。表情点开是 21 个表情的网格，内容空就插整句、非空就插片段。保存时自动清掉零宽字符和中文引号。
 
@@ -522,10 +526,10 @@ download:'\ueac2',import:'\ueac3',lock:'\uea75',more:'\uea7c',old:'\ueb28',clipp
 const ic = (k, sz, col) => '<span class="ic" style="font-size:' + (sz||15) + 'px' + (col ? ';color:' + col : '') + '">' + IC[k] + '</span>';
 
 const S = {page:'home', filter:0, pfilter:0, mstat:-1, picked:new Set(), enabled:D.enabled, checkAtAlarm:false,
-  alarm:[D.ah, D.am], alarmOn:true, perm:{exact:true, auto:false, battery:false, lock:false}, drawer:false, tpls:D.tpl.slice(), sheet:null, preview:null, gsec:{group:false, person:false}, afterRun:'restore', muteOn:true, retryOn:false, retryStart:22, retryRepeat:1, retryInterval:15, retryMax:3, rules:{state2:true, state3:true, minDays:0, state3MinDays:0, skipGroups:false, winS:'', winE:'', sendGapMin:0, sendGapMax:0, maxFail:2, timeout:15}};
+  alarm:[D.ah, D.am], alarmOn:true, perm:{exact:true, auto:false, battery:false, lock:false}, drawer:false, tpls:D.tpl.slice(), sheet:null, preview:null, gsec:{group:false, person:false}, afterRun:'restore', muteOn:true, retryOn:false, retryStart:22, retryRepeat:1, retryInterval:15, retryMax:3, launchMode:'auto', checkWindow:10, rules:{state2:true, state3:true, minDays:0, state3MinDays:0, skipGroups:false, winS:'', winE:'', sendGapMin:0, sendGapMax:0, maxFail:2, timeout:15}};
 
 const TITLES = {home:'状态看板', templates:'模板', settings:'设置', docs:'使用文档'};
-// 无火花：没有状态文本（还没建立火花），或状态是「可点亮」这类未点亮的
+// 无火花：没有 flame_infos / hasSpark=false；旧「可点亮」也统一显示为无火花
 // 状态口径全部来自真机快照字段：x=state(-1 无火/1 在燃/2 待回/3 重燃中)、rn=needsRenewal、hs=hasSpark
 // 显示口径：一律用真机真实状态（hs=hasSpark / x=state），任何设置都不改显示。
 // 「N 天后消失」的到期火花 ex 只作「续火花规则」的输入，不在徽章上另做文章。
@@ -544,15 +548,14 @@ const GROUP = [
   {k:'待发',  f:r => r.rn && !r.s},
   {k:'无火花', f:r => !hasFire(r)},
 ];
-// 克隆弹层七档分组：全部 + 已燃/重燃中/待互动/待发/可点亮/无火花
+// 克隆弹层六档分组：全部 + 已燃/重燃中/待互动/待发/无火花
 const CLONE_G = [
   {k:'全部',   f:() => true},
   {k:'已燃',   f:r => r.hs && r.x === 1},
   {k:'重燃中', f:r => r.hs && r.x === 3},
   {k:'待互动',   f:r => r.hs && r.x === 2 && r.s},
   {k:'待发',   f:r => r.hs && r.x === 2 && !r.s},
-  {k:'可点亮', f:r => !hasFire(r) && r.st === '可点亮'},
-  {k:'无火花', f:r => !hasFire(r) && r.st !== '可点亮'},
+  {k:'无火花', f:r => !hasFire(r)},
 ];
 const matches = r => S.mstat === 0 ? inList(r) : S.mstat === 1 ? !inList(r)
   : (GROUP[S.filter] ? GROUP[S.filter].f(r) : true);
@@ -681,10 +684,10 @@ function home(){
   h += '<div class="sublabel">说明</div><div class="card"><div class="hint">' +
     '<b>未配文案</b>：没写脚本、也没挂宏的会话（模板正文不参与判定），自动发送会跳过，主页手动勾选发送同样跳过。<br>' +
     '<b>规则</b>：只要还有火花（已燃 / 待互动 / 重燃中）就在名单里，每天自动续一次 —— 已燃只是今天续过了，明天照样续。<br>' +
-    '<b>续火花规则</b>：设置 → 续火花规则里可勾「续待发 / 续待重燃 / 点亮可点亮」、并限定火花天数、群聊、每日上限、发送时段。<b>它只决定谁被自动续，绝不改会话的真实状态和徽章</b>。<br>' +
+    '<b>续火花规则</b>：设置 → 续火花规则里可勾「续待发 / 续待重燃」、并限定待重燃门槛 / 火花最少天数 / 群聊 / 允许发送时段。<b>它只决定谁被自动续，绝不改会话的真实状态和徽章</b>。<br>' +
     '<b>固定发</b>：没火花也每天发 —— 想从头点亮没火花的人、或者已燃的大火花想额外兜底，都用这个。<br>' +
     '<b>固定不发</b>：永远不自动续，即使有火花、明天掉到待互动也不发；点「恢复规则」放回默认。<br>' +
-    '自动发送名单 = 已燃 / 待发（按规则） / 待重燃（按规则） / 可点亮（按规则） ∪ 固定发；跟今天发没发过无关，也不影响主页手动勾选发送。规则只改“发不发”，从不改写真实状态。' +
+    '自动发送名单 = 已燃 / 待发（按规则） / 待重燃（按规则） ∪ 固定发；跟今天发没发过无关，也不影响主页手动勾选发送。规则只改“发不发”，从不改写真实状态。' +
     '</div></div>';
   return h;
 }
@@ -704,7 +707,7 @@ function row(r, o){
   const sub = o.sub != null ? o.sub : subOf(r);
   const recov = r.x === 3 ? /(\d+)\s*\/\s*(\d+)/.exec(r.fl || '') : null;
   const tag = r.x === -1
-    ? (r.st === '可点亮' ? '<span class="tag light">可点亮</span>' : '<span class="tag none">无火花</span>')
+    ? '<span class="tag none">无火花</span>'
     : r.x === 3 ? (r.ex ? '<span class="tag vanish">' + r.ex + '</span>' : '<span class="tag recov">重燃中' + (recov ? ' ' + recov[1] + '/' + recov[2] : '') + '</span>')
     : r.x === 2 ? (r.s ? '<span class="tag wait">待互动</span>' : '<span class="tag wait">待发</span>')
     : '<span class="tag done">已燃</span>';
@@ -746,7 +749,7 @@ function cloneTpl(i){
   CLONE = { i: i, filter: 0, sel: new Set(D.rows.filter(r => r.tpl === i).map(r => r.id)) };
   drawClone();
 }
-// 克隆分组：七档（全部 + 已燃/重燃中/待互动/待发/可点亮/无火花）
+// 克隆分组：六档（全部 + 已燃/重燃中/待互动/待发/无火花）
 function cloneSet(){
   const g = CLONE_G[CLONE.filter];
   return D.rows.filter(g ? g.f : true);
@@ -859,7 +862,7 @@ const inList = r => wantsRenew(r);
 const AU = () => D.rows.filter(inList);
 const NOSEND = () => D.rows.filter(r => !inList(r));
 const hasScript = r => !!((BODY[r.id] || '').trim());
-const statusText = r => r.x === -1 ? (r.st === '可点亮' ? '可点亮' : '无火花')
+const statusText = r => r.x === -1 ? '无火花'
   : r.x === 3 ? (r.ex || '重燃中') : r.x === 2 ? '待互动' : '已燃';
 function setMem(id, v){
   if (v === 'auto') delete MS[id]; else MS[id] = v;
@@ -963,74 +966,97 @@ function permSheet(){
       '<button class="pri" onclick="closeDialog()">确定</button>' +
     '</div>');
 }
+function EMC(emoji){
+  var m={'🔥':'rgba(254,44,85,.10)','🧮':'rgba(254,44,85,.10)','⏰':'rgba(59,130,246,.10)','🕗':'rgba(59,130,246,.10)','ℹ️':'rgba(59,130,246,.10)','🔗':'rgba(59,130,246,.10)','📅':'rgba(18,184,134,.10)','🛡':'rgba(18,184,134,.10)','↩️':'rgba(18,184,134,.10)','▶️':'rgba(18,184,134,.10)','💧':'rgba(245,158,11,.12)','⏱':'rgba(245,158,11,.12)','⏳':'rgba(245,158,11,.12)','📤':'rgba(245,158,11,.12)','🔁':'rgba(245,158,11,.12)','🩹':'rgba(229,72,77,.10)','🔇':'rgba(229,72,77,.10)','⚠️':'rgba(229,72,77,.10)','⚙':'rgba(138,143,154,.12)','👥':'rgba(138,143,154,.12)','📖':'rgba(59,130,246,.10)','📘':'rgba(59,130,246,.10)','📜':'rgba(59,130,246,.10)','✉️':'rgba(59,130,246,.10)'};
+  return m[emoji]||'rgba(138,143,154,.12)';
+}
+function ech(emoji){ return '<span class="em" style="background:'+EMC(emoji)+'">'+emoji+'</span>'; }
+function erow(emoji,t,s,v,fn,en,cls){
+  var dis=en===false;
+  var attr=dis?'style="cursor:default"':(fn?'onclick="'+fn+'"':'style="cursor:default"');
+  return '<div class="iconrow'+(dis?' disabled':'')+(cls?' '+cls:'')+'" '+attr+'>'+ech(emoji)+'<div class="mid"><div class="tt">'+t+'</div>'+(s?'<div class="st">'+s+'</div>':'')+'</div>'+(v?'<span class="val">'+v+'</span>':'')+((!dis&&fn)?'<span class="ic ch">'+IC.chev+'</span>':'')+'</div>';
+}
+function etrow(emoji,t,s,on,fn,en,cls){
+  var dis=en===false;
+  var attr=dis?'style="pointer-events:none;opacity:.6"':'onclick="'+fn+'"';
+  return '<div class="iconrow'+(dis?' disabled':'')+(cls?' '+cls:'')+'">'+ech(emoji)+'<div class="mid"><div class="tt">'+t+'</div>'+(s?'<div class="st">'+s+'</div>':'')+'</div><div class="sw '+(on?'on':'')+'" '+attr+'></div></div>';
+}
+function ruleDefault(){ return {state2:true,state3:true,minDays:0,state3MinDays:0,skipGroups:false,winS:'',winE:'',sendGapMin:0,sendGapMax:0,maxFail:2,timeout:15}; }
+function isDefaultRules(){ return JSON.stringify(S.rules)===JSON.stringify(ruleDefault()); }
+function resetRules(){ S.rules=ruleDefault(); render(); toast('续火花规则已恢复默认'); }
+function launchModeLabel(){ return S.launchMode==='root'?'root':(S.launchMode==='noroot'?'免root':'自动'); }
+function pickLaunchMode(){ var v=prompt('启动方式：auto / root / noroot', S.launchMode||'auto'); if(v===null)return; v=(''+v).trim().toLowerCase(); if(v==='auto'||v==='root'||v==='noroot'){ S.launchMode=v; render(); } }
+
 function settings(){
-  const on = S.enabled, at = S.checkAtAlarm;
+  const on = S.enabled, at = S.checkAtAlarm, alarmOn = S.alarmOn;
   const tstr = S.alarm[0] >= 0 ? hhmm(S.alarm[0], S.alarm[1]) : '—';
+  const ws = wakeStats();
   let h = '';
 
-  // 概览卡
   h += '<div class="hero" style="margin-top:12px;padding:14px 18px 15px">' +
     '<div class="lab"><i></i>自动续火花 · ' + (on ? '已开启' : '已关闭') + '</div>' +
     '<div class="hstat" style="margin-top:9px">' +
       '<span>每天 <b>' + tstr + '</b> 唤醒</span>' +
-      '<span>调度兜底 <b>' + (S.alarmOn ? '正常' : '未启用') + '</b></span>' +
+      '<span>调度兜底 <b>' + (alarmOn ? '正常' : '未启用') + '</b></span>' +
       '<span>只在设定时间 <b>' + (at ? '开' : '关') + '</b></span>' +
     '</div></div>';
 
-  // 续火花
-  h += secHead('续火花', '自动续火花、任务收尾、补发、定时唤醒都集中在这里；关掉「自动续火花」只能手动发。');
-    h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
-  h += trow('自动续火花', '打开抖音时自动检查并发送', on, 'S.enabled=!S.enabled;render()');
-  h += '<div class="sublabel" style="padding:14px 16px 2px">续火花规则 · 只决定谁被续</div>';
-  h += trow('续「待发」', '今天还没互动、火苗变灰的，也自动续', S.rules.state2, 'S.rules.state2=!S.rules.state2;render()');
-  h += trow('续「待重燃」', '抖音显示「N 天后消失」的抢救窗口内，继续续以拉回', S.rules.state3, 'S.rules.state3=!S.rules.state3;render()');
-  h += trow('群聊续火花', '群聊也参与自动续；关掉后群聊只能手动或固定发', !S.rules.skipGroups, 'S.rules.skipGroups=!S.rules.skipGroups;render()');
-  h += irow('refresh', '待重燃门槛', '只救火花天数 ≥ 这个值的待重燃会话，0 = 不限', (S.rules.state3MinDays ? '≥ ' + S.rules.state3MinDays + ' 天' : '不限'), "editNum('待重燃门槛', S.rules.state3MinDays, 0, 9999, function(v){S.rules.state3MinDays=v;render()})");
-  h += irow('refresh', '火花最少天数', '只续火花天数 ≥ 这个值的会话，0 = 不限', (S.rules.minDays ? '≥ ' + S.rules.minDays + ' 天' : '不限'), "editNum('火花最少天数', S.rules.minDays, 0, 9999, function(v){S.rules.minDays=v;render()})");
-  h += irow('refresh', '允许发送时段', '只在这个时间段内自动续，空 = 全天', (S.rules.winS && S.rules.winE ? S.rules.winS + ' – ' + S.rules.winE : '全天'), 'pickWin()');
-  h += irow('refresh', '会话间随机间隔', '不同会话之间随机等待，0–0 秒 = 关闭', ((S.rules.sendGapMax || 0) ? S.rules.sendGapMin + '–' + S.rules.sendGapMax + ' 秒' : '关闭'), "editNum('间隔上限（秒）', S.rules.sendGapMax||0, 0, 120, function(v){S.rules.sendGapMax=v;render()})");
-  h += irow('refresh', '连续失败上限', '连续发送失败达到这个数就中止本轮，0 = 不中止', ((S.rules.maxFail||2) + ' 次'), "editNum('连续失败上限', S.rules.maxFail||2, 0, 20, function(v){S.rules.maxFail=v;render()})");
-  h += irow('refresh', '单条发送超时', '等待抖音发送回调的最长时间', ((S.rules.timeout||15) + ' 秒'), "editNum('单条发送超时', S.rules.timeout||15, 3, 120, function(v){S.rules.timeout=v;render()})");
-  h += '<div class="hint" style="padding:2px 16px 12px">以上只决定“谁会被自动续”，<b>不改会话在抖音里的真实状态和徽章</b>。</div>';
-  h += groupGap();
-  h += trow('定时唤醒', '开启后到点自动打开抖音，锁屏也能发', S.alarmOn, 'toggleAlarm()');
-  if (S.alarmOn) {
-    h += trow('只在设定时间检查', '关掉就是每次打开抖音都检查一遍', at, 'S.checkAtAlarm=!S.checkAtAlarm;render()') +
-      irow('refresh', '唤醒时间', '每天这个时间自动叫醒抖音', tstr, 'pickTime()') + permRow();
-    h += '<div class="iconrow" style="cursor:default"><span class="ic gi">' + IC.shield + '</span>' +
-      '<div class="mid"><div class="tt">调度兜底</div><div class="st">定时唤醒被系统清掉时，每 15 分钟自动补排一次</div></div>' +
-      '<span class="tag done">正常</span></div>';
-    h += wakeRow();
-  }
-  h += groupGap();
-  h += trow('补发','对今天还没点亮的会话隔一段再发同一条，直到点亮或用完轮数', S.retryOn, 'S.retryOn=!S.retryOn;render()');
-  if (S.retryOn) {
-    h += irow('refresh','开始补发时间','从几点起允许补发；之前不补', S.retryStart>=0?hhmm(S.retryStart,0):'不限（到点就补）', 'pickRetryStart()') +
-      irow('refresh','每次发几条','同一个会话一次连发几条相同文案', S.retryRepeat+' 条', "editNum('每次发几条', S.retryRepeat, 1, 20, function(v){S.retryRepeat=v;render()})") +
-      irow('refresh','补发间隔','两轮之间隔几分钟（系统最小约 15 分钟）', S.retryInterval+' 分钟', "editNum('补发间隔（分钟）', S.retryInterval, 1, 1440, function(v){S.retryInterval=v;render()})") +
-      irow('refresh','最多补发轮数','每天最多补发几轮，用完就停', S.retryMax+' 轮', "editNum('最多补发轮数', S.retryMax, 0, 20, function(v){S.retryMax=v;render()})");
-  }
-  h += groupGap();
-  h += irow('','任务完成后','收尾动作：回到运行前的应用 / 关闭抖音 / 留在抖音', afterRunLabel(), 'pickAfterRun()') +
-    trow('运行期间静音','开跑前把媒体/铃声/通知音量降到 0，跑完恢复原音量', S.muteOn, 'S.muteOn=!S.muteOn;render()');
+  h += secHead('续火花', '总开关、定时唤醒、检查范围和日志。关掉「自动续火花」只能手动发。');
+  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += etrow('🔥', '自动续火花', '总开关，关掉后只能手动发', on, 'S.enabled=!S.enabled;render()', true);
+  h += etrow('⏰', '定时唤醒', '开启后到点自动打开抖音，锁屏也能发', alarmOn, 'toggleAlarm()', on);
+  h += etrow('📅', '只在设定时间检查', '关掉就是每次打开抖音都检查一遍', at, 'S.checkAtAlarm=!S.checkAtAlarm;render()', on && alarmOn, 'sub1');
+  h += erow('⏱', '检查范围', '只在唤醒时间前 10 分钟到后 ' + (S.checkWindow||10) + ' 分钟内检查', (S.checkWindow||10) + ' 分钟', "editNum('检查范围（分钟）', S.checkWindow||10, 1, 720, function(v){S.checkWindow=v;render()})", on && alarmOn && at, 'sub2');
+  h += erow('📅', '唤醒时间', '每天这个时间自动叫醒抖音', tstr, 'pickTime()', on && alarmOn, 'sub1');
+  h += erow('▶️', '启动方式', '自动=有 root 就拉起界面，没 root 才后台；root=只走 root；免root=只起后台进程', launchModeLabel(), 'pickLaunchMode()', on && alarmOn, 'sub1');
+  h += erow('🛡', '调度兜底', '定时唤醒被系统清掉时，每 15 分钟自动补排一次', '正常', null, on && alarmOn, 'sub1');
+  h += erow('📖', '唤醒日志', '共 ' + ws.n + ' 次 · 免 root ' + ws.preload + ' / root ' + ws.monkey + ' / 失败 ' + ws.fail, '查看', 'openWakeLog()', on && alarmOn, 'sub1');
   h += '</div>';
 
-  // 数据与工具
-  h += secHead('数据与工具', '');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">' +
-    irow('book', '运行日志', '抖音进程最近写下的话', '查看', 'openLog()') +
-    irow('check', '系统诊断', '安装包自校验', '正常', "openText('系统诊断','安装包自校验：签名已匹配、指纹正常')") +
-    '</div>';
+  h += secHead('续火花规则', '只决定哪些会话会被自动续，不改变抖音给出的真实状态；自动续火花关闭时整卡置灰、不生效。');
+  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += '<div class="iconrow' + (on ? '' : ' disabled') + '" style="cursor:default">' + ech('⚙') + '<div class="mid"><div class="tt">规则状态</div><div class="st">当前按这套规则判定自动续发；调整任一项即为自定义</div></div>' +
+       (isDefaultRules() ? '<span class="val">默认</span>' : '<button onclick="resetRules()" style="border:0;background:rgba(254,44,85,.08);color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;padding:5px 9px;border-radius:8px">恢复默认</button>') + '</div>';
+  h += etrow('💧', '续「待发」', '今天还没互动、火苗变灰', S.rules.state2, 'S.rules.state2=!S.rules.state2;render()', on);
+  h += etrow('🩹', '续「待重燃」', '火苗已断、显示 N 天后消失，窗口内连续互发可救回', S.rules.state3, 'S.rules.state3=!S.rules.state3;render()', on);
+  h += erow('🔥', '待重燃门槛', '只救火花天数 ≥ 这个值的待重燃会话，0 = 不限', (S.rules.state3MinDays ? '≥ ' + S.rules.state3MinDays + ' 天' : '不限'), "editNum('待重燃门槛', S.rules.state3MinDays, 0, 9999, function(v){S.rules.state3MinDays=v;render()})", on && S.rules.state3, 'sub1');
+  h += erow('🔥', '火花最少天数', '只续火花天数 ≥ 这个值的会话，0 = 不限；对待重燃再叠加「待重燃门槛」', (S.rules.minDays ? '≥ ' + S.rules.minDays + ' 天' : '不限'), "editNum('火花最少天数', S.rules.minDays, 0, 9999, function(v){S.rules.minDays=v;render()})", on);
+  h += etrow('👥', '群聊续火花', '群聊也参与自动续火花；关掉后群聊只能手动或固定发', !S.rules.skipGroups, 'S.rules.skipGroups=!S.rules.skipGroups;render()', on);
+  h += erow('🕗', '允许发送时段', '只在这个时间段里自动续火花，默认全天', (S.rules.winS && S.rules.winE ? S.rules.winS + ' – ' + S.rules.winE : '全天'), 'pickWin()', on);
+  h += erow('⏱', '会话间随机间隔', '不同会话之间随机等待；0–0 秒 = 关闭', ((S.rules.sendGapMax||0) ? S.rules.sendGapMin + '–' + S.rules.sendGapMax + ' 秒' : '关闭'), "editNum('间隔上限（秒）', S.rules.sendGapMax||0, 0, 120, function(v){S.rules.sendGapMax=v;render()})", on);
+  h += erow('⚠️', '连续失败上限', '连续发送失败达到这个数就中止本轮；0 = 不中止', ((S.rules.maxFail||2) + ' 次'), "editNum('连续失败上限', S.rules.maxFail||2, 0, 20, function(v){S.rules.maxFail=v;render()})", on);
+  h += erow('⏳', '单条发送超时', '等待抖音发送回调的最长时间', ((S.rules.timeout||15) + ' 秒'), "editNum('单条发送超时', S.rules.timeout||15, 3, 120, function(v){S.rules.timeout=v;render()})", on);
+  h += '</div>';
 
-  // 关于
+  h += secHead('补发重试', '对没点亮的会话再发同一条；受上面「允许发送时段」限制。');
+  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += etrow('🔁', '补发', '对今天还没点亮的会话隔一段再发同一条，直到点亮或用完轮数', S.retryOn, 'S.retryOn=!S.retryOn;render()', true);
+  h += erow('⏰', '开始补发时间', '从几点起允许补发；之前不补；也必须在允许发送时段内', S.retryStart>=0?hhmm(S.retryStart,0):'不限（到点就补）', 'pickRetryStart()', S.retryOn, 'sub1');
+  h += erow('📤', '每次发几条', '同一个会话一次连发几条相同文案', S.retryRepeat+' 条', "editNum('每次发几条', S.retryRepeat, 1, 20, function(v){S.retryRepeat=v;render()})", S.retryOn, 'sub1');
+  h += erow('⏳', '两轮补发间隔', '同一个会话两轮补发之间隔几分钟（系统最小约 15 分钟）', S.retryInterval+' 分钟', "editNum('两轮补发间隔（分钟）', S.retryInterval, 1, 1440, function(v){S.retryInterval=v;render()})", S.retryOn, 'sub1');
+  h += erow('🧮', '最多补发轮数', '每天最多补发几轮，用完就停', S.retryMax+' 轮', "editNum('最多补发轮数', S.retryMax, 0, 20, function(v){S.retryMax=v;render()})", S.retryOn, 'sub1');
+  h += '</div>';
+
+  h += secHead('任务收尾', '');
+  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += erow('↩️', '任务完成后', '收尾动作：回到运行前的应用 / 关闭抖音 / 留在抖音', afterRunLabel(), 'pickAfterRun()', true);
+  h += etrow('🔇', '运行期间静音', '开跑前把媒体/铃声/通知音量降到 0，跑完恢复原音量', S.muteOn, 'S.muteOn=!S.muteOn;render()', true);
+  h += '</div>';
+
+  h += secHead('数据与工具', '');
+  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += erow('📖', '运行日志', '抖音进程最近写下的话', '查看', 'openLog()', true);
+  h += erow('🛡', '系统诊断', '安装包自校验', '正常', "openText('系统诊断','安装包自校验：签名已匹配、指纹正常')", true);
+  h += '</div>';
+
   h += secHead('关于', '');
-  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">' +
-    irow('info', '版本', '', 'v3.4.14（34806）') +
-    irow('info', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')") +
-    irow('link', '源码', '', 'GitHub', "toast('浏览器里打开仓库')") +
-    irow('book', '使用文档', '', '查看', "go('docs')") +
-    irow('link', '问题反馈', 'GitHub Issues · 欢迎提建议', '打开', "toast('浏览器里打开 Issues')") +
-    '</div>';
+  h += '<div class="card" style="padding-top:6px;padding-bottom:6px">';
+  h += erow('ℹ️', '版本', '', 'v3.4.14（34806）', null, true);
+  h += erow('📜', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')", true);
+  h += erow('🔗', '源码', '', 'GitHub', "toast('浏览器里打开仓库')", true);
+  h += erow('📘', '使用文档', '', '查看', "go('docs')", true);
+  h += erow('✉️', '问题反馈', 'GitHub Issues · 欢迎提建议', '打开', "toast('浏览器里打开 Issues')", true);
+  h += '</div>';
 
   return h;
 }
@@ -1331,7 +1357,6 @@ function logRow(r){
     if (r.days > 0) parts.push('火花 ' + r.days + ' 天');
     if (r.recover) parts.push(r.recover);
     else if (f.k === 'recover' && r.text && !/^\d+$/.test(r.text)) parts.push(r.text);
-    if (f.k === 'none' && r.text === '可点亮') parts.push('可点亮');
     return '<div class="logrow st">' +
       '<span class="t">' + (r.time || '') + '</span>' +
       '<span class="b"><span class="nm">' + esc(r.name) + '</span>' +
@@ -1721,7 +1746,7 @@ document.getElementById('spec').innerHTML = [
   ['列表行','pad 12/15，gap 12','头像 42 圆，底部 1px 线'],
   ['头像','42dp','统一占位头像（蓝色渐变人像）'],
   ['名字','14.5sp / 600','已续时降到 #B9BEC8'],
-  ['标签','10.5sp，pad 0/7，h19，r6','已燃绿#12B886 / 待互动·待发橙#F59E0B / 重燃中#B45309 / 可点亮·群蓝#3B82F6 / 无火花灰#A0A5B0'],
+  ['标签','10.5sp，pad 0/7，h19，r6','已燃绿#12B886 / 待互动·待发橙#F59E0B / 重燃中#B45309 / 群蓝#3B82F6 / 无火花灰#A0A5B0'],
   ['天数','15sp / 700 + 「天」10.5',''],
   ['开关','44×26，钮 20','关 #DDE0E6，开 #FE2C55'],
   ['卡片','r18 pad 15/16','阴影 0 1px 3px rgba(0,0,0,.045)'],
