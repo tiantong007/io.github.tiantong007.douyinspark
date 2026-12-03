@@ -59,6 +59,14 @@ internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
                 addView(ctx.divider())
                 addView(
                     ctx.settingRow(
+                        "", "启动方式", launchModeSub(config.launchMode), launchModeLabel(config.launchMode),
+                        emoji = "🔀", enabled = autoOn && alarmOn, indent = 16,
+                        onClick = { showLaunchModeDialog() },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
                         "", "唤醒权限", alarmPermSummary(), "查看",
                         emoji = "🛡", enabled = autoOn && alarmOn, indent = 16,
                         onClick = { showAlarmPerm() },

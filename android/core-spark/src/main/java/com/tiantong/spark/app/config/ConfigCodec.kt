@@ -33,6 +33,7 @@ object ConfigCodec {
     private const val KEY_ALARM_ASKED = "alarmAsked"
     private const val KEY_CHECK_AT_ALARM_ONLY = "checkAtAlarmOnly"
     private const val KEY_CHECK_WINDOW_MINUTES = "checkWindowMinutes"
+    private const val KEY_LAUNCH_MODE = "launchMode"
     private const val KEY_AFTER_RUN_ACTION = "afterRunAction"
     private const val KEY_MUTE_DURING_RUN = "muteDuringRun"
     private const val KEY_RETRY_ENABLED = "retryEnabled"
@@ -193,6 +194,7 @@ object ConfigCodec {
             .put(KEY_ALARM_ASKED, config.alarmAsked)
             .put(KEY_CHECK_AT_ALARM_ONLY, config.checkAtAlarmOnly)
             .put(KEY_CHECK_WINDOW_MINUTES, config.checkWindowMinutes)
+            .put(KEY_LAUNCH_MODE, config.launchMode)
             .put(KEY_AFTER_RUN_ACTION, config.afterRunAction)
             .put(KEY_MUTE_DURING_RUN, config.muteDuringRun)
             .put(KEY_RETRY_ENABLED, config.retryEnabled)
@@ -369,6 +371,7 @@ object ConfigCodec {
             alarmAsked = root.optBoolean(KEY_ALARM_ASKED),
             checkAtAlarmOnly = root.optBoolean(KEY_CHECK_AT_ALARM_ONLY, true),
             checkWindowMinutes = root.optInt(KEY_CHECK_WINDOW_MINUTES, 10),
+            launchMode = root.optString(KEY_LAUNCH_MODE, "auto"),
             afterRunAction = root.optString(KEY_AFTER_RUN_ACTION, "restore"),
             muteDuringRun = root.optBoolean(KEY_MUTE_DURING_RUN, true),
             retryEnabled = root.optBoolean(KEY_RETRY_ENABLED, false),

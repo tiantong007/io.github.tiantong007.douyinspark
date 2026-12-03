@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.tiantong.spark.app.config.ConfigStore
 import java.util.Calendar
 
 object DailyAlarm {
@@ -96,14 +97,26 @@ object DailyAlarm {
 
     fun launchDouyin(context: Context): LaunchMethod {
         lastLaunchError = null
-        if (RootShell.hasRoot()) {
+        val mode = runCatching { ConfigStore.load(context).launchMode }.getOrDefault("auto")
+        val useRoot = when (mode) {
+            "root" -> true
+            "preload" -> false
+            else -> RootShell.hasRoot()
+        }
+        if (useRoot) {
+            if (!RootShell.hasRoot()) {
+                lastLaunchError = "已设为仅 root，但 su 未授权"
+                return LaunchMethod.FAILED
+            }
             RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let { return it }
             lastLaunchError = "root 已授权，但启动失败（抖音未安装或被系统拦截）"
             return LaunchMethod.FAILED
         }
-        lastLaunchError = "root 未授权"
         if (tryPreload(context)) return LaunchMethod.PRELOAD
-        lastLaunchError = listOfNotNull(lastLaunchError, lastPreloadError).joinToString("；")
+        lastLaunchError = listOfNotNull(
+            if (mode == "preload") "已设为仅免 root" else "root 未授权",
+            lastPreloadError,
+        ).joinToString("；")
         return LaunchMethod.FAILED
     }
 

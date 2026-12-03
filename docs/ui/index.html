@@ -413,7 +413,7 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 **变量**：不再单独占一页。变量是**模板配置**——模板里写 `<名字>` + `<表达式>`，脚本里用 `${ctx.template.vars["名字"]}` 取；编辑器里的「变量」按钮只负责把路径插进光标处，内置路径都是 `ctx.builtin.*` / `ctx.io.*`，会话层同名覆盖模板层。
 
-**设置**：固定四张卡——续火花（总开关 / 定时唤醒 / 唤醒时间 / 唤醒权限 / 调度兜底 / 唤醒日志 / 只在设定时间检查 / 检查范围）→ 续火花规则（规则状态 / 续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 会话间随机间隔 / 连续失败上限 / 单条发送超时）→ 补发重试 → 任务收尾。上级开关关闭时，下级行保留可见但置灰不可点。顶部有概览卡（自动续火花状态 · 每天几点唤醒 · 调度兜底 · 只在设定时间）。
+**设置**：固定四张卡——续火花（总开关 / 定时唤醒 / 唤醒时间 / 启动方式 / 唤醒权限 / 调度兜底 / 唤醒日志 / 只在设定时间检查 / 检查范围）→ 续火花规则（规则状态 / 续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 会话间随机间隔 / 连续失败上限 / 单条发送超时）→ 补发重试 → 任务收尾。上级开关关闭时，下级行保留可见但置灰不可点。顶部有概览卡（自动续火花状态 · 每天几点唤醒 · 调度兜底 · 只在设定时间）。
 
 **编辑弹层**：会话模式底部四个按钮——模板 / 表情 / 变量 / 预览（模板模式没有「模板」按钮）。表情点开是 21 个表情的网格，内容空就插整句、非空就插片段。保存时自动清掉零宽字符和中文引号。
 
@@ -951,6 +951,8 @@ function toggleAlarm(){
 }
 function enableAlarm(){ S.alarmOn = true; if (S.alarm[0] < 0) S.alarm = [8,0]; render(); toast('定时唤醒已开启'); }
 function permGrant(k){ S.perm[k] = true; permSheet(); }
+function launchLabel(){ var m=S.launchMode||'auto'; return m==='root'?'仅 root':(m==='preload'?'仅免 root':'自动'); }
+function launchSub(){ var m=S.launchMode||'auto'; return m==='root'?'只走 su，未授权则失败':(m==='preload'?'只走抖音 provider，不用 su':'有 root 走 root，没有走免 root'); }
 function permSheet(){
   const rows = PERMS.map(function(p){
     const onv = S.perm[p.k];
@@ -987,7 +989,7 @@ function ruleDefault(){ return {state2:true,state3:true,minDays:0,state3MinDays:
 function isDefaultRules(){ return JSON.stringify(S.rules)===JSON.stringify(ruleDefault()); }
 function resetRules(){ S.rules=ruleDefault(); render(); toast('续火花规则已恢复默认'); }
 function launchModeLabel(){ return S.launchMode==='root'?'root':(S.launchMode==='noroot'?'免root':'自动'); }
-function pickLaunchMode(){ var v=prompt('启动方式：auto / root / noroot', S.launchMode||'auto'); if(v===null)return; v=(''+v).trim().toLowerCase(); if(v==='auto'||v==='root'||v==='noroot'){ S.launchMode=v; render(); } }
+function pickLaunchMode(){ var v=prompt('启动方式：auto（自动）/ root（仅 root）/ preload（仅免 root）', S.launchMode||'auto'); if(v===null)return; v=(''+v).trim().toLowerCase(); if(v==='noroot')v='preload'; if(v==='auto'||v==='root'||v==='preload'){ S.launchMode=v; render(); } }
 
 function settings(){
   const on = S.enabled, at = S.checkAtAlarm, alarmOn = S.alarmOn;
@@ -1008,6 +1010,7 @@ function settings(){
   h += etrow('🔥', '自动续火花', '总开关，关掉后只能手动发', on, 'S.enabled=!S.enabled;render()', true);
   h += etrow('⏰', '定时唤醒', '开启后到点自动打开抖音，锁屏也能发', alarmOn, 'toggleAlarm()', on);
   h += erow('📅', '唤醒时间', '每天这个时间自动叫醒抖音', tstr, 'pickTime()', on && alarmOn, 'sub1');
+  h += erow('🔀', '启动方式', launchSub(), launchLabel(), 'pickLaunchMode()', on && alarmOn, 'sub1');
   h += erow('🛡', '唤醒权限', permSummary(), '查看', 'permSheet()', on && alarmOn, 'sub1');
   h += erow('🛡', '调度兜底', '定时唤醒被系统清掉时，每 15 分钟自动补排一次', '正常', null, on && alarmOn, 'sub1');
   h += erow('📖', '唤醒日志', '共 ' + ws.n + ' 次 · 免 root ' + ws.preload + ' / root ' + ws.monkey + ' / 失败 ' + ws.fail, '查看', 'openWakeLog()', on && alarmOn, 'sub1');

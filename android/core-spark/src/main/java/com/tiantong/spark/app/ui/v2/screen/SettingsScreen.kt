@@ -234,6 +234,37 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         else -> "回到原应用"
     }
 
+    internal fun launchModeLabel(mode: String): String = when (mode) {
+        "root" -> "仅 root"
+        "preload" -> "仅免 root"
+        else -> "自动"
+    }
+
+    internal fun launchModeSub(mode: String): String = when (mode) {
+        "root" -> "只走 su，未授权则失败"
+        "preload" -> "只走抖音 provider，不用 su"
+        else -> "有 root 走 root，没有走免 root"
+    }
+
+    internal fun showLaunchModeDialog() {
+        val labels = arrayOf(
+            "自动\n有 root 走 root，没有 root 走免 root",
+            "仅 root\nsu 未授权时直接失败，不回退",
+            "仅免 root\n不调用 su，靠抖音「自启动」拉起后台",
+        )
+        val keys = arrayOf("auto", "root", "preload")
+        val cur = keys.indexOf(shell.state.config.launchMode).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle("启动方式")
+            .setSingleChoiceItems(labels, cur) { dialog, which ->
+                shell.state.update { it.copy(launchMode = keys[which]) }
+                dialog.dismiss()
+                shell.rebuild()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     internal fun showAfterRunDialog() {
         val labels = arrayOf(
             "回到运行前的应用（推荐）\n运行前在哪个 App，跑完就切回哪个；运行前息屏则只关抖音、不点亮",
