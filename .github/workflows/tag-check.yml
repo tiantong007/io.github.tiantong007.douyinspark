@@ -16,7 +16,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 同步使用手册
-        run: cp README.md android/core-spark/src/main/assets/docs/manual.md
+        run: |
+          mkdir -p android/core-spark/src/main/assets/docs
+          cp README.md android/core-spark/src/main/assets/docs/manual.md
 
       - name: 版本公式与锚点
         run: python3 tools/verify.py --stage ci
