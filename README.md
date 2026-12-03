@@ -76,3 +76,12 @@ python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 ## 许可
 
 Apache-2.0，见 [LICENSE](LICENSE)。
+
+## 命名约定
+
+- 包名统一前缀 `com.tiantong.spark`：`core-spark`（业务/UI）、`tools`（工具层）、`shell`（入口）。
+- **跨层不允许同名类**。工具层与宿主层同类概念一律加 `Tool` 前缀区分，例如：
+  - 宿主层 `HostRuntime / ModLog / Reflect / DouToastHelper` ↔ 工具层 `ToolHostRuntime / ToolModLog / ToolReflect / ToolToast`
+  - 宿主层 `ImBridge / ImMsgBridge / ImUserBridge / AccountBridge` ↔ 工具层 `ImToolBridge / ImMsgToolBridge / ImUserToolBridge / AccountToolBridge`
+- 新增文件前先过三问（是否必要 / 是否已有同类 / 是否落到正确模块）。
+
