@@ -51,3 +51,5 @@ git diff --stat                     # 人工扫一眼
 4. `.\build.ps1 -Flavor lite` / `-Flavor full`，真机各装一次验。
 5. `git add` 源码+文档（**不含 APK**）→ commit → push。
 6. APK 作为 GitHub Release 附件单独上传（不进 git 历史）。
+7. 镜像仓库（LSPosed 商店）：`python tools/sync-mirror.py` 同步发行文件（**只推 5 个根文件，绝不推源码**），再
+   `gh release create <VersionCode-VersionName> release/douyinspark.apk --repo Xposed-Modules-Repo/io.github.tiantong007.douyinspark --title "vX.Y.Z（<VersionCode>）" --notes-file <notes>`。
