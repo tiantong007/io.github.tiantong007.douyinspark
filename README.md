@@ -2,17 +2,28 @@
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.4.14 (34806) -->
-**v3.4.14**（versionCode 34806）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.5.0 (305000) -->
+**v3.5.0**（versionCode 305000）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 一套代码出两个包：
 
 | 包 | 应用名 | 产物 | 内容 |
 |---|---|---|---|
 | **A 版（lite）** | 抖音续火花cc | [`release/douyinspark.apk`](release/douyinspark.apk) | 只续火花，干净、无工具层、无接口 |
-| **B 版（full）** | 抖音续火花cc·全功能 | [`release/douyinspark-full.apk`](release/douyinspark-full.apk) | 续火花 + 73 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
+| **B 版（full / MCP 版）** | 抖音续火花cc·全功能 | [`release/douyinspark-full.apk`](release/douyinspark-full.apk) | 续火花 + 73 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
 
 两包**同包名同签名，只能装一个**（互斥安装，覆盖不丢配置）。
+
+**只需要续火花，推荐装 A 版；需要 73 个工具、本机 HTTP 或 MCP 接口，装 B 版（MCP 版）。**
+
+## 界面原型
+
+- [**原版 A · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)
+- [**MCP 版 B · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)
+
+[![A 版界面（网页原型，点击打开）](docs/ui/preview.png)](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)
+
+原型与原生 App 的同步规则见 [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md)。
 
 ## 它能做什么
 
@@ -24,7 +35,7 @@
 - **模板**：内置 2 个，自定义支持继承（跟随父模板）与克隆。
 - **零联网**（A 版不申请 INTERNET）：头像表情由抖音进程取好推过来，表情图运行时缓存。
 
-## B 版额外能力（工具层）
+## B 版（MCP 版）额外能力
 
 - **73 个工具**：私信 11 / 账号 3 / 视频 5 / 搜索 2 / 评论 6 / 互动 2 / 发布 3 / 数据库 4 / 通知 2 / 系统 2 / 逆向调试 33。清单见 [docs/工具目录.md](docs/工具目录.md)。
 - **本机 HTTP**：抖音进程内起 `127.0.0.1:19320`——`GET /api` 列表、`POST /api/{工具名}` 调用、`/mcp` 给 AI 客户端。
@@ -55,15 +66,6 @@ python tools/gen_tools_catalog.py     # 扫描源码生成工具清单（改了�
 python tools/check_consistency.py     # 命名/版本锚点/文档一致性
 python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 ```
-
-## 原型
-
-![A 版界面（网页原型）](docs/ui/preview.png)
-
-- 原版（A）：[`docs/ui/index.html`](docs/ui/index.html) — 单文件、不联网、可直接双击
-- 自用版（B）：[`docs/ui/index-b.html`](docs/ui/index-b.html) — 原版 + 工具台/调试，**由脚本生成，勿手改**
-
-原型与原生 App 的同步规则见 [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md)。
 
 ## 文档
 

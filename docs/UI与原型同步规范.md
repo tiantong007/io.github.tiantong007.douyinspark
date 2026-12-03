@@ -1,6 +1,6 @@
 # UI 与原型同步规范
 
-原生 App 的界面和 `docs/ui/index.html`（原版）/ `docs/ui/index-b.html`（自用版）是**同一套设计的两份实现**，必须同步。
+原生 App 的界面和 `docs/ui/index.html`（原版）/ `docs/ui/index-b.html`（MCP 版）是**同一套设计的两份实现**，必须同步。
 
 ## 一、唯一数据源（改这里，别处跟着变）
 
@@ -34,7 +34,7 @@
 
 ## 三、页面结构必须一致
 
-| 页面 | 原版 A | 自用版 B | 原生 |
+| 页面 | 原版 A | MCP 版 B | 原生 |
 |---|---|---|---|
 | 状态看板 | ✅ | ✅ | `HomeScreen` |
 | 模板 | ✅ | ✅ | `TemplatesScreen` |
@@ -49,7 +49,7 @@
 
 1. 改原生 Kotlin（`HomeScreen` / `SettingsScreen` / `ToolsScreen` …）。
 2. 同步改 `docs/ui/index.html`（保持单文件、不联网、数据示例）。
-3. 跑脚本重建自用版：
+3. 跑脚本重建 MCP 版：
    ```bash
    python tools/gen_tools_catalog.py   # 只有动工具时才需要
    python tools/make-self-ui.py        # 重建 index-b.html

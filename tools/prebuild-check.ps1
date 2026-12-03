@@ -1,7 +1,7 @@
 # prebuild-check.ps1 - pre-build version-sync self check
 # Usage: powershell -ExecutionPolicy Bypass -File tools\prebuild-check.ps1
-# Verifies the single source of truth (android/app/build.gradle.kts) matches
-# every mirrored version string: README.md, in-app manual.md, docs/ui/index.html.
+# Verifies versionCode = MAJOR*100000 + MINOR*1000 + PATCH and that
+# every mirrored version string matches: README.md, in-app manual.md, docs/ui/index.html.
 # Exit code 0 = pass, 1 = mismatch.
 #
 # IMPORTANT: this file is intentionally 100% ASCII (comments included).
@@ -29,6 +29,25 @@ if (-not $mCode.Success -or -not $mName.Success) {
 }
 $code = $mCode.Groups[1].Value
 $name = $mName.Groups[1].Value
+
+# versionCode must be derived from versionName: MAJOR*100000 + MINOR*1000 + PATCH
+$mVer = [regex]::Match($name, '^v(\d+)\.(\d+)\.(\d+)$')
+if (-not $mVer.Success) {
+    Write-Host "[FAIL] versionName must be vMAJOR.MINOR.PATCH (got $name)" -ForegroundColor Red
+    exit 1
+}
+$major = [int]$mVer.Groups[1].Value
+$minor = [int]$mVer.Groups[2].Value
+$patch = [int]$mVer.Groups[3].Value
+if ($minor -gt 999 -or $patch -gt 999) {
+    Write-Host "[FAIL] MINOR and PATCH must be 0..999" -ForegroundColor Red
+    exit 1
+}
+$expected = $major * 100000 + $minor * 1000 + $patch
+if ([int]$code -ne $expected) {
+    Write-Host ("[FAIL] versionCode {0} does not match {1} -> expected {2}" -f $code, $name, $expected) -ForegroundColor Red
+    exit 1
+}
 
 $vcWide = "$lp" + "versionCode $code" + "$rp"   # (full-width) versionCode NNNNN (full-width)
 $uiWide = "$name$lp$code$rp"                    # vX.Y.Z (full-width) NNNNN (full-width)

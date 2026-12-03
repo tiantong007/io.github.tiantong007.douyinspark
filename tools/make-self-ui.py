@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""由 docs/ui/index.html（原版）生成 docs/ui/index-b.html（自用版）。
+"""由 docs/ui/index.html（原版）生成 docs/ui/index-b.html（MCP 版）。
 
-规则：原版 index.html 永远只保留原版内容；自用版 = 原版 + 工具台/调试两个入口。
+规则：原版 index.html 永远只保留原版内容；MCP 版 = 原版 + 工具台/调试两个入口。
 工具清单从 android/app/src/main/assets/tools_catalog.json 读取，保证与真实工具同步，
 以后只改 index.html 或重跑 gen_tools_catalog.py，再运行本脚本即可。
 
@@ -35,7 +35,7 @@ NEW_BR = """  if (S.page === 'home') h = home();
   else if (S.page === 'docs') h = docsPage();"""
 
 EXTRA_TMPL = r"""
-// ===== 自用版（B）新增：工具台 / 调试（由 tools/make-self-ui.py 自动注入，勿手改 index-b.html）=====
+// ===== MCP 版（B）新增：工具台 / 调试（由 tools/make-self-ui.py 自动注入，勿手改 index-b.html）=====
 const TOOLS = __TOOLS_JSON__;
 const TOOL_COUNT = __TOOL_COUNT__;
 function shortDesc(s){ s = s || ''; var i = s.search(/[；;，,。]/); if(i>0) s = s.slice(0,i); return s.length>22? s.slice(0,22)+'…' : s; }

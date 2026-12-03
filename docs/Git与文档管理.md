@@ -41,11 +41,11 @@ git status                          # 确认没有 *.apk / *.json 真机快照 /
 git diff --stat                     # 人工扫一眼
 ```
 
-提交信息建议：`vX.Y.Z: 一句话说明`（如 `v3.4.14: 拆 lite/full 双包 + 工具台/调试页 + 接口契约`）。
+提交信息建议：`vX.Y.Z: 一句话说明`（如 `v3.5.0: 版本号规则统一 + 规则页调整`）。
 
 ## 五、发布流程
 
-1. 改版本号（`android/app/build.gradle.kts` 一处 + README/manual/index 锚点）。
+1. 改版本号：`versionName = vMAJOR.MINOR.PATCH`，`versionCode = MAJOR*100000 + MINOR*1000 + PATCH`（见 ADR 第 16 条）；同步 `android/app/build.gradle.kts`、README/manual/index 锚点。
 2. `python tools/gen_tools_catalog.py`（动工具才跑）→ `python tools/make-self-ui.py`。
 3. `python tools/check_consistency.py` PASS。
 4. `.\build.ps1 -Flavor lite` / `-Flavor full`，真机各装一次验。
