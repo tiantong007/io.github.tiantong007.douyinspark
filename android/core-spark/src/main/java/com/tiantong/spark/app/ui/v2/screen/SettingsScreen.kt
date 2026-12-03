@@ -482,10 +482,14 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                 DailyAlarm.LaunchMethod.PRELOAD -> "成功：已通过免 root 通道拉起抖音"
                 else -> "失败：" + (DailyAlarm.lastLaunchError ?: "未知原因")
             }
+            val extra = DailyAlarm.lastLaunchError.orEmpty()
             WakeLog.record(
                 ctx, method,
-                if (method == DailyAlarm.LaunchMethod.FAILED) "手动测试：" + (DailyAlarm.lastLaunchError ?: "未知原因")
-                else "手动测试",
+                when {
+                    method == DailyAlarm.LaunchMethod.FAILED -> "手动测试：" + extra.ifBlank { "未知原因" }
+                    extra.isBlank() -> "手动测试"
+                    else -> "手动测试；" + extra
+                },
             )
             shell.activity.runOnUiThread { ctx.tip(text, true) }
         }.start()
@@ -496,7 +500,9 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         if (!exactAlarmOk()) missing.add("精确闹钟")
         if (!batteryOk()) missing.add("电池不限制")
         if (miuiAutoStart(ctx.packageName) == false) missing.add("本应用自启动")
-        if (miuiAutoStart(DOUYIN_PACKAGE) == false) missing.add("抖音自启动")
+        if (shell.state.config.launchMode != "root" && miuiAutoStart(DOUYIN_PACKAGE) == false) {
+            missing.add("抖音自启动")
+        }
         return if (missing.isEmpty()) "已就绪" else "还需：" + missing.joinToString("、")
     }
 

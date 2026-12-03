@@ -111,7 +111,10 @@ object DailyAlarm {
             lastLaunchError += "，回退免 root"
         }
         if (preloadAllowed && tryPreload(context)) return LaunchMethod.PRELOAD
-        lastLaunchError = listOfNotNull(lastLaunchError, lastPreloadError).joinToString("；")
+        lastLaunchError = listOfNotNull(
+            lastLaunchError ?: if (mode == "preload") "仅免 root" else null,
+            lastPreloadError,
+        ).joinToString("；")
         return LaunchMethod.FAILED
     }
 
