@@ -7,7 +7,6 @@ import android.os.PowerManager
 import android.util.Log
 import com.tiantong.spark.app.config.ConfigStore
 import com.tiantong.spark.app.config.SparkConfig
-import com.tiantong.spark.app.provider.ConfigContract
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -44,23 +43,14 @@ class AlarmReceiver : BroadcastReceiver() {
         val budgetMs = estimateBudgetMs(config)
         holdProcess(app, budgetMs)
         val baseline = RootShell.modifiedAt(DAY_FILE)
-        val method = DailyAlarm.launchDouyin(app, config.launchMode)
-        WakeLog.record(app, method, DailyAlarm.lastPreloadError.orEmpty())
+        val method = DailyAlarm.launchDouyin(app)
+        WakeLog.record(app, method, DailyAlarm.lastLaunchError.orEmpty())
         Log.i(TAG, "闹钟触发(isRetry=$isRetry)：拉起抖音 $method，基线 mtime=$baseline")
         if (method == DailyAlarm.LaunchMethod.FAILED) {
             if (config.muteDuringRun) VolumeGuard.restore(app)
             return
         }
-        val nudgeHost = method == DailyAlarm.LaunchMethod.PRELOAD
-        if (nudgeHost) nudgeHostAutoRun(app)
-        watchAndClose(app, baseline, config, prevPkg, wasAwake, budgetMs, nudgeHost)
-    }
-
-    private fun nudgeHostAutoRun(app: Context) {
-        runCatching {
-            app.sendBroadcast(Intent(ConfigContract.ACTION_AUTO_RUN).setPackage(DOUYIN))
-            Log.i(TAG, "已向宿主发送 AUTO_RUN")
-        }.onFailure { Log.w(TAG, "发送 AUTO_RUN 失败", it) }
+        watchAndClose(app, baseline, config, prevPkg, wasAwake, budgetMs)
     }
 
     private fun estimateBudgetMs(config: SparkConfig): Long {
@@ -89,7 +79,6 @@ class AlarmReceiver : BroadcastReceiver() {
         prevPkg: String?,
         wasAwake: Boolean,
         budgetMs: Long,
-        nudgeHost: Boolean,
     ) {
         Thread(
             {
@@ -98,7 +87,6 @@ class AlarmReceiver : BroadcastReceiver() {
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(POLL_INTERVAL_MS)
 
-                    if (nudgeHost) nudgeHostAutoRun(app)
                     if (RootShell.modifiedAt(DAY_FILE) > baseline) {
                         Thread.sleep(SETTLE_MS)
                         finished = true

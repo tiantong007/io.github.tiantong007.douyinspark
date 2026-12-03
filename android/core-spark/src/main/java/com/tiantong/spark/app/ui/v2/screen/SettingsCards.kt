@@ -50,6 +50,36 @@ internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
                 )
                 addView(ctx.divider())
                 addView(
+                    ctx.settingRow(
+                        "", "唤醒时间", "每天这个时间自动叫醒抖音",
+                        formatTime(config.alarmHour, config.alarmMinute), emoji = "📅",
+                        enabled = autoOn && alarmOn, indent = 16, onClick = { pickTime() },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        "", "唤醒权限", alarmPermSummary(), "查看",
+                        emoji = "🛡", enabled = autoOn && alarmOn, indent = 16,
+                        onClick = { showAlarmPerm() },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        "", "调度兜底", "定时唤醒被系统清掉时，每 15 分钟自动补排一次", "正常",
+                        emoji = "🛡", enabled = autoOn && alarmOn, indent = 16,
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
+                        "", "唤醒日志", wakeSummary(), "查看", emoji = "📖",
+                        enabled = autoOn && alarmOn, indent = 16, onClick = { showWakeLog() },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
                     ctx.toggleRow("只在设定时间检查", "关掉就是每次打开抖音都检查一遍", config.checkAtAlarmOnly, emoji = "📅", enabled = autoOn && alarmOn, indent = 16) { on ->
                         shell.state.update { it.copy(checkAtAlarmOnly = on) }
                     },
@@ -68,37 +98,6 @@ internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
                                 shell.state.update { it.copy(checkWindowMinutes = v) }
                             }
                         },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "唤醒时间", "每天这个时间自动叫醒抖音",
-                        formatTime(config.alarmHour, config.alarmMinute), emoji = "📅",
-                        enabled = autoOn && alarmOn, indent = 16, onClick = { pickTime() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "启动方式",
-                        "自动=有 root 就真正拉起抖音界面，没 root 才后台；root=只走 root；免root=只起后台进程",
-                        launchModeLabel(config.launchMode), emoji = "▶️",
-                        enabled = autoOn && alarmOn, indent = 16, onClick = { pickLaunchMode() },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "调度兜底", "定时唤醒被系统清掉时，每 15 分钟自动补排一次", "正常",
-                        emoji = "🛡", enabled = autoOn && alarmOn, indent = 16,
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "唤醒日志", wakeSummary(), "查看", emoji = "📖",
-                        enabled = autoOn && alarmOn, indent = 16, onClick = { showWakeLog() },
                     ),
                 )
             },
@@ -134,6 +133,16 @@ internal fun SettingsScreen.addRulesCard(root: LinearLayout) {
                 )
                 addView(ctx.divider())
                 addView(
+                    ctx.settingRow(
+                        "", "火花最少天数", "只续火花天数 ≥ 这个值的会话，0 = 不限；对待重燃再叠加「待重燃门槛」",
+                        if (rules.minDays <= 0) "不限" else "≥ ${rules.minDays} 天",
+                        emoji = "🔥",
+                        enabled = autoOn,
+                        onClick = { editInt("火花最少天数（0 = 不限）", rules.minDays, 0, 9999) { v -> updRules { it.copy(minDays = v) } } },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
                     ctx.toggleRow("续「待发」", "今天还没互动、火苗变灰", rules.renewState2, emoji = "💧", enabled = autoOn) { on ->
                         updRules { it.copy(renewState2 = on) }
                     },
@@ -153,16 +162,6 @@ internal fun SettingsScreen.addRulesCard(root: LinearLayout) {
                         enabled = autoOn && rules.renewState3,
                         indent = 16,
                         onClick = { editInt("待重燃门槛（0 = 不限）", rules.state3MinDays, 0, 9999) { v -> updRules { it.copy(state3MinDays = v) } } },
-                    ),
-                )
-                addView(ctx.divider())
-                addView(
-                    ctx.settingRow(
-                        "", "火花最少天数", "只续火花天数 ≥ 这个值的会话，0 = 不限；对待重燃再叠加「待重燃门槛」",
-                        if (rules.minDays <= 0) "不限" else "≥ ${rules.minDays} 天",
-                        emoji = "🔥",
-                        enabled = autoOn,
-                        onClick = { editInt("火花最少天数（0 = 不限）", rules.minDays, 0, 9999) { v -> updRules { it.copy(minDays = v) } } },
                     ),
                 )
                 addView(ctx.divider())
@@ -294,7 +293,7 @@ internal fun SettingsScreen.addRetryCard(root: LinearLayout) {
 
 internal fun SettingsScreen.addFinishCard(root: LinearLayout) {
     val config = shell.state.config
-        root.addView(secHead("任务收尾"))
+        root.addView(secHead("任务收尾与运行"))
         root.addView(
             ctx.card(8).apply {
                 addView(

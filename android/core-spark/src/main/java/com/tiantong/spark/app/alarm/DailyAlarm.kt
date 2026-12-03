@@ -17,10 +17,6 @@ object DailyAlarm {
 
     private const val DOUYIN_PACKAGE = "com.ss.android.ugc.aweme"
 
-    @Volatile
-    var lastPreloadError: String? = null
-        private set
-
     fun nextTriggerAt(hour: Int, minute: Int, now: Long = System.currentTimeMillis()): Long {
         val calendar = Calendar.getInstance()
         calendar.timeInMillis = now
@@ -91,22 +87,24 @@ object DailyAlarm {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
     }
 
-    fun launchDouyin(context: Context, mode: String = "auto"): LaunchMethod {
-        val effective =
-            when (mode) {
-                "root" -> "root"
-                "preload" -> "preload"
-                else -> if (RootShell.hasRoot()) "root" else "preload"
-            }
-        return when (effective) {
-            "root" -> RootShell.monkeyLaunch(DOUYIN_PACKAGE) ?: LaunchMethod.FAILED
-            else ->
-                if (tryPreload(context)) {
-                    LaunchMethod.PRELOAD
-                } else {
-                    LaunchMethod.FAILED
-                }
+    @Volatile
+    var lastLaunchError: String? = null
+        private set
+
+    @Volatile
+    private var lastPreloadError: String? = null
+
+    fun launchDouyin(context: Context): LaunchMethod {
+        lastLaunchError = null
+        if (RootShell.hasRoot()) {
+            RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let { return it }
+            lastLaunchError = "monkey 启动失败（抖音未安装或被系统拦截）"
+        } else {
+            lastLaunchError = "root 未授权"
         }
+        if (tryPreload(context)) return LaunchMethod.PRELOAD
+        lastLaunchError = listOfNotNull(lastLaunchError, lastPreloadError).joinToString("；")
+        return LaunchMethod.FAILED
     }
 
     private fun tryPreload(context: Context): Boolean {
@@ -118,7 +116,7 @@ object DailyAlarm {
                 runCatching { client.close() }
                 true
             } else {
-                lastPreloadError = "provider 返回 null（不存在 / 未导出 / 被系统限制）"
+                lastPreloadError = "provider 返回 null（抖音自启动被关闭或未安装）"
                 false
             }
         } catch (error: Throwable) {

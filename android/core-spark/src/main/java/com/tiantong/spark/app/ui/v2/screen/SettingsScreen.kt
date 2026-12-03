@@ -9,6 +9,7 @@ import com.tiantong.spark.app.ui.v2.comp.chips
 import com.tiantong.spark.app.ui.v2.comp.gradient
 import com.tiantong.spark.app.ui.v2.comp.shape
 import com.tiantong.spark.app.alarm.DailyAlarm
+import com.tiantong.spark.app.alarm.RootShell
 import com.tiantong.spark.app.alarm.WakeLog
 import com.tiantong.spark.app.config.RenewRules
 import com.tiantong.spark.app.ui.v2.comp.MATCH
@@ -36,6 +37,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
     private companion object {
         const val REPO_URL = "https://github.com/tiantong007/io.github.tiantong007.douyinspark"
         const val ISSUE_URL = REPO_URL + "/issues"
+        const val DOUYIN_PACKAGE = "com.ss.android.ugc.aweme"
     }
 
     internal val ctx = shell.context
@@ -206,27 +208,6 @@ class SettingsScreen(internal val shell: Shell) : PageView {
     internal fun formatTime(hour: Int, minute: Int): String =
         (if (hour < 10) "0$hour" else "$hour") + ":" + (if (minute < 10) "0$minute" else "$minute")
 
-    internal fun launchModeLabel(mode: String): String = when (mode) {
-        "root" -> "仅 root（拉开界面）"
-        "preload" -> "仅免root（后台）"
-        else -> "自动（有 root 用 root）"
-    }
-
-    internal fun pickLaunchMode() {
-        val labels = arrayOf("自动（有 root 用 root，没 root 后台）", "仅 root（真正拉开界面）", "仅免root（后台进程、不打开界面）")
-        val values = arrayOf("auto", "root", "preload")
-        val current = values.indexOf(shell.state.config.launchMode).coerceAtLeast(0)
-        android.app.AlertDialog.Builder(ctx)
-            .setTitle("启动方式")
-            .setSingleChoiceItems(labels, current) { dialog, which ->
-                shell.state.update { it.copy(launchMode = values[which]) }
-                dialog.dismiss()
-                shell.rebuild()
-            }
-            .setNegativeButton("取消", null)
-            .show()
-    }
-
     internal fun pickTime() {
         val config = shell.state.config
         val hour = if (config.alarmHour < 0) 8 else config.alarmHour
@@ -321,6 +302,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
 
     internal fun updRules(block: (RenewRules) -> RenewRules) {
         shell.state.update { it.copy(renewRules = block(it.renewRules)) }
+        shell.rebuild()
     }
 
     internal fun formatWindow(start: Int, end: Int): String =
@@ -351,7 +333,6 @@ class SettingsScreen(internal val shell: Shell) : PageView {
             !within(config.retryStartHour * 60 + config.retryStartMinute)
         fun save() {
             updRules { it.copy(windowStart = start, windowEnd = end) }
-            shell.rebuild()
             ctx.tip("发送时段 ${formatWindow(start, end)}")
         }
         if (alarmBad || retryBad) {
@@ -399,7 +380,6 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                         endDialog.setTitle("结束时间")
                         endDialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "不限") { _, _ ->
                             updRules { it.copy(windowStart = -1, windowEnd = -1) }
-                            shell.rebuild()
                             ctx.tip("发送时段不限（全天）")
                         }
                         endDialog.show()
@@ -411,7 +391,6 @@ class SettingsScreen(internal val shell: Shell) : PageView {
             startDialog.setTitle("开始时间")
             startDialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "不限") { _, _ ->
                 updRules { it.copy(windowStart = -1, windowEnd = -1) }
-                shell.rebuild()
                 ctx.tip("发送时段不限（全天）")
             }
             startDialog.show()
@@ -429,10 +408,53 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         (ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager)
             .isIgnoringBatteryOptimizations(ctx.packageName)
 
-    private fun alarmPermSummary(): String {
+    @Volatile
+    private var autoStartMap: Map<String, Boolean> = emptyMap()
+    private val autoStartTried = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    private fun miuiAutoStart(pkg: String): Boolean? {
+        autoStartMap[pkg]?.let { return it }
+        if (autoStartTried.putIfAbsent(pkg, true) == null) {
+            Thread {
+                val v = runCatching {
+                    val out = RootShell.appopsGet(pkg, 10008) ?: return@runCatching null
+                    val line = out.lineSequence().firstOrNull { it.contains("10008") }
+                        ?: return@runCatching null
+                    when {
+                        line.contains("allow") -> true
+                        line.contains("ignore") || line.contains("deny") -> false
+                        else -> null
+                    }
+                }.getOrNull()
+                if (v != null) {
+                    autoStartMap = autoStartMap + (pkg to v)
+                    shell.activity.runOnUiThread { shell.rebuild() }
+                }
+            }.start()
+        }
+        return null
+    }
+
+    private fun testWake() {
+        ctx.tip("正在测试…")
+        Thread {
+            val method = runCatching { DailyAlarm.launchDouyin(ctx) }
+                .getOrElse { DailyAlarm.LaunchMethod.FAILED }
+            val text = when (method) {
+                DailyAlarm.LaunchMethod.MONKEY -> "成功：已通过 root 拉起抖音"
+                DailyAlarm.LaunchMethod.PRELOAD -> "成功：已通过免 root 通道拉起抖音"
+                else -> "失败：" + (DailyAlarm.lastLaunchError ?: "未知原因")
+            }
+            shell.activity.runOnUiThread { ctx.tip(text, true) }
+        }.start()
+    }
+
+    internal fun alarmPermSummary(): String {
         val missing = ArrayList<String>()
         if (!exactAlarmOk()) missing.add("精确闹钟")
         if (!batteryOk()) missing.add("电池不限制")
+        if (miuiAutoStart(ctx.packageName) == false) missing.add("本应用自启动")
+        if (miuiAutoStart(DOUYIN_PACKAGE) == false) missing.add("抖音自启动")
         return if (missing.isEmpty()) "已就绪" else "还需：" + missing.joinToString("、")
     }
 
@@ -441,7 +463,8 @@ class SettingsScreen(internal val shell: Shell) : PageView {
     }
 
     internal fun showAlarmPerm() {
-        val pkg = "package:" + ctx.packageName
+        val selfPkg = "package:" + ctx.packageName
+        val douyinPkg = "package:" + DOUYIN_PACKAGE
         com.tiantong.spark.app.ui.v2.comp.Sheet.open(shell.activity, "定时唤醒权限") { body ->
             body.addView(
                 ctx.note(
@@ -450,38 +473,60 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                     Tokens.WARN_SOFT,
                 ),
             )
-            fun rowPrem(title: String, sub: String, ok: Boolean, action: android.content.Intent?) {
-                var click: (() -> Unit)? = null
-                if (!ok && action != null) {
-                    val a = action
-                    click = { openSys(a) }
+            fun rowPrem(
+                title: String,
+                sub: String,
+                ok: Boolean?,
+                action: android.content.Intent?,
+                passive: String = "按需",
+            ) {
+                val act = action
+                val state = when {
+                    ok == true -> "已开启"
+                    ok == false && act != null -> "去开启"
+                    else -> passive
                 }
                 body.addView(
                     ctx.settingRow(
-                        if (ok) Tokens.Icon.CHECK else Tokens.Icon.REFRESH,
+                        if (ok == true) Tokens.Icon.CHECK else Tokens.Icon.REFRESH,
                         title,
                         sub,
-                        if (ok) "已开启" else if (action != null) "去开启" else "按需",
-                        glyphColor = if (ok) 0xFF35D0A5.toInt() else Tokens.INK_DIM,
-                        onClick = click,
+                        state,
+                        glyphColor = if (ok == true) 0xFF35D0A5.toInt() else Tokens.INK_DIM,
+                        onClick = if (ok != true && act != null) ({ openSys(act) }) else null,
                     ),
                 )
             }
             rowPrem(
                 "精确闹钟", "到点准时触发（Android 12+ 需授权）", exactAlarmOk(),
-                android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse(pkg)),
+                android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse(selfPkg)),
             )
             rowPrem(
                 "电池不限制", "防止后台被省电策略冻结", batteryOk(),
-                android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse(pkg)),
+                android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse(selfPkg)),
             )
             rowPrem(
-                "自启动 / 后台", "部分国产 ROM 需在系统里允许自启动", false,
-                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse(pkg)),
+                "本应用自启动", "系统清理后台后仍能被闹钟叫醒", miuiAutoStart(ctx.packageName),
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse(selfPkg)),
             )
             rowPrem(
-                "锁定任务", "最近任务里锁定，防一键清理", false,
-                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse(pkg)),
+                "抖音自启动", "免 root 唤醒要靠系统把抖音进程拉起来", miuiAutoStart(DOUYIN_PACKAGE),
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse(douyinPkg)),
+            )
+            rowPrem(
+                "抖音省电策略", "设为「无限制」，否则拉起后可能被立刻冻结", null,
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse(douyinPkg)),
+                passive = "去设置",
+            )
+            body.addView(
+                ctx.settingRow(
+                    Tokens.Icon.REFRESH,
+                    "测试唤醒",
+                    "立即跑一次，看现在能不能打开抖音",
+                    "测试",
+                    glyphColor = Tokens.INK_DIM,
+                    onClick = { testWake() },
+                ),
             )
         }
     }
@@ -489,10 +534,11 @@ class SettingsScreen(internal val shell: Shell) : PageView {
     internal fun wakeSummary(): String {
         val entries = WakeLog.entries(shell.state.config)
         if (entries.isEmpty()) return "还没有记录"
-        val pre = entries.count { it.method == DailyAlarm.LaunchMethod.PRELOAD }
-        val mon = entries.count { it.method == DailyAlarm.LaunchMethod.MONKEY }
+        val ok = entries.count {
+            it.method == DailyAlarm.LaunchMethod.MONKEY || it.method == DailyAlarm.LaunchMethod.PRELOAD
+        }
         val fail = entries.count { it.method == DailyAlarm.LaunchMethod.FAILED }
-        return "共 ${entries.size} 次 · 免root后台 $pre / root拉界面 $mon / 失败 $fail"
+        return "共 ${entries.size} 次 · 成功 $ok / 失败 $fail"
     }
 
     internal fun showWakeLog() {
@@ -503,8 +549,8 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         } else {
             entries.joinToString("\n") { e ->
                 fmt.format(java.util.Date(e.at)) + "  " + when (e.method) {
-                    DailyAlarm.LaunchMethod.PRELOAD -> "免root·后台进程（无界面）"
                     DailyAlarm.LaunchMethod.MONKEY -> "root·拉起界面"
+                    DailyAlarm.LaunchMethod.PRELOAD -> "免root·拉起后台"
                     DailyAlarm.LaunchMethod.FAILED -> "失败"
                 } + if (e.detail.isNotBlank()) " · ${e.detail}" else ""
             }
@@ -517,7 +563,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
             )
             b.addView(
                 ctx.text(
-                    "说明：免root 只能把抖音后台进程拉起来，不会打开界面、不会亮屏；root 才会真正打开抖音。",
+                    "说明：定时唤醒通过 root 拉起抖音界面。重装本应用后 KernelSU/Magisk 的授权会被撤销，需要重新授予。",
                     11f, Tokens.INK_FAINT,
                 ),
                 ctx.lp(MATCH, WRAP, top = 10),

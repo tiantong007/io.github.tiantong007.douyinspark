@@ -103,8 +103,6 @@ data class SparkConfig(
 
     val checkWindowMinutes: Int = 10,
 
-    val launchMode: String = "auto",
-
     val afterRunAction: String = "restore",
 
     val muteDuringRun: Boolean = true,

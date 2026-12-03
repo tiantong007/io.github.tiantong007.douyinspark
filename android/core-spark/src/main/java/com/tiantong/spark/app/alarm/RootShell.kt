@@ -11,8 +11,8 @@ internal object RootShell {
 
     fun hasRoot(): Boolean {
         if (rootChecked) return rootAvailable
-        val out = exec("id")
-        rootAvailable = out?.contains("uid=0") == true
+        rootAvailable = exec("id")?.contains("uid=0") == true ||
+            exec("id", magiskMount = true)?.contains("uid=0") == true
         rootChecked = true
         return rootAvailable
     }
@@ -75,6 +75,11 @@ internal object RootShell {
 
     const val HOST_FILES_DIR = "/data/data/com.ss.android.ugc.aweme/files"
 
+    fun appopsGet(pkg: String, op: Int): String? {
+        if (!hasRoot()) return null
+        return exec("/system/bin/appops get $pkg $op")
+    }
+
     fun readText(path: String): String? {
         if (!hasRoot()) return null
         return exec("/system/bin/cat $path")
@@ -87,10 +92,16 @@ internal object RootShell {
         return out.toLongOrNull()?.times(1000L) ?: 0L
     }
 
-    private fun exec(command: String): String? =
+    private fun exec(command: String, magiskMount: Boolean = false): String? =
         runCatching {
+            val args =
+                if (magiskMount) {
+                    listOf("/system/bin/su", "-M", "-c", command)
+                } else {
+                    listOf("/system/bin/su", "-c", command)
+                }
             val process =
-                ProcessBuilder("/system/bin/su", "-M", "-c", command)
+                ProcessBuilder(args)
                     .redirectErrorStream(true)
                     .start()
             val output = StringBuilder()
