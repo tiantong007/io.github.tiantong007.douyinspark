@@ -54,15 +54,20 @@ def gh_json(*args):
 
 def read_version():
     text = GRADLE.read_text(encoding="utf-8")
-    code = re.search(r"versionCode\s*=\s*(\d+)", text)
-    name = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+    code = re.search(r"sparkCode\s*=\s*(\d+)", text) or re.search(r"versionCode\s*=\s*(\d+)", text)
+    name = re.search(r'sparkName\s*=\s*"([^"]+)"', text) or re.search(r'versionName\s*=\s*"([^"]+)"', text)
     if not code or not name:
-        raise SystemExit("android/app/build.gradle.kts 缺少 versionCode / versionName")
+        raise SystemExit("android/app/build.gradle.kts 缺少 sparkCode / sparkName")
     return int(code.group(1)), name.group(1)
 
 
 def tag_name():
     code, name = read_version()
+    if "-dbg" in name or code >= 305015 * 1000:
+        raise SystemExit(
+            f"拒绝发布调试构建：{name}（{code}）。"
+            "把 build.gradle.kts 的 versionCode / versionName 改回正式号，再跑 verify --stage release。"
+        )
     return code, name, f"{code}-{name}"
 
 

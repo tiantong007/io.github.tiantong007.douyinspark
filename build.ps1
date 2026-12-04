@@ -22,6 +22,8 @@
 param(
     [switch]$Arm64Only,
     [switch]$SkipCheck,
+    [ValidateRange(0,999)]
+    [int]$Dbg = 0,
     [ValidateSet("lite","full")]
     [string]$Flavor = "lite"
 )
@@ -62,15 +64,19 @@ Copy-Item (Join-Path $root "README.md") (Join-Path $root "android\core-spark\src
 
 # 构建前自检：版本号公式/锚点/是否已发过（tools\verify.py；-SkipCheck 可跳过）
 $verify = Join-Path $root "tools\verify.py"
-if (-not $SkipCheck -and (Test-Path $verify)) {
+if ($Dbg -gt 0) {
+    Write-Host "[0/4] 调试构建 -Dbg $Dbg：跳过版本锚点校验（产物为 vX.Y.Z-dbg.$Dbg，发布守卫会拒绝）" -ForegroundColor Yellow
+} elseif (-not $SkipCheck -and (Test-Path $verify)) {
     Write-Host "[0/4] 版本校验..." -ForegroundColor Cyan
     & python $verify --stage prebuild
     if ($LASTEXITCODE -ne 0) { throw "构建前校验未通过，已中止。改完再构建，或用 -SkipCheck 跳过。" }
 }
 
 Write-Host "[1/4] 编译 (assemble${Flavor}Release)..." -ForegroundColor Cyan
+$gradleArgs = @(":app:assemble${Flavor}Release", "--console=plain", "--no-daemon")
+if ($Dbg -gt 0) { $gradleArgs += "-PsparkDbg=$Dbg" }
 Push-Location "$root\android"
-& .\gradlew.bat ":app:assemble${Flavor}Release" --console=plain --no-daemon
+& .\gradlew.bat @gradleArgs
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "编译失败" }
 Pop-Location
 

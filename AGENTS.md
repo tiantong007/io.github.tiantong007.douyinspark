@@ -24,10 +24,11 @@ JAVA_HOME="D:/czj/xxrj/jdk21" PATH="D:/czj/xxrj/jdk21/bin:$PATH" ./gradlew.bat :
 
 ## 版本号
 
-- 已发布的版本不原地重发，要修就涨号。
-- **每次构建（不论是否发布）都必须先涨版本号**——同一个版本号绝不能对应两份不同的 APK。构建前先改版本、跑 precommit，再 build。
-- `versionCode = MAJOR*100000 + MINOR*1000 + PATCH`，`versionName = "vX.Y.Z"`。
-- 改版本要同步四处锚点：`README.md`、`android/core-spark/src/main/assets/docs/manual.md`、`docs/ui/index.html`、`docs/ui/index-b.html`。`tools/verify.py` 会查。
+- 三段语义：`PATCH`（第三位）只装修复；`MINOR`（第二位）装新功能，归零 PATCH；`MAJOR`（第一位）装不兼容的大改，归零后两位。跨级时低位一律归零。
+- `versionCode = MAJOR*100000 + MINOR*1000 + PATCH`，`versionName = "vMAJOR.MINOR.PATCH"`。同一功能的多轮调试只占一个 PATCH，验证定型后才涨。
+- **正式号只在发布时确定**：调试期间不动 `build.gradle.kts` 的版本行，用 `./build.ps1 -Flavor full -Dbg N` 出 `vX.Y.Z-dbg.N`，号段 `正式号*1000+N`，不占正式序列；`tools/publish.py` 会拒绝任何带 `-dbg` 或落在调试号段的构建。
+- 已发布版本不原地重发，要修就涨号；同一正式号绝不能对应两份不同 APK。
+- 改正式版本要同步四处锚点：`README.md`、`android/core-spark/src/main/assets/docs/manual.md`、`docs/ui/index.html`、`docs/ui/index-b.html`。`tools/verify.py` 会查（调试构建跳过此检查）。
 
 ## 提交前
 

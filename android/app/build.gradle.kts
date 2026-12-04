@@ -36,11 +36,16 @@ android {
     }
 
     defaultConfig {
-        // 应用 id 与版本号唯一真源：发版只改这三行
+        // 应用 id 与版本号唯一真源：发版只改下面两行 sparkCode / sparkName
         applicationId = "io.github.tiantong007.douyinspark"
-        // versionCode = MAJOR*100000 + MINOR*1000 + PATCH，见 docs/adr/0001 第 16 条
-        versionCode = 305015
-        versionName = "v3.5.15"
+        // versionCode = MAJOR*100000 + MINOR*1000 + PATCH，见 AGENTS.md 版本号段
+        // 调试构建（build.ps1 -Dbg N）经 -PsparkDbg 覆盖，不写文件、不占正式序列：
+        // 号段取正式号*1000+N，versionName 带 -dbg.N 后缀，发布守卫据此拒绝上线。
+        val sparkCode = 305015
+        val sparkName = "v3.5.15"
+        val sparkDbg = (project.findProperty("sparkDbg") as String?)?.toIntOrNull()
+        versionCode = if (sparkDbg != null) sparkCode * 1000 + sparkDbg else sparkCode
+        versionName = if (sparkDbg != null) "$sparkName-dbg.$sparkDbg" else sparkName
         minSdk = 28
         targetSdk = 36
     }

@@ -54,10 +54,10 @@ def run(args, check=False):
 
 def read_version():
     text = GRADLE.read_text(encoding="utf-8")
-    code = re.search(r"versionCode\s*=\s*(\d+)", text)
-    name = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+    code = re.search(r"sparkCode\s*=\s*(\d+)", text) or re.search(r"versionCode\s*=\s*(\d+)", text)
+    name = re.search(r'sparkName\s*=\s*"([^"]+)"', text) or re.search(r'versionName\s*=\s*"([^"]+)"', text)
     if not code or not name:
-        raise SystemExit("build.gradle.kts 读不到 versionCode / versionName")
+        raise SystemExit("build.gradle.kts 读不到 sparkCode / sparkName（或 versionCode / versionName）")
     return int(code.group(1)), name.group(1)
 
 

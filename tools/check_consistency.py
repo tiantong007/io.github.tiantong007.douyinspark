@@ -126,10 +126,10 @@ def check_duplicate_types():
 # ── 4. 版本锚点同步 ────────────────────────────────────────────────
 def check_versions():
     gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
-    vc = re.search(r"versionCode\s*=\s*(\d+)", gradle)
-    vn = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
+    vc = re.search(r"sparkCode\s*=\s*(\d+)", gradle) or re.search(r"versionCode\s*=\s*(\d+)", gradle)
+    vn = re.search(r'sparkName\s*=\s*"([^"]+)"', gradle) or re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
     if not vc or not vn:
-        err("build.gradle.kts 读不到 versionCode/versionName")
+        err("build.gradle.kts 读不到 sparkCode/sparkName")
         return
     vc, vn = vc.group(1), vn.group(1)
     targets = {
