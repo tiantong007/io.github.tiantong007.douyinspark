@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import com.tiantong.spark.app.config.ConfigStore
+import com.tiantong.spark.core.ModLog
 import java.util.Calendar
 
 object DailyAlarm {
@@ -77,9 +78,10 @@ object DailyAlarm {
             } else {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             }
-        }.onFailure {
-
+        }.onFailure { e ->
+            ModLog.w("setExact 失败，退回 setAndAllowWhileIdle：$e")
             runCatching { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
+                .onFailure { ModLog.e("setAndAllowWhileIdle 也失败，闹钟未注册：$it") }
         }
     }
 
@@ -97,7 +99,10 @@ object DailyAlarm {
 
     fun launchDouyin(context: Context): LaunchMethod {
         lastLaunchError = null
-        val mode = runCatching { ConfigStore.load(context).launchMode }.getOrDefault("auto")
+        val mode =
+            runCatching { ConfigStore.load(context).launchMode }
+                .onFailure { ModLog.w("读取 launchMode 失败，按 auto 处理：$it") }
+                .getOrDefault("auto")
         val rootAllowed = mode != "preload"
         val preloadAllowed = mode != "root"
         if (rootAllowed) {
@@ -152,7 +157,8 @@ object DailyAlarm {
                 Intent(context, AlarmReceiver::class.java).setAction(ACTION_ALARM),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        }.getOrNull()
+        }.onFailure { ModLog.e("创建闹钟 PendingIntent 失败：$it") }
+            .getOrNull()
 
     private fun retryPendingIntent(context: Context): PendingIntent? =
         runCatching {
@@ -162,5 +168,6 @@ object DailyAlarm {
                 Intent(context, AlarmReceiver::class.java).setAction(ACTION_RETRY),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        }.getOrNull()
+        }.onFailure { ModLog.e("创建重试 PendingIntent 失败：$it") }
+            .getOrNull()
 }
