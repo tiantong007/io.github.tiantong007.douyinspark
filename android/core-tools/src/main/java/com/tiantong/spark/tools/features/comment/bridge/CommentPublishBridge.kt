@@ -1,5 +1,7 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
+import com.tiantong.spark.tools.core.TimeOut
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiError
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.core.ToolModLog
@@ -69,15 +71,15 @@ object CommentPublishBridge {
         sticker: Any? = null,
         images: List<UploadedImage> = emptyList(),
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录，无法发评论")
-        if (awemeId.isBlank()) return errorJson("awemeId 不能为空")
-        if (text.isBlank() && sticker == null && images.isEmpty()) return errorJson("正文、表情包、图片至少给一个")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录，无法发评论")
+        if (awemeId.isBlank()) return JsonOut.err("awemeId 不能为空")
+        if (text.isBlank() && sticker == null && images.isEmpty()) return JsonOut.err("正文、表情包、图片至少给一个")
 
         val stickerParams = sticker?.let { stickerFields(it) }.orEmpty()
-        if (sticker != null && stickerParams["sticker_uri"] == null) return errorJson("该表情包缺少动图地址")
+        if (sticker != null && stickerParams["sticker_uri"] == null) return JsonOut.err("该表情包缺少动图地址")
 
-        val api = CommentResolver.api() ?: return errorJson("评论接口创建失败")
-        val publish = CommentResolver.resolvePublishMethod() ?: return errorJson("评论发布方法未定位")
+        val api = CommentResolver.api() ?: return JsonOut.err("评论接口创建失败")
+        val publish = CommentResolver.resolvePublishMethod() ?: return JsonOut.err("评论发布方法未定位")
 
         val fields =
             linkedMapOf<String, Any?>(
@@ -95,22 +97,22 @@ object CommentPublishBridge {
 
         val args =
             runCatching { buildArgs(publish, fields) }
-                .getOrElse { return errorJson("发布参数构建失败: ${it.cause ?: it}") }
+                .getOrElse { return JsonOut.err("发布参数构建失败: ${it.cause ?: it}") }
 
         val observable =
             runCatching { publish.invoke(api, *args) }
-                .getOrElse { return errorJson("发布调用失败: ${it.cause ?: it}") }
-                ?: return errorJson("发布返回为空")
+                .getOrElse { return JsonOut.err("发布调用失败: ${it.cause ?: it}") }
+                ?: return JsonOut.err("发布返回为空")
 
         val response =
             runCatching { awaitObservable(observable) }
-                .getOrElse { return errorJson("发布评论失败：${ApiError.describe(it.cause ?: it)}") }
-                ?: return errorJson("发布无响应（超时）")
+                .getOrElse { return JsonOut.err("发布评论失败：${ApiError.describe(it.cause ?: it)}") }
+                ?: return JsonOut.err("发布无响应（超时）")
 
         val statusCode = (ToolReflect.field(response, "status_code") as? Number)?.toInt() ?: 0
         if (statusCode != 0) {
             val message = ToolReflect.field(response, "status_msg") as? String ?: ""
-            return errorJson("发布失败 status_code=$statusCode $message")
+            return JsonOut.err("发布失败 status_code=$statusCode $message")
         }
 
         val comment = ToolReflect.field(response, "comment")
@@ -124,7 +126,7 @@ object CommentPublishBridge {
             ?.let { result.put("text", it) }
         (comment?.let { ToolReflect.field(it, "createTime") as? Number }?.toLong() ?: 0L)
             .takeIf { it > 0 }
-            ?.let { result.put("createTime", formatTime(it)) }
+            ?.let { result.put("createTime", TimeOut.fmt(it)) }
         return result.toString()
     }
 
@@ -317,8 +319,5 @@ object CommentPublishBridge {
         return result[0]
     }
 
-    private fun formatTime(seconds: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

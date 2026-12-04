@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.publish.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import android.media.MediaMetadataRetriever
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.publish.model.PublishMention
@@ -27,15 +28,15 @@ object PublishNoteBridge {
         musicId: String?,
         isStory: Boolean,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
-        if (imagePaths.isEmpty()) return errorJson("缺少 imagePaths（本地图片或视频路径）")
-        if (imagePaths.size > MAX_FILES) return errorJson("最多 $MAX_FILES 个文件")
-        val caller = PublishResolver.resolvePublishCaller() ?: return errorJson("发布接口未定位")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (imagePaths.isEmpty()) return JsonOut.err("缺少 imagePaths（本地图片或视频路径）")
+        if (imagePaths.size > MAX_FILES) return JsonOut.err("最多 $MAX_FILES 个文件")
+        val caller = PublishResolver.resolvePublishCaller() ?: return JsonOut.err("发布接口未定位")
 
         val videoFiles = imagePaths.filter { PublishUploader.isVideoFile(it) }
         val imageFiles = imagePaths - videoFiles.toSet()
         if (videoFiles.isNotEmpty() && imageFiles.isNotEmpty()) {
-            return errorJson("图片与视频文件不能混传：视频走动图形态，请整批传图片或整批传视频")
+            return JsonOut.err("图片与视频文件不能混传：视频走动图形态，请整批传图片或整批传视频")
         }
 
         val fields = PublishDefaults.note()
@@ -45,10 +46,10 @@ object PublishNoteBridge {
             } else {
                 buildImageNote(fields, imageFiles, text, title, mentions, musicId, isStory)
             }
-        }.getOrElse { return errorJson(it.message ?: "素材处理失败") }
+        }.getOrElse { return JsonOut.err(it.message ?: "素材处理失败") }
 
         return runCatching { PublishReplayBridge.sendJson(caller, fields) }
-            .getOrElse { errorJson("发布失败: ${it.cause ?: it}") }
+            .getOrElse { JsonOut.err("发布失败: ${it.cause ?: it}") }
     }
 
     private fun buildImageNote(
@@ -178,5 +179,4 @@ object PublishNoteBridge {
         }
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

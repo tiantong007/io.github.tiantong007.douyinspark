@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 object Reflect {
     private val fieldsByClass = ConcurrentHashMap<Class<*>, Map<String, Field>>()
     private val methodsByClass = ConcurrentHashMap<Class<*>, Map<String, Method>>()
+    private val sigCache = ConcurrentHashMap<String, Method>()
 
     fun field(
         holder: Any,
@@ -51,10 +52,13 @@ object Reflect {
         name: String,
         vararg args: Any?,
     ): Any? {
+        val clazz = target.javaClass
+        val key = clazz.name + "#" + name + "/" + args.size
         val method =
-            target.javaClass.methods.firstOrNull {
-                it.name == name && it.parameterCount == args.size
-            } ?: return null
+            sigCache[key] ?: clazz.methods
+                .firstOrNull { it.name == name && it.parameterCount == args.size }
+                ?.also { sigCache[key] = it }
+                ?: return null
         return runCatching { method.invoke(target, *args) }.getOrNull()
     }
 

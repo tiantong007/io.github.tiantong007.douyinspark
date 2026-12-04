@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.publish.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolReflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.search.resolver.SearchResolver
@@ -19,11 +20,11 @@ object PublishMusicBridge {
         cursor: Int,
         count: Int,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
-        if (keyword.isBlank()) return errorJson("关键词为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (keyword.isBlank()) return JsonOut.err("关键词为空")
 
-        val api = SearchResolver.resolveApiProvider() ?: return errorJson("搜索 API 未定位")
-        val genericCall = SearchResolver.resolveGenericCall() ?: return errorJson("搜索请求方法未定位")
+        val api = SearchResolver.resolveApiProvider() ?: return JsonOut.err("搜索 API 未定位")
+        val genericCall = SearchResolver.resolveGenericCall() ?: return JsonOut.err("搜索请求方法未定位")
 
         val params = LinkedHashMap<String, String>()
         params["keyword"] = keyword
@@ -37,11 +38,11 @@ object PublishMusicBridge {
 
         val call =
             genericCall.invoke(api, MUSIC_SEARCH_PATH, params)
-                ?: return errorJson("请求对象创建失败")
+                ?: return JsonOut.err("请求对象创建失败")
         val response =
             runCatching { ToolReflect.invokeOrThrow(call, "execute") }
-                .getOrElse { return errorJson("请求执行失败: ${it.message ?: it}") }
-        val body = ToolReflect.field(response, "body")?.toString() ?: return errorJson("响应体为空")
+                .getOrElse { return JsonOut.err("请求执行失败: ${it.message ?: it}") }
+        val body = ToolReflect.field(response, "body")?.toString() ?: return JsonOut.err("响应体为空")
         return parseResponse(body, cursor)
     }
 
@@ -94,5 +95,4 @@ object PublishMusicBridge {
         return time + random
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

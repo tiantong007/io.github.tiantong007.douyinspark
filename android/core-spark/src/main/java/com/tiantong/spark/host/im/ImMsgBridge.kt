@@ -1,5 +1,7 @@
 package com.tiantong.spark.host.im
 
+import com.tiantong.spark.core.Time
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
@@ -42,11 +44,11 @@ object ImMsgBridge {
         sender: String = "",
         keyword: String = "",
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return Json.err("会话 ID 为空")
+        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录")
 
         val pageSize = limit.coerceIn(1, MAX_PAGE_SIZE)
-        val dao = resolveMsgDao() ?: return errorJson("消息数据层获取失败（IM 未初始化）")
+        val dao = resolveMsgDao() ?: return Json.err("消息数据层获取失败（IM 未初始化）")
         val daoClass = dao.javaClass
 
         val messages: List<*> =
@@ -66,7 +68,7 @@ object ImMsgBridge {
             }.getOrElse {
                 ModLog.e("getMessages 查询失败", it)
                 null
-            } ?: return errorJson("消息查询失败（DAO 方法未定位）")
+            } ?: return Json.err("消息查询失败（DAO 方法未定位）")
 
         val ordered = messages.filterNotNull().reversed()
         val arr = JSONArray()
@@ -120,13 +122,13 @@ object ImMsgBridge {
         quoteNickname: String,
         timeoutSec: Int = SEND_TIMEOUT_SEC.toInt(),
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (text.isBlank()) return errorJson("消息内容为空")
-        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return Json.err("会话 ID 为空")
+        if (text.isBlank()) return Json.err("消息内容为空")
+        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录")
 
         val conversation =
             resolveConversation(conversationId)
-                ?: return errorJson("会话不存在或未加载（conversationId=$conversationId）")
+                ?: return Json.err("会话不存在或未加载（conversationId=$conversationId）")
 
         return runCatching {
             var referenceInfoToAttach: Any? = null
@@ -135,13 +137,13 @@ object ImMsgBridge {
             val content = contentClass.getDeclaredConstructor().newInstance()
             val setText =
                 contentClass.methods.firstOrNull { it.name == "setText" && it.parameterCount == 1 }
-                    ?: return errorJson("文本 setter 未找到")
+                    ?: return Json.err("文本 setter 未找到")
             setText.invoke(content, text)
 
             if (quoteMessageId > 0) {
                 val quoted =
                     findMessageById(conversationId, quoteMessageId)
-                        ?: return errorJson("被引用消息不存在（messageId=$quoteMessageId）")
+                        ?: return Json.err("被引用消息不存在（messageId=$quoteMessageId）")
                 val quotedContent = Reflect.getter(quoted, "getContent")?.toString() ?: ""
                 val senderUid = (Reflect.getter(quoted, "getSender") as? Number)?.toLong() ?: 0L
 
@@ -177,10 +179,10 @@ object ImMsgBridge {
             val toJson =
                 gsonClass.methods.firstOrNull {
                     it.name == "toJson" && it.parameterCount == 1
-                } ?: return errorJson("消息序列化方法未找到")
+                } ?: return Json.err("消息序列化方法未找到")
             val contentJson = toJson.invoke(gson, content) as String
 
-            val builder = createMessageBuilder() ?: return errorJson("消息构造器获取失败")
+            val builder = createMessageBuilder() ?: return Json.err("消息构造器获取失败")
             val buildMethods = builder.javaClass.methods
             buildMethods
                 .first { it.name == "conversation" && it.parameterCount == 1 }
@@ -194,7 +196,7 @@ object ImMsgBridge {
             val message =
                 buildMethods
                     .first { it.name == "build" && it.parameterCount == 0 }
-                    .invoke(builder) ?: return errorJson("消息构造失败")
+                    .invoke(builder) ?: return Json.err("消息构造失败")
 
             Reflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, content)
             Reflect.fieldsOf(message.javaClass)["contentUpdateFrom"]?.set(message, "message_builder")
@@ -211,7 +213,7 @@ object ImMsgBridge {
             ext?.put("im_client_send_msg_time", now.toString())
             ext?.put("a:ntp_ready", "0")
 
-            val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
+            val utils = messageUtils() ?: return Json.err("消息发送工具获取失败")
 
             val listener = SendListener(
                 Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()),
@@ -220,10 +222,10 @@ object ImMsgBridge {
             val sendMethod =
                 utils.javaClass.methods.firstOrNull {
                     it.name == "sendMessage" && it.parameterCount == 3
-                } ?: return errorJson("发送方法未找到")
+                } ?: return Json.err("发送方法未找到")
             sendMethod.invoke(utils, message, HashMap<String, String>(), listener.proxy)
 
-            listener.await()?.let { return errorJson(it) }
+            listener.await()?.let { return Json.err(it) }
 
             val sent = listener.sentMessage ?: message
             val msgId = (Reflect.getter(sent, "getMsgId") as? Number)?.toLong() ?: 0L
@@ -236,7 +238,7 @@ object ImMsgBridge {
                 .toString()
         }.getOrElse {
             ModLog.e("sendText 失败", it)
-            errorJson("发送异常: ${it.cause ?: it}")
+            Json.err("发送异常: ${it.cause ?: it}")
         }
     }
 
@@ -245,13 +247,13 @@ object ImMsgBridge {
         contentJson: String,
         timeoutSec: Int = SEND_TIMEOUT_SEC.toInt(),
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (contentJson.isBlank()) return errorJson("表情内容为空")
-        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return Json.err("会话 ID 为空")
+        if (contentJson.isBlank()) return Json.err("表情内容为空")
+        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录")
 
         val conversation =
             resolveConversation(conversationId)
-                ?: return errorJson("会话不存在或未加载（conversationId=$conversationId）")
+                ?: return Json.err("会话不存在或未加载（conversationId=$conversationId）")
 
         return runCatching {
 
@@ -267,14 +269,14 @@ object ImMsgBridge {
                         }.invoke(gson, contentJson, contentClass)
                 }.getOrNull()
 
-            val builder = createMessageBuilder() ?: return errorJson("消息构造器获取失败")
+            val builder = createMessageBuilder() ?: return Json.err("消息构造器获取失败")
             val buildMethods = builder.javaClass.methods
             buildMethods.first { it.name == "conversation" && it.parameterCount == 1 }.invoke(builder, conversation)
             buildMethods.first { it.name == "msgType" && it.parameterCount == 1 }.invoke(builder, MSG_TYPE_EMOJI)
             buildMethods.first { it.name == "content" && it.parameterCount == 1 }.invoke(builder, contentJson)
             val message =
                 buildMethods.first { it.name == "build" && it.parameterCount == 0 }.invoke(builder)
-                    ?: return errorJson("消息构造失败")
+                    ?: return Json.err("消息构造失败")
 
             if (contentObj != null) {
                 Reflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, contentObj)
@@ -289,16 +291,16 @@ object ImMsgBridge {
             ext?.put("im_client_send_msg_time", now.toString())
             ext?.put("a:ntp_ready", "0")
 
-            val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
+            val utils = messageUtils() ?: return Json.err("消息发送工具获取失败")
             val listener = SendListener(
                 Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()),
                 timeoutSec.coerceIn(3, 120).toLong(),
             )
             val sendMethod =
                 utils.javaClass.methods.firstOrNull { it.name == "sendMessage" && it.parameterCount == 3 }
-                    ?: return errorJson("发送方法未找到")
+                    ?: return Json.err("发送方法未找到")
             sendMethod.invoke(utils, message, HashMap<String, String>(), listener.proxy)
-            listener.await()?.let { return errorJson(it) }
+            listener.await()?.let { return Json.err(it) }
 
             val sent = listener.sentMessage ?: message
             val msgId = (Reflect.getter(sent, "getMsgId") as? Number)?.toLong() ?: 0L
@@ -310,7 +312,7 @@ object ImMsgBridge {
                 .toString()
         }.getOrElse {
             ModLog.e("sendEmoji 失败", it)
-            errorJson("发送异常: ${it.cause ?: it}")
+            Json.err("发送异常: ${it.cause ?: it}")
         }
     }
 
@@ -450,7 +452,7 @@ object ImMsgBridge {
         json.put("msgType", (Reflect.getter(msg, "getMsgType") as? Number)?.toInt() ?: 0)
         (Reflect.getter(msg, "getCreatedAt") as? Number)?.takeIf { it.toLong() > 0 }?.let {
             json.put("createdAt", it.toLong())
-            json.put("time", formatTime(it.toLong() / 1000))
+            json.put("time", Time.fmt(it.toLong() / 1000))
         }
         (Reflect.getter(msg, "getSender") as? Number)?.let { json.put("sender", it.toLong()) }
         (Reflect.getter(msg, "isSelf") as? Boolean)?.let { json.put("isSelf", it) }
@@ -545,10 +547,6 @@ object ImMsgBridge {
         return json
     }
 
-    private fun formatTime(seconds: Long): String =
-        java.text
-            .SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-            .format(java.util.Date(seconds * 1000))
 
     private fun latestSelfImageMsgId(conversationId: String): Pair<Long, JSONObject?> {
         return runCatching {
@@ -564,5 +562,4 @@ object ImMsgBridge {
         }.getOrDefault(0L to null)
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

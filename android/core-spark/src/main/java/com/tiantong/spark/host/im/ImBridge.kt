@@ -1,5 +1,7 @@
 package com.tiantong.spark.host.im
 
+import com.tiantong.spark.core.Time
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
@@ -35,14 +37,14 @@ object ImBridge {
         isGroup: Boolean? = null,
         resolveUsers: Boolean = true,
     ): String {
-        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (AccountBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录")
 
         val listModel =
             resolveConversationListModel()
-                ?: return errorJson("会话列表模型获取失败（IM 未初始化或链路变动）")
+                ?: return Json.err("会话列表模型获取失败（IM 未初始化或链路变动）")
         val conversations =
             Reflect.getter(listModel, "getAllConversationSync") as? List<*>
-                ?: return errorJson("会话列表读取失败")
+                ?: return Json.err("会话列表读取失败")
 
         val ownerUid = currentUid()
         val users = if (resolveUsers) prefetchUsers(conversations, ownerUid, limit, isGroup) else emptyMap()
@@ -181,7 +183,7 @@ object ImBridge {
         json: JSONObject,
     ) {
         (Reflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
-            json.put("lastMessageTime", formatTime(it.toLong() / 1000))
+            json.put("lastMessageTime", Time.fmt(it.toLong() / 1000))
         }
         Reflect.getter(conv, "getLastHintMessage")?.let { hint ->
             val text = hint?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
@@ -278,7 +280,6 @@ object ImBridge {
             else -> 0L
         }
 
-    private fun formatTime(seconds: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
 
     private fun conversationIsGroup(conv: Any): Boolean? =
         runCatching {
@@ -302,7 +303,6 @@ object ImBridge {
         return haystack.contains(keyword, ignoreCase = true)
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }
 
 private object ImUserBridge {

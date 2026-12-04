@@ -133,7 +133,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         val config = shell.state.config
         val on = config.enabled
         val alarmOn = config.alarmHour >= 0
-        val tstr = if (alarmOn) formatTime(config.alarmHour, config.alarmMinute) else "—"
+        val tstr = if (alarmOn) formatClock(config.alarmHour, config.alarmMinute) else "—"
         val frame = android.widget.FrameLayout(ctx).apply {
             background = ctx.gradient(Tokens.HERO_START, Tokens.HERO_END, Tokens.R_XL)
             layoutParams = ctx.lp(MATCH, WRAP, top = 10, bottom = 4)
@@ -205,7 +205,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
             .setPositiveButton("知道了", null).show()
     }
 
-    internal fun formatTime(hour: Int, minute: Int): String =
+    internal fun formatClock(hour: Int, minute: Int): String =
         (if (hour < 10) "0$hour" else "$hour") + ":" + (if (minute < 10) "0$minute" else "$minute")
 
     internal fun pickTime() {
@@ -219,7 +219,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                     shell.state.update { it.copy(alarmHour = h, alarmMinute = m, alarmAsked = true) }
                     DailyAlarm.schedule(ctx, h, m)
                     shell.rebuild()
-                    ctx.tip("已设为 ${formatTime(h, m)}")
+                    ctx.tip("已设为 ${formatClock(h, m)}")
                 },
                 hour,
                 minute,
@@ -294,7 +294,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                 { _, hh, mm ->
                     shell.state.update { it.copy(retryStartHour = hh, retryStartMinute = mm) }
                     shell.rebuild()
-                    ctx.tip("从 ${formatTime(hh, mm)} 起补发")
+                    ctx.tip("从 ${formatClock(hh, mm)} 起补发")
                 },
                 h,
                 m,
@@ -340,7 +340,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         if (start < 0 || end < 0 || (start == 0 && end == 0)) {
             "全天"
         } else {
-            formatTime(start / 60, start % 60) + " – " + formatTime(end / 60, end % 60)
+            formatClock(start / 60, start % 60) + " – " + formatClock(end / 60, end % 60)
         }
 
     internal fun confirmResetRules() {
@@ -369,11 +369,11 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         if (alarmBad || retryBad) {
             val why = buildString {
                 if (alarmBad) {
-                    append("定时唤醒是 ${formatTime(config.alarmHour, config.alarmMinute)}，不在发送时段内；到点醒来自动轮会直接跳过。")
+                    append("定时唤醒是 ${formatClock(config.alarmHour, config.alarmMinute)}，不在发送时段内；到点醒来自动轮会直接跳过。")
                 }
                 if (retryBad) {
                     if (isNotEmpty()) append("\n")
-                    append("补发开始时间是 ${formatTime(config.retryStartHour, config.retryStartMinute)}，也不在发送时段内；补发同样会被跳过。")
+                    append("补发开始时间是 ${formatClock(config.retryStartHour, config.retryStartMinute)}，也不在发送时段内；补发同样会被跳过。")
                 }
             }
             android.app.AlertDialog.Builder(ctx)

@@ -1,5 +1,7 @@
 package com.tiantong.spark.tools.features.notice.bridge
 
+import com.tiantong.spark.tools.core.TimeOut
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.notice.resolver.NoticeResolver
@@ -31,18 +33,18 @@ object NoticeBridge {
         cursor: Long,
         count: Int,
     ): String {
-        if (AccountToolBridge.getCurrentUserId() == null) return errorJson("未登录")
+        if (AccountToolBridge.getCurrentUserId() == null) return JsonOut.err("未登录")
         val typeInt =
             GROUP_TYPES[type]
-                ?: return errorJson("未知分组: $type（支持 ${GROUP_TYPES.keys.joinToString("/")}）")
+                ?: return JsonOut.err("未知分组: $type（支持 ${GROUP_TYPES.keys.joinToString("/")}）")
 
         val fetchMethod =
             NoticeResolver.resolveFetchNoticeMethod()
-                ?: return errorJson("通知列表接口未定位（DexKit 未就绪或特征失效）")
-        val api = apiInstance(fetchMethod.declaringClass) ?: return errorJson("通知接口实例未取得")
+                ?: return JsonOut.err("通知列表接口未定位（DexKit 未就绪或特征失效）")
+        val api = apiInstance(fetchMethod.declaringClass) ?: return JsonOut.err("通知接口实例未取得")
         val group =
             resolveGroupId(typeInt)
-                ?: return errorJson("分组换算失败（分组映射方法未定位）")
+                ?: return JsonOut.err("分组换算失败（分组映射方法未定位）")
 
         val future =
             runCatching {
@@ -76,11 +78,11 @@ object NoticeBridge {
                     0,
                     0,
                 )
-            }.getOrElse { return errorJson("通知列表请求失败: ${unwrap(it)}") }
+            }.getOrElse { return JsonOut.err("通知列表请求失败: ${unwrap(it)}") }
         val response =
             runCatching { (future as Future<*>).get() }
-                .getOrElse { return errorJson("通知列表响应失败: ${unwrap(it)}") }
-                ?: return errorJson("通知列表响应为空")
+                .getOrElse { return JsonOut.err("通知列表响应失败: ${unwrap(it)}") }
+                ?: return JsonOut.err("通知列表响应为空")
 
         return formatResponse(response, type)
     }
@@ -89,20 +91,20 @@ object NoticeBridge {
         cursor: Long,
         count: Int,
     ): String {
-        if (AccountToolBridge.getCurrentUserId() == null) return errorJson("未登录")
+        if (AccountToolBridge.getCurrentUserId() == null) return JsonOut.err("未登录")
 
         val mineMethod =
             NoticeResolver.resolveMineCommentMethod()
-                ?: return errorJson("发出的评论接口未定位（DexKit 未就绪或特征失效）")
-        val api = apiInstance(mineMethod.declaringClass) ?: return errorJson("通知接口实例未取得")
+                ?: return JsonOut.err("发出的评论接口未定位（DexKit 未就绪或特征失效）")
+        val api = apiInstance(mineMethod.declaringClass) ?: return JsonOut.err("通知接口实例未取得")
 
         val observable =
             runCatching { mineMethod.invoke(api, cursor, count) }
-                .getOrElse { return errorJson("发出的评论请求失败: ${unwrap(it)}") }
+                .getOrElse { return JsonOut.err("发出的评论请求失败: ${unwrap(it)}") }
         val response =
             runCatching { awaitObservable(observable) }
-                .getOrElse { return errorJson("发出的评论响应失败: ${unwrap(it)}") }
-                ?: return errorJson("发出的评论响应为空")
+                .getOrElse { return JsonOut.err("发出的评论响应失败: ${unwrap(it)}") }
+                ?: return JsonOut.err("发出的评论响应为空")
 
         return formatResponse(response, "sent_comment")
     }
@@ -113,13 +115,13 @@ object NoticeBridge {
     ): String {
         val text =
             runCatching { gsonToJson(response) }
-                .getOrElse { return errorJson("响应序列化失败: $it") }
+                .getOrElse { return JsonOut.err("响应序列化失败: $it") }
         val root =
             runCatching { JSONObject(text) }
-                .getOrElse { return errorJson("响应解析失败: $it") }
+                .getOrElse { return JsonOut.err("响应解析失败: $it") }
 
         val status = root.optInt("status_code", -1)
-        if (status != 0) return errorJson("服务端返回错误 status_code=$status ${root.optString("status_msg")}")
+        if (status != 0) return JsonOut.err("服务端返回错误 status_code=$status ${root.optString("status_msg")}")
 
         val items = root.optJSONArray("comment_list") ?: root.optJSONArray("notice_list_v2") ?: root.optJSONArray("items") ?: JSONArray()
         val out = JSONArray()
@@ -141,7 +143,7 @@ object NoticeBridge {
     private fun extractNoticeItem(item: JSONObject): JSONObject {
         val out = JSONObject()
         takeTime(item)?.let {
-            out.put("time", formatTime(it))
+            out.put("time", TimeOut.fmt(it))
             out.put("timestamp", it)
         }
         out.put("read", item.optBoolean("has_read", false))
@@ -173,7 +175,7 @@ object NoticeBridge {
 
                 if (!out.has("time")) {
                     takeTime(value)?.let {
-                        out.put("time", formatTime(it))
+                        out.put("time", TimeOut.fmt(it))
                         out.put("timestamp", it)
                     }
                 }
@@ -244,11 +246,8 @@ object NoticeBridge {
         return method.invoke(null, target) as String
     }
 
-    private fun formatTime(epochSeconds: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date(epochSeconds * 1000))
 
     private fun unwrap(throwable: Throwable): Throwable =
         if (throwable is InvocationTargetException) throwable.cause ?: throwable else throwable
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

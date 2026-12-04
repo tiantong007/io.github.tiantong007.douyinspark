@@ -1,5 +1,7 @@
 package com.tiantong.spark.tools.features.im.bridge
 
+import com.tiantong.spark.tools.core.TimeOut
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.core.ToolModLog
 import com.tiantong.spark.tools.core.ToolReflect
@@ -37,11 +39,11 @@ object ImMsgToolBridge {
         sender: String = "",
         keyword: String = "",
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val pageSize = limit.coerceIn(1, MAX_PAGE_SIZE)
-        val dao = resolveMsgDao() ?: return errorJson("消息数据层获取失败（IM 未初始化）")
+        val dao = resolveMsgDao() ?: return JsonOut.err("消息数据层获取失败（IM 未初始化）")
         val daoClass = dao.javaClass
 
         val messages: List<*> =
@@ -61,7 +63,7 @@ object ImMsgToolBridge {
             }.getOrElse {
                 ToolModLog.e("getMessages 查询失败", it)
                 null
-            } ?: return errorJson("消息查询失败（DAO 方法未定位）")
+            } ?: return JsonOut.err("消息查询失败（DAO 方法未定位）")
 
         val ordered = messages.filterNotNull().reversed()
         val arr = JSONArray()
@@ -104,18 +106,18 @@ object ImMsgToolBridge {
         conversationId: String,
         messageId: Long,
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (messageId <= 0L) return errorJson("messageId 非法")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (messageId <= 0L) return JsonOut.err("messageId 非法")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val message =
             findMessageById(conversationId, messageId)
-                ?: return errorJson("消息不存在或不属于该会话（messageId=$messageId）")
-        if (ToolReflect.getter(message, "isSelf") != true) return errorJson("只能撤回本账号发出的消息")
-        if (isRecalledByExt(message)) return errorJson("消息已撤回")
+                ?: return JsonOut.err("消息不存在或不属于该会话（messageId=$messageId）")
+        if (ToolReflect.getter(message, "isSelf") != true) return JsonOut.err("只能撤回本账号发出的消息")
+        if (isRecalledByExt(message)) return JsonOut.err("消息已撤回")
 
         return runCatching {
-            val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
+            val utils = messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
             val utilsClass = Class.forName(MESSAGE_UTILS, false, ToolHostRuntime.requireClassLoader())
             val messageClass = Class.forName(MESSAGE_MODEL, false, ToolHostRuntime.requireClassLoader())
@@ -128,11 +130,11 @@ object ImMsgToolBridge {
                             it.parameterTypes[0] == messageClass &&
                             it.parameterTypes[1] == listenerClass
                     }.singleOrNull { it.name !in semanticNames }
-                    ?: return errorJson("撤回方法未定位")
+                    ?: return JsonOut.err("撤回方法未定位")
 
             val listener = SendListener(listenerClass)
             recallMethod.invoke(utils, message, listener.proxy)
-            listener.await()?.let { return errorJson(it) }
+            listener.await()?.let { return JsonOut.err(it) }
 
             JSONObject()
                 .put("ok", true)
@@ -141,7 +143,7 @@ object ImMsgToolBridge {
                 .toString()
         }.getOrElse {
             ToolModLog.e("revoke 失败", it)
-            errorJson("撤回异常: ${it.cause ?: it}")
+            JsonOut.err("撤回异常: ${it.cause ?: it}")
         }
     }
 
@@ -150,17 +152,17 @@ object ImMsgToolBridge {
         messageId: Long,
         newText: String,
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (messageId <= 0L) return errorJson("messageId 非法")
-        if (newText.isBlank()) return errorJson("新文本为空")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (messageId <= 0L) return JsonOut.err("messageId 非法")
+        if (newText.isBlank()) return JsonOut.err("新文本为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val message =
             findMessageById(conversationId, messageId)
-                ?: return errorJson("消息不存在或不属于该会话")
-        if (isRecalledByExt(message)) return errorJson("消息已撤回，无法编辑")
+                ?: return JsonOut.err("消息不存在或不属于该会话")
+        if (isRecalledByExt(message)) return JsonOut.err("消息已撤回，无法编辑")
         if ((ToolReflect.getter(message, "getMsgType") as? Number)?.toInt() != MSG_TYPE_TEXT) {
-            return errorJson("仅支持编辑文本消息")
+            return JsonOut.err("仅支持编辑文本消息")
         }
 
         return runCatching {
@@ -189,7 +191,7 @@ object ImMsgToolBridge {
             ToolReflect.fieldsOf(message.javaClass)["content"]?.set(message, newContentJson)
             ToolReflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, content)
 
-            val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
+            val utils = messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
             val listenerClass = Class.forName(REQUEST_LISTENER, false, ToolHostRuntime.requireClassLoader())
             val updateMethod =
@@ -201,11 +203,11 @@ object ImMsgToolBridge {
                             it.parameterTypes[0] == Class.forName(MESSAGE_MODEL, false, ToolHostRuntime.requireClassLoader()) &&
                             it.parameterTypes[1] == listenerClass
                     }.singleOrNull { it.name == "updateMessage" }
-                    ?: return errorJson("编辑方法未定位")
+                    ?: return JsonOut.err("编辑方法未定位")
 
             val listener = SendListener(listenerClass)
             updateMethod.invoke(utils, message, listener.proxy)
-            listener.await()?.let { return errorJson(it) }
+            listener.await()?.let { return JsonOut.err(it) }
 
             JSONObject()
                 .put("ok", true)
@@ -215,24 +217,24 @@ object ImMsgToolBridge {
                 .toString()
         }.getOrElse {
             ToolModLog.e("editMessage 失败", it)
-            errorJson("编辑异常: ${it.cause ?: it}")
+            JsonOut.err("编辑异常: ${it.cause ?: it}")
         }
     }
 
     fun markReadJson(conversationId: String): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val listModel =
             ImToolBridge.resolveConversationListModel()
-                ?: return errorJson("会话列表模型获取失败（IM 未初始化）")
+                ?: return JsonOut.err("会话列表模型获取失败（IM 未初始化）")
         return runCatching {
 
             val method =
                 listModel.javaClass.methods.firstOrNull {
                     it.name == "markConversationRead" && it.parameterTypes.size == 1 &&
                         it.parameterTypes[0] == String::class.java
-                } ?: return errorJson("已读方法未找到")
+                } ?: return JsonOut.err("已读方法未找到")
             method.invoke(listModel, conversationId)
             JSONObject()
                 .put("ok", true)
@@ -240,19 +242,19 @@ object ImMsgToolBridge {
                 .toString()
         }.getOrElse {
             ToolModLog.e("markRead 失败", it)
-            errorJson("标记已读异常: ${it.cause ?: it}")
+            JsonOut.err("标记已读异常: ${it.cause ?: it}")
         }
     }
 
     fun unreadCountJson(): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val listModel =
             ImToolBridge.resolveConversationListModel()
-                ?: return errorJson("会话列表模型获取失败（IM 未初始化）")
+                ?: return JsonOut.err("会话列表模型获取失败（IM 未初始化）")
         val conversations =
             ToolReflect.getter(listModel, "getAllConversationSync") as? List<*>
-                ?: return errorJson("会话列表读取失败")
+                ?: return JsonOut.err("会话列表读取失败")
 
         var total = 0L
         var muted = 0L
@@ -296,13 +298,13 @@ object ImMsgToolBridge {
         quoteMessageId: Long,
         quoteNickname: String,
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (text.isBlank()) return errorJson("消息内容为空")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (text.isBlank()) return JsonOut.err("消息内容为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val conversation =
             resolveConversation(conversationId)
-                ?: return errorJson("会话不存在或未加载（conversationId=$conversationId）")
+                ?: return JsonOut.err("会话不存在或未加载（conversationId=$conversationId）")
 
         return runCatching {
             var referenceInfoToAttach: Any? = null
@@ -311,13 +313,13 @@ object ImMsgToolBridge {
             val content = contentClass.getDeclaredConstructor().newInstance()
             val setText =
                 contentClass.methods.firstOrNull { it.name == "setText" && it.parameterCount == 1 }
-                    ?: return errorJson("文本 setter 未找到")
+                    ?: return JsonOut.err("文本 setter 未找到")
             setText.invoke(content, text)
 
             if (quoteMessageId > 0) {
                 val quoted =
                     findMessageById(conversationId, quoteMessageId)
-                        ?: return errorJson("被引用消息不存在（messageId=$quoteMessageId）")
+                        ?: return JsonOut.err("被引用消息不存在（messageId=$quoteMessageId）")
                 val quotedContent = ToolReflect.getter(quoted, "getContent")?.toString() ?: ""
                 val senderUid = (ToolReflect.getter(quoted, "getSender") as? Number)?.toLong() ?: 0L
                 val nickname =
@@ -358,10 +360,10 @@ object ImMsgToolBridge {
             val toJson =
                 gsonClass.methods.firstOrNull {
                     it.name == "toJson" && it.parameterCount == 1
-                } ?: return errorJson("消息序列化方法未找到")
+                } ?: return JsonOut.err("消息序列化方法未找到")
             val contentJson = toJson.invoke(gson, content) as String
 
-            val builder = createMessageBuilder() ?: return errorJson("消息构造器获取失败")
+            val builder = createMessageBuilder() ?: return JsonOut.err("消息构造器获取失败")
             val buildMethods = builder.javaClass.methods
             buildMethods
                 .first { it.name == "conversation" && it.parameterCount == 1 }
@@ -375,7 +377,7 @@ object ImMsgToolBridge {
             val message =
                 buildMethods
                     .first { it.name == "build" && it.parameterCount == 0 }
-                    .invoke(builder) ?: return errorJson("消息构造失败")
+                    .invoke(builder) ?: return JsonOut.err("消息构造失败")
 
             ToolReflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, content)
             ToolReflect.fieldsOf(message.javaClass)["contentUpdateFrom"]?.set(message, "message_builder")
@@ -392,16 +394,16 @@ object ImMsgToolBridge {
             ext?.put("im_client_send_msg_time", now.toString())
             ext?.put("a:ntp_ready", "0")
 
-            val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
+            val utils = messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
             val listener = SendListener(Class.forName(REQUEST_LISTENER, false, ToolHostRuntime.requireClassLoader()))
             val sendMethod =
                 utils.javaClass.methods.firstOrNull {
                     it.name == "sendMessage" && it.parameterCount == 3
-                } ?: return errorJson("发送方法未找到")
+                } ?: return JsonOut.err("发送方法未找到")
             sendMethod.invoke(utils, message, HashMap<String, String>(), listener.proxy)
 
-            listener.await()?.let { return errorJson(it) }
+            listener.await()?.let { return JsonOut.err(it) }
 
             val sent = listener.sentMessage ?: message
             val msgId = (ToolReflect.getter(sent, "getMsgId") as? Number)?.toLong() ?: 0L
@@ -414,7 +416,7 @@ object ImMsgToolBridge {
                 .toString()
         }.getOrElse {
             ToolModLog.e("sendText 失败", it)
-            errorJson("发送异常: ${it.cause ?: it}")
+            JsonOut.err("发送异常: ${it.cause ?: it}")
         }
     }
 
@@ -426,19 +428,19 @@ object ImMsgToolBridge {
         conversationId: String,
         imagePath: String,
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (imagePath.isBlank()) return errorJson("图片路径为空")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (imagePath.isBlank()) return JsonOut.err("图片路径为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val file = java.io.File(imagePath)
-        if (!file.isFile) return errorJson("图片文件不存在: $imagePath")
+        if (!file.isFile) return JsonOut.err("图片文件不存在: $imagePath")
 
         val opts =
             android.graphics.BitmapFactory
                 .Options()
                 .apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(imagePath, opts)
-        if (opts.outWidth <= 0 || opts.outHeight <= 0) return errorJson("不是可解码的图片文件")
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return JsonOut.err("不是可解码的图片文件")
 
         return runCatching {
 
@@ -457,7 +459,7 @@ object ImMsgToolBridge {
                         java.lang.reflect.Modifier
                             .isStatic(it.modifiers) &&
                             it.parameterCount == 0 && it.returnType.name == CHAT_ROOM_SERVICE
-                    }?.invoke(null) ?: return errorJson("聊天室服务获取失败（IM 未初始化）")
+                    }?.invoke(null) ?: return JsonOut.err("聊天室服务获取失败（IM 未初始化）")
 
             val itf = Class.forName(CHAT_ROOM_SERVICE, false, ToolHostRuntime.requireClassLoader())
             val sendMethod =
@@ -468,7 +470,7 @@ object ImMsgToolBridge {
                         it.parameterTypes[2] == Boolean::class.javaPrimitiveType &&
                         it.parameterTypes[3] == Long::class.javaPrimitiveType &&
                         it.returnType == String::class.java
-                } ?: return errorJson("发图方法未定位")
+                } ?: return JsonOut.err("发图方法未定位")
 
             val before = latestSelfImageMsgId(conversationId).first
             sendMethod.invoke(service, conversationId, listOf(param), false, System.currentTimeMillis(), null)
@@ -484,7 +486,7 @@ object ImMsgToolBridge {
                     break
                 }
             }
-            if (msgId <= 0L) return errorJson("发送超时（10 秒内未观察到图片消息落地，可稍后用 getMessages 确认）")
+            if (msgId <= 0L) return JsonOut.err("发送超时（10 秒内未观察到图片消息落地，可稍后用 getMessages 确认）")
 
             JSONObject()
                 .put("ok", true)
@@ -497,7 +499,7 @@ object ImMsgToolBridge {
                 .toString()
         }.getOrElse {
             ToolModLog.e("sendImage 失败", it)
-            errorJson("发图异常: ${it.cause ?: it}")
+            JsonOut.err("发图异常: ${it.cause ?: it}")
         }
     }
 
@@ -520,18 +522,18 @@ object ImMsgToolBridge {
         emoji: String,
         remove: Boolean,
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (messageId <= 0L) return errorJson("messageId 非法")
-        if (emoji.isBlank()) return errorJson("emoji 为空")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (messageId <= 0L) return JsonOut.err("messageId 非法")
+        if (emoji.isBlank()) return JsonOut.err("emoji 为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val message =
             findMessageById(conversationId, messageId)
-                ?: return errorJson("消息不存在或不属于该会话（messageId=$messageId）")
+                ?: return JsonOut.err("消息不存在或不属于该会话（messageId=$messageId）")
 
         val conversation =
             resolveConversation(conversationId)
-                ?: return errorJson("会话不存在或未加载（conversationId=$conversationId）")
+                ?: return JsonOut.err("会话不存在或未加载（conversationId=$conversationId）")
 
         return runCatching {
 
@@ -547,13 +549,13 @@ object ImMsgToolBridge {
             reqFields["serverMessageId"]?.set(req, ToolReflect.getter(message, "getMsgId"))
             reqFields["clientMessageId"]?.set(req, ToolReflect.getter(message, "getUuid"))
 
-            val uid = AccountToolBridge.getCurrentUserId() ?: return errorJson("未登录")
+            val uid = AccountToolBridge.getCurrentUserId() ?: return JsonOut.err("未登录")
             val itemClass = Class.forName(LOCAL_PROPERTY_ITEM, false, ToolHostRuntime.requireClassLoader())
             val itemFields = ToolReflect.fieldsOf(itemClass)
             val addContent =
                 reqClass.methods.firstOrNull {
                     it.name == "addPropertyContent" && it.parameterCount == 1
-                } ?: return errorJson("属性项添加方法未找到")
+                } ?: return JsonOut.err("属性项添加方法未找到")
 
             for (one in emoji.split(",").map { it.trim() }.filter { it.isNotEmpty() }) {
                 val key =
@@ -575,7 +577,7 @@ object ImMsgToolBridge {
                 addContent.invoke(req, item)
             }
 
-            val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
+            val utils = messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
             val listenerClass = Class.forName(REQUEST_LISTENER, false, ToolHostRuntime.requireClassLoader())
             val sendMethod =
@@ -583,11 +585,11 @@ object ImMsgToolBridge {
                     it.parameterCount == 2 &&
                         it.parameterTypes[0] == reqClass &&
                         it.parameterTypes[1] == listenerClass
-                } ?: return errorJson("表态发送方法未定位")
+                } ?: return JsonOut.err("表态发送方法未定位")
 
             val listener = SendListener(listenerClass)
             sendMethod.invoke(utils, req, listener.proxy)
-            listener.await()?.let { return errorJson(it) }
+            listener.await()?.let { return JsonOut.err(it) }
 
             JSONObject()
                 .put("ok", true)
@@ -598,7 +600,7 @@ object ImMsgToolBridge {
                 .toString()
         }.getOrElse {
             ToolModLog.e("setMessageReaction 失败", it)
-            errorJson("表态异常: ${it.cause ?: it}")
+            JsonOut.err("表态异常: ${it.cause ?: it}")
         }
     }
 
@@ -607,20 +609,20 @@ object ImMsgToolBridge {
         typing: Boolean,
         durationSec: Int,
     ): String {
-        if (conversationId.isBlank()) return errorJson("会话 ID 为空")
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (conversationId.isBlank()) return JsonOut.err("会话 ID 为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val conversation =
             resolveConversation(conversationId)
-                ?: return errorJson("会话不存在或未加载（conversationId=$conversationId）")
+                ?: return JsonOut.err("会话不存在或未加载（conversationId=$conversationId）")
 
         return runCatching {
-            val utils = messageUtils() ?: return errorJson("消息发送工具获取失败")
+            val utils = messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
             val sendEntry =
                 utils.javaClass.methods.singleOrNull { m ->
                     m.parameterCount == 1 && isTypingRequestClass(m.parameterTypes[0])
-                } ?: return errorJson("输入状态发送方法未找到")
+                } ?: return JsonOut.err("输入状态发送方法未找到")
 
             val wrapperClass = sendEntry.parameterTypes[0]
             var intIndex = 0
@@ -675,7 +677,7 @@ object ImMsgToolBridge {
                 .toString()
         }.getOrElse {
             ToolModLog.e("sendTypingStatus 失败", it)
-            errorJson("发送输入状态异常: ${it.cause ?: it}")
+            JsonOut.err("发送输入状态异常: ${it.cause ?: it}")
         }
     }
 
@@ -797,7 +799,7 @@ object ImMsgToolBridge {
         json.put("msgType", (ToolReflect.getter(msg, "getMsgType") as? Number)?.toInt() ?: 0)
         (ToolReflect.getter(msg, "getCreatedAt") as? Number)?.takeIf { it.toLong() > 0 }?.let {
             json.put("createdAt", it.toLong())
-            json.put("time", formatTime(it.toLong() / 1000))
+            json.put("time", TimeOut.fmt(it.toLong() / 1000))
         }
         (ToolReflect.getter(msg, "getSender") as? Number)?.let { json.put("sender", it.toLong()) }
         (ToolReflect.getter(msg, "isSelf") as? Boolean)?.let { json.put("isSelf", it) }
@@ -892,10 +894,6 @@ object ImMsgToolBridge {
         return json
     }
 
-    private fun formatTime(seconds: Long): String =
-        java.text
-            .SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-            .format(java.util.Date(seconds * 1000))
 
     private fun latestSelfImageMsgId(conversationId: String): Pair<Long, JSONObject?> {
         return runCatching {
@@ -911,5 +909,4 @@ object ImMsgToolBridge {
         }.getOrDefault(0L to null)
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

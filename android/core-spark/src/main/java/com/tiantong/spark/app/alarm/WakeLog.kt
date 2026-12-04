@@ -5,7 +5,7 @@ import com.tiantong.spark.app.config.ConfigStore
 import com.tiantong.spark.app.config.SparkConfig
 
 object WakeLog {
-    private const val MAX = 30
+    private const val MAX = 200
     private const val SEP = "|"
 
     data class Entry(val at: Long, val method: DailyAlarm.LaunchMethod, val detail: String = "")
@@ -17,7 +17,7 @@ object WakeLog {
     ) {
         runCatching {
             ConfigStore.update(context) { c ->
-                val clean = detail.replace("|", "/").replace("\n", " ").take(120)
+                val clean = detail.replace("|", "/").replace("\n", " ").take(300)
                 val line = System.currentTimeMillis().toString() + SEP + method.name +
                     if (clean.isBlank()) "" else SEP + clean
                 val lines = (c.wakeLog.split('\n').filter { it.isNotBlank() } + line).takeLast(MAX)

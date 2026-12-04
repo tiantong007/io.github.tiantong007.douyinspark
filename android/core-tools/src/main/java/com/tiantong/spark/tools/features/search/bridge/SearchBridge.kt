@@ -1,5 +1,7 @@
 package com.tiantong.spark.tools.features.search.bridge
 
+import com.tiantong.spark.tools.core.TimeOut
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolReflect
 import com.tiantong.spark.tools.features.search.resolver.SearchResolver
 import org.json.JSONObject
@@ -21,14 +23,14 @@ object SearchBridge {
         type: Int?,
         query: String = "",
     ): String {
-        if (keyword.isBlank()) return errorJson("关键词为空")
+        if (keyword.isBlank()) return JsonOut.err("关键词为空")
 
         val api =
             SearchResolver.resolveApiProvider()
-                ?: return errorJson("搜索 API 未定位")
+                ?: return JsonOut.err("搜索 API 未定位")
         val genericCall =
             SearchResolver.resolveGenericCall()
-                ?: return errorJson("搜索请求方法未定位")
+                ?: return JsonOut.err("搜索请求方法未定位")
 
         val params = LinkedHashMap<String, String>()
         params["keyword"] = keyword
@@ -51,14 +53,14 @@ object SearchBridge {
 
         val call =
             genericCall.invoke(api, SEARCH_ITEM_PATH, params)
-                ?: return errorJson("请求对象创建失败")
+                ?: return JsonOut.err("请求对象创建失败")
 
         val response =
             runCatching { ToolReflect.invokeOrThrow(call, "execute") }
-                .getOrElse { return errorJson("请求执行失败: ${it.message ?: it}") }
+                .getOrElse { return JsonOut.err("请求执行失败: ${it.message ?: it}") }
         val body =
             readBodyText(response)
-                ?: return errorJson("响应体为空")
+                ?: return JsonOut.err("响应体为空")
         return parseResponse(body, cursor, type, query)
     }
 
@@ -67,14 +69,14 @@ object SearchBridge {
         cursor: Int,
         count: Int,
     ): String {
-        if (keyword.isBlank()) return errorJson("关键词为空")
+        if (keyword.isBlank()) return JsonOut.err("关键词为空")
 
         val api =
             SearchResolver.resolveApiProvider()
-                ?: return errorJson("搜索 API 未定位")
+                ?: return JsonOut.err("搜索 API 未定位")
         val genericCall =
             SearchResolver.resolveGenericCall()
-                ?: return errorJson("搜索请求方法未定位")
+                ?: return JsonOut.err("搜索请求方法未定位")
 
         val params = LinkedHashMap<String, String>()
         params["keyword"] = keyword
@@ -88,13 +90,13 @@ object SearchBridge {
 
         val call =
             genericCall.invoke(api, USER_SEARCH_PATH, params)
-                ?: return errorJson("请求对象创建失败")
+                ?: return JsonOut.err("请求对象创建失败")
         val response =
             runCatching { ToolReflect.invokeOrThrow(call, "execute") }
-                .getOrElse { return errorJson("请求执行失败: ${it.message ?: it}") }
+                .getOrElse { return JsonOut.err("请求执行失败: ${it.message ?: it}") }
         val body =
             readBodyText(response)
-                ?: return errorJson("响应体为空")
+                ?: return JsonOut.err("响应体为空")
         return parseUserResponse(body, cursor)
     }
 
@@ -223,7 +225,7 @@ object SearchBridge {
             }
             if (arr.length() > 0) out.put("images", arr)
         }
-        out.put("createTime", formatTime(aweme.optLong("create_time") / 1000))
+        out.put("createTime", TimeOut.fmt(aweme.optLong("create_time") / 1000))
         return out
     }
 
@@ -232,10 +234,5 @@ object SearchBridge {
         return list.optString(0).takeIf { it.isNotEmpty() }
     }
 
-    private fun formatTime(seconds: Long): String =
-        java.text
-            .SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-            .format(java.util.Date(seconds * 1000))
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

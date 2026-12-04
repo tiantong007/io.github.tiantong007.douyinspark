@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.account.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
 import org.json.JSONArray
@@ -18,7 +19,7 @@ object AccountToolBridge {
             managerClass.declaredMethods.firstOrNull {
                 it.parameterCount == 0 && it.returnType == List::class.java &&
                     Modifier.isStatic(it.modifiers) && it.name == "getAllAccounts"
-            } ?: return errorJson("账号列表方法未找到")
+            } ?: return JsonOut.err("账号列表方法未找到")
         val uidList = getAllAccounts.invoke(null) as List<*>
 
         val currentUid = getCurrentUserId()
@@ -42,7 +43,7 @@ object AccountToolBridge {
     fun switchAccount(targetUid: String): String {
         val switchMethod =
             AccountResolver.resolveSwitchMethod()
-                ?: return errorJson("切换方法定位失败（需更新 DexKit 特征）")
+                ?: return JsonOut.err("切换方法定位失败（需更新 DexKit 特征）")
 
         return try {
             val serviceInstance = resolveUserServiceInstance()
@@ -50,7 +51,7 @@ object AccountToolBridge {
             JSONObject().put("ok", true).put("targetUid", targetUid).toString()
         } catch (t: Throwable) {
             val cause = (t as? InvocationTargetException)?.targetException ?: t
-            errorJson("切换账号失败: $cause")
+            JsonOut.err("切换账号失败: $cause")
         }
     }
 
@@ -59,5 +60,4 @@ object AccountToolBridge {
         return serviceClass.getDeclaredMethod("userService").invoke(null)
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

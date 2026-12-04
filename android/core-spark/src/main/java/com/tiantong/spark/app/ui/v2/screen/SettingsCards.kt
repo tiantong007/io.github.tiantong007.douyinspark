@@ -52,7 +52,7 @@ internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
                 addView(
                     ctx.settingRow(
                         "", "唤醒时间", "每天这个时间自动叫醒抖音",
-                        formatTime(config.alarmHour, config.alarmMinute), emoji = "📅",
+                        formatClock(config.alarmHour, config.alarmMinute), emoji = "📅",
                         enabled = autoOn && alarmOn, indent = 16, onClick = { pickTime() },
                     ),
                 )
@@ -255,7 +255,7 @@ internal fun SettingsScreen.addRetryCard(root: LinearLayout) {
                 addView(
                     ctx.settingRow(
                         "", "开始补发时间", "从几点起允许补发；之前不补；也必须在允许发送时段内",
-                        if (config.retryStartHour >= 0) formatTime(config.retryStartHour, config.retryStartMinute) else "不限（到点就补）",
+                        if (config.retryStartHour >= 0) formatClock(config.retryStartHour, config.retryStartMinute) else "不限（到点就补）",
                         emoji = "⏰",
                         enabled = config.retryEnabled,
                         indent = 16,

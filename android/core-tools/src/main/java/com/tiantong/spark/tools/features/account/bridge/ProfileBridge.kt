@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.account.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiPrefix
 import com.tiantong.spark.tools.core.ObjectDump
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
@@ -26,20 +27,20 @@ object ProfileBridge {
         uidOrSecUid: String,
         full: Boolean = false,
     ): String {
-        if (uidOrSecUid.isBlank()) return errorJson("参数为空")
+        if (uidOrSecUid.isBlank()) return JsonOut.err("参数为空")
         profileCache[uidOrSecUid]?.let { return toJson(it, uidOrSecUid, full) }
 
         val fetchMethod =
             AccountResolver.resolveProfileFetchMethod()
-                ?: return errorJson("资料接口未定位（DexKit 未就绪或特征失效）")
+                ?: return JsonOut.err("资料接口未定位（DexKit 未就绪或特征失效）")
 
         val url = buildUrl(uidOrSecUid)
         val user =
             runCatching {
                 fetchMethod.invoke(null, url, false, "")
-            }.getOrElse { return errorJson("资料请求失败: ${it.cause ?: it}") }
+            }.getOrElse { return JsonOut.err("资料请求失败: ${it.cause ?: it}") }
 
-        if (user == null) return errorJson("资料请求失败（用户可能不存在）")
+        if (user == null) return JsonOut.err("资料请求失败（用户可能不存在）")
         profileCache[uidOrSecUid] = user
         return toJson(user, uidOrSecUid, full)
     }
@@ -60,5 +61,4 @@ object ProfileBridge {
         return json.toString()
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

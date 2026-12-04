@@ -1,5 +1,7 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
+import com.tiantong.spark.tools.core.TimeOut
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.core.ToolModLog
@@ -39,14 +41,14 @@ object CommentBridge {
         count: Int,
         keyword: String = "",
     ): String {
-        if (awemeId.isBlank()) return errorJson("视频 ID 为空")
+        if (awemeId.isBlank()) return JsonOut.err("视频 ID 为空")
 
         val commentItemList =
             fetchCommentListNetwork(awemeId, cursor, count)
-                ?: return errorJson("评论列表获取失败")
+                ?: return JsonOut.err("评论列表获取失败")
 
         return runCatching { extractCommentList(commentItemList, keyword) }
-            .getOrElse { errorJson("评论数据解析失败: $it") }
+            .getOrElse { JsonOut.err("评论数据解析失败: $it") }
     }
 
     fun getCommentRepliesJson(
@@ -56,15 +58,15 @@ object CommentBridge {
         count: Int,
         keyword: String = "",
     ): String {
-        if (awemeId.isBlank()) return errorJson("视频 ID 为空")
-        if (commentId.isBlank()) return errorJson("评论 ID 为空")
+        if (awemeId.isBlank()) return JsonOut.err("视频 ID 为空")
+        if (commentId.isBlank()) return JsonOut.err("评论 ID 为空")
 
         val commentItemList =
             fetchReplyListNetwork(awemeId, commentId, cursor, count)
-                ?: return errorJson("回复列表获取失败")
+                ?: return JsonOut.err("回复列表获取失败")
 
         return runCatching { extractCommentList(commentItemList, keyword) }
-            .getOrElse { errorJson("回复数据解析失败: $it") }
+            .getOrElse { JsonOut.err("回复数据解析失败: $it") }
     }
 
     private fun fetchCommentListNetwork(
@@ -370,7 +372,7 @@ object CommentBridge {
 
                 is Number -> {
                     if (name == "createTime") {
-                        json.put(name, formatTime(value.toLong()))
+                        json.put(name, TimeOut.fmt(value.toLong()))
                     } else {
                         json.put(name, value)
                     }
@@ -478,8 +480,5 @@ object CommentBridge {
         return out.takeIf { it.length() > 0 }
     }
 
-    private fun formatTime(seconds: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

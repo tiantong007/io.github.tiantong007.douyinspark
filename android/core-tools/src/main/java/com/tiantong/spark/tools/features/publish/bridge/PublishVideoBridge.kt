@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.publish.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.publish.model.PublishMention
 import com.tiantong.spark.tools.features.publish.resolver.PublishResolver
@@ -20,20 +21,20 @@ object PublishVideoBridge {
         musicId: String?,
         isStory: Boolean,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
-        if (videoPath.isBlank()) return errorJson("缺少 videoPath（本地视频路径）")
-        val caller = PublishResolver.resolvePublishCaller() ?: return errorJson("发布接口未定位")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (videoPath.isBlank()) return JsonOut.err("缺少 videoPath（本地视频路径）")
+        val caller = PublishResolver.resolvePublishCaller() ?: return JsonOut.err("发布接口未定位")
 
         val video =
             runCatching { PublishUploader.uploadVideo(videoPath) }
-                .getOrElse { return errorJson("视频上传失败: ${it.cause ?: it}") }
+                .getOrElse { return JsonOut.err("视频上传失败: ${it.cause ?: it}") }
         val durationMs = PublishUploader.videoDurationMs(videoPath)
 
         val fields = PublishDefaults.video()
         buildFields(fields, video, durationMs, text, title, mentions, musicId, isStory)
 
         return runCatching { PublishReplayBridge.sendJson(caller, fields) }
-            .getOrElse { errorJson("发布失败: ${it.cause ?: it}") }
+            .getOrElse { JsonOut.err("发布失败: ${it.cause ?: it}") }
     }
 
     private fun buildFields(
@@ -77,5 +78,4 @@ object PublishVideoBridge {
                 ),
             ).toString()
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

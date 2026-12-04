@@ -1,5 +1,7 @@
 package com.tiantong.spark.tools.features.im.bridge
 
+import com.tiantong.spark.tools.core.TimeOut
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.core.ToolReflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
@@ -29,15 +31,15 @@ object ImToolBridge {
         keyword: String = "",
         isGroup: Boolean? = null,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         val listModel =
             resolveConversationListModel()
-                ?: return errorJson("会话列表模型获取失败（IM 未初始化或链路变动）")
+                ?: return JsonOut.err("会话列表模型获取失败（IM 未初始化或链路变动）")
 
         val conversations =
             ToolReflect.getter(listModel, "getAllConversationSync") as? List<*>
-                ?: return errorJson("会话列表读取失败")
+                ?: return JsonOut.err("会话列表读取失败")
 
         val ownerUid = currentUid()
         val profileDeadline = System.currentTimeMillis() + PROFILE_BUDGET_MS
@@ -119,7 +121,7 @@ object ImToolBridge {
         (ToolReflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
 
         (ToolReflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
-            json.put("lastMessageTime", formatTime(it.toLong() / 1000))
+            json.put("lastMessageTime", TimeOut.fmt(it.toLong() / 1000))
         }
         ToolReflect.getter(conv, "getLastHintMessage")?.let { hint ->
             val text = hint?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
@@ -233,8 +235,6 @@ object ImToolBridge {
             else -> 0L
         }
 
-    private fun formatTime(seconds: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
 
     private fun conversationIsGroup(conv: Any): Boolean? =
         runCatching {
@@ -258,5 +258,4 @@ object ImToolBridge {
         return text.contains(keyword, ignoreCase = true)
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

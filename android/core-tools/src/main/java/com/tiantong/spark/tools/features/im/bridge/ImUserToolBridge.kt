@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.im.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.core.ToolModLog
 import com.tiantong.spark.tools.core.ToolReflect
@@ -117,5 +118,4 @@ object ImUserToolBridge {
         return out.takeIf { it.optString("nickname").isNotEmpty() || it.optString("remarkName").isNotEmpty() }
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

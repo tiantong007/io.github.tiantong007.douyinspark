@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolModLog
 import com.tiantong.spark.tools.core.ToolReflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
@@ -30,9 +31,9 @@ object CommentStickerBridge {
         count: Int,
         keyword: String,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
-        val emojis = fetch(awemeId, count.coerceIn(1, MAX_COUNT)) ?: return errorJson("表情包清单获取失败")
+        val emojis = fetch(awemeId, count.coerceIn(1, MAX_COUNT)) ?: return JsonOut.err("表情包清单获取失败")
 
         val array = JSONArray()
         val kw = keyword.trim()
@@ -145,5 +146,4 @@ object CommentStickerBridge {
         return array.takeIf { it.length() > 0 }
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

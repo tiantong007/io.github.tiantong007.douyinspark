@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.video.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ToolReflect
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.video.resolver.VideoResolver
@@ -15,20 +16,20 @@ object VideoBridge {
         awemeId: String,
         withAuthor: Boolean,
     ): String {
-        if (awemeId.isBlank()) return errorJson("视频 ID 为空")
+        if (awemeId.isBlank()) return JsonOut.err("视频 ID 为空")
 
         val fetchMethod =
             VideoResolver.resolveDetailMethod()
-                ?: return errorJson("视频详情接口未定位（DexKit 未就绪或特征失效）")
+                ?: return JsonOut.err("视频详情接口未定位（DexKit 未就绪或特征失效）")
 
         val aweme =
             runCatching { fetchMethod.invoke(null, awemeId, "") }
-                .getOrElse { return errorJson("视频详情请求失败: ${it.cause ?: it}") }
-                ?: return errorJson("视频不存在或已被删除")
+                .getOrElse { return JsonOut.err("视频详情请求失败: ${it.cause ?: it}") }
+                ?: return JsonOut.err("视频不存在或已被删除")
 
         val json =
             runCatching { extract(aweme) }
-                .getOrElse { return errorJson("视频数据解析失败: $it") }
+                .getOrElse { return JsonOut.err("视频数据解析失败: $it") }
 
         if (withAuthor) attachAuthor(json)
         return json.toString()
@@ -133,5 +134,4 @@ object VideoBridge {
         return json
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }

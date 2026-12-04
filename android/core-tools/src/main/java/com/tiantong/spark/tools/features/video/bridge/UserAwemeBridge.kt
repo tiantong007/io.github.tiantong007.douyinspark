@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.video.bridge
 
+import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiPrefix
 import com.tiantong.spark.tools.core.ToolHostRuntime
 import com.tiantong.spark.tools.core.ToolReflect
@@ -21,8 +22,8 @@ object UserAwemeBridge {
         count: Int,
         keyword: String = "",
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
-        if (uidOrSecUid.isBlank()) return errorJson("参数为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (uidOrSecUid.isBlank()) return JsonOut.err("参数为空")
         val url =
             buildListUrl(POST_PATH, uidOrSecUid, cursor, count) +
                 "&publish_video_strategy_type=2&is_other=1&need_time_list=0&page_from=2&location_permission=0"
@@ -47,8 +48,8 @@ object UserAwemeBridge {
         cursor: Long,
         count: Int,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return errorJson("未登录")
-        if (uidOrSecUid.isBlank()) return errorJson("参数为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (uidOrSecUid.isBlank()) return JsonOut.err("参数为空")
         return feedListJson(buildListUrl(path, uidOrSecUid, cursor, count), "")
     }
 
@@ -88,18 +89,18 @@ object UserAwemeBridge {
                     method.parameterTypes[2] == String::class.java &&
                     method.parameterTypes[3].isInterface.not() &&
                     method.parameterTypes[3].declaredConstructors.any { it.parameterCount == 0 }
-            } ?: return errorJson("请求入口未定位")
+            } ?: return JsonOut.err("请求入口未定位")
 
         val callbackType = requestMethod.parameterTypes[3]
         val callback = callbackType.getDeclaredConstructor().newInstance()
 
         val feedItemList =
             requestMethod.invoke(null, url, ToolHostRuntime.requireClassLoader().loadClass(FEED_ITEM_LIST), null, callback)
-                ?: return errorJson("请求无结果")
+                ?: return JsonOut.err("请求无结果")
 
         val items =
             ToolReflect.getter(feedItemList, "getItems") as? List<*>
-                ?: return errorJson("响应无作品列表")
+                ?: return JsonOut.err("响应无作品列表")
         val result = JSONArray()
         for (item in items) {
             item ?: continue
@@ -137,5 +138,4 @@ object UserAwemeBridge {
         return out
     }
 
-    private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
 }
