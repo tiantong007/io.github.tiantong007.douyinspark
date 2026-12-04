@@ -16,7 +16,7 @@ internal fun Server.registerInteractTools() {
         description =
             "点赞或取消点赞一个作品。awemeId 取自作品详情或作品列表；" +
                 "action 取 like（点赞）或 unlike（取消）。" +
-                "返回的 alreadyDigged 表示点赞前是否已点过，可用于防重复点赞",
+                "返回的 alreadyDigged 表示点赞前是否已点过：true=已赞，null=接口未返回点赞态、无法判定（点赞本身幂等，重复点赞无副作用）",
     ) { request ->
         val awemeId = request.requiredArg("awemeId")
         val action = request.requiredArg("action")

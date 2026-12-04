@@ -29,7 +29,7 @@ object InteractBridge {
                 .put("ok", true)
                 .put("awemeId", awemeId)
                 .put("digg", like)
-                .put("alreadyDigged", alreadyDigged)
+                .put("alreadyDigged", alreadyDigged ?: JSONObject.NULL)
                 .toString()
         } catch (t: Throwable) {
             JsonOut.err("点赞失败: ${causeOf(t)}")
@@ -107,12 +107,12 @@ object InteractBridge {
         val userDigged: Any? = null,
     )
 
-    private fun resolveAlreadyDigged(awemeId: String): Boolean {
-        val detail = resolveAwemeDetail(awemeId) ?: return false
+    private fun resolveAlreadyDigged(awemeId: String): Boolean? {
+        val detail = resolveAwemeDetail(awemeId) ?: return null
         return when (val v = detail.userDigged) {
             is Boolean -> v
-            is Number -> v.toInt() != 0
-            else -> false
+            is Number -> if (v.toInt() == 0) null else true
+            else -> null
         }
     }
 
