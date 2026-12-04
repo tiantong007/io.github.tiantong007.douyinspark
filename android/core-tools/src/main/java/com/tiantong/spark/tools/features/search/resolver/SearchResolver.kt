@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.search.resolver
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
@@ -16,7 +16,7 @@ object SearchResolver {
         apiInstance?.let { return it }
         synchronized(this) {
             apiInstance?.let { return it }
-            val apiClass = ToolHostRuntime.hostClass(SEARCH_API)
+            val apiClass = HostRuntime.hostClass(SEARCH_API)
             val holder =
                 apiClass.declaredFields
                     .firstOrNull { Modifier.isStatic(it.modifiers) && it.type != apiClass }
@@ -43,6 +43,6 @@ object SearchResolver {
                         returnType = RETROFIT_CALL
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 }

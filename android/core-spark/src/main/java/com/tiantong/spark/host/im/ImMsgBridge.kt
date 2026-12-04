@@ -1,5 +1,25 @@
 package com.tiantong.spark.host.im
 
+import com.tiantong.spark.host.im.ImMsgCommon.CHAT_ROOM_SERVICE
+import com.tiantong.spark.host.im.ImMsgCommon.CONV_LIST_API
+import com.tiantong.spark.host.im.ImMsgCommon.GSON_UTIL
+import com.tiantong.spark.host.im.ImMsgCommon.IM_SERVICE_MANAGER
+import com.tiantong.spark.host.im.ImMsgCommon.LOCAL_PROPERTY_ITEM
+import com.tiantong.spark.host.im.ImMsgCommon.MAX_PAGE_SIZE
+import com.tiantong.spark.host.im.ImMsgCommon.MESSAGE_MODEL
+import com.tiantong.spark.host.im.ImMsgCommon.MESSAGE_UTILS
+import com.tiantong.spark.host.im.ImMsgCommon.MODIFY_MSG_PROPERTY_MSG
+import com.tiantong.spark.host.im.ImMsgCommon.MSG_TYPE_IMAGE
+import com.tiantong.spark.host.im.ImMsgCommon.MSG_TYPE_TEXT
+import com.tiantong.spark.host.im.ImMsgCommon.MULTI_INSTANCE_HELPER
+import com.tiantong.spark.host.im.ImMsgCommon.PHOTO_PARAM
+import com.tiantong.spark.host.im.ImMsgCommon.PROPERTY_KEY_PREFIX
+import com.tiantong.spark.host.im.ImMsgCommon.REFERENCE_INFO
+import com.tiantong.spark.host.im.ImMsgCommon.REQUEST_LISTENER
+import com.tiantong.spark.host.im.ImMsgCommon.SDK_CONTEXT
+import com.tiantong.spark.host.im.ImMsgCommon.SDK_MANAGER
+import com.tiantong.spark.host.im.ImMsgCommon.SEND_TIMEOUT_SEC
+import com.tiantong.spark.host.im.ImMsgCommon.TEXT_CONTENT
 import com.tiantong.spark.core.Time
 import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.HostRuntime
@@ -10,31 +30,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object ImMsgBridge {
-    private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
-    private const val SDK_CONTEXT = "com.bytedance.im.core.mi.IMSdkContext"
 
-    private const val CONV_LIST_API = "com.bytedance.ies.im.core.api.client.ConversationListModel"
-    private const val TEXT_CONTENT = "com.ss.android.ugc.aweme.im.sdk.chat.model.TextContent"
-    private const val GSON_UTIL = "com.bytedance.ies.im.core.api.utils.GsonUtil"
-    private const val MULTI_INSTANCE_HELPER = "com.bytedance.ies.im.core.sdk.MultiInstanceHelperKt"
-    private const val MESSAGE_UTILS = "com.bytedance.im.core.internal.utils.IMessageUtils"
-    private const val MESSAGE_MODEL = "com.bytedance.im.core.model.Message"
-    private const val REQUEST_LISTENER = "com.bytedance.im.core.client.callback.IRequestListener"
 
-    private const val REFERENCE_INFO = "com.bytedance.im.core.proto.ReferenceInfo"
 
-    private const val MSG_TYPE_TEXT = 7
 
-    private const val MSG_TYPE_IMAGE = 27
 
     private const val MSG_TYPE_EMOJI = 5
 
     private const val EMOJI_CONTENT =
         "com.ss.android.ugc.aweme.im.sdk.chat.model.StickerEmojiContent"
 
-    private const val SEND_TIMEOUT_SEC = 15L
 
-    private const val MAX_PAGE_SIZE = 200
 
     fun getMessagesJson(
         conversationId: String,
@@ -215,7 +221,7 @@ object ImMsgBridge {
 
             val utils = messageUtils() ?: return Json.err("消息发送工具获取失败")
 
-            val listener = SendListener(
+            val listener = ImMsgCommon.SendListener(
                 Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()),
                 timeoutSec.coerceIn(3, 120).toLong(),
             )
@@ -292,7 +298,7 @@ object ImMsgBridge {
             ext?.put("a:ntp_ready", "0")
 
             val utils = messageUtils() ?: return Json.err("消息发送工具获取失败")
-            val listener = SendListener(
+            val listener = ImMsgCommon.SendListener(
                 Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader()),
                 timeoutSec.coerceIn(3, 120).toLong(),
             )
@@ -316,9 +322,6 @@ object ImMsgBridge {
         }
     }
 
-    private const val PHOTO_PARAM = "com.ss.android.ugc.aweme.im.service.model.PhotoParam"
-    private const val IM_SERVICE_MANAGER = "com.ss.android.ugc.aweme.im.sdk.service.IMServiceManager"
-    private const val CHAT_ROOM_SERVICE = "com.ss.android.ugc.aweme.im.internal.IChatRoomService"
 
     fun mimeFor(path: String): String =
         when (path.substringAfterLast('.', "").lowercase()) {
@@ -328,10 +331,7 @@ object ImMsgBridge {
             else -> "image/jpeg"
         }
 
-    private const val MODIFY_MSG_PROPERTY_MSG = "com.bytedance.im.core.model.ModifyMsgPropertyMsg"
-    private const val LOCAL_PROPERTY_ITEM = "com.bytedance.im.core.model.LocalPropertyItem"
 
-    private const val PROPERTY_KEY_PREFIX = "se:"
 
     fun resolveConversation(conversationId: String): Any? {
         val apiClass = Class.forName(CONV_LIST_API, false, HostRuntime.requireClassLoader())
@@ -369,44 +369,6 @@ object ImMsgBridge {
                     it.parameterCount == 0 && it.returnType.name == MESSAGE_UTILS
             }?.invoke(null)
 
-    private class SendListener(
-        type: Class<*>,
-        private val timeoutSec: Long,
-    ) {
-        private val latch = java.util.concurrent.CountDownLatch(1)
-
-        @Volatile
-        var error: String? = null
-            private set
-
-        @Volatile
-        var sentMessage: Any? = null
-            private set
-
-        val proxy: Any =
-            java.lang.reflect.Proxy.newProxyInstance(
-                type.classLoader,
-                arrayOf(type),
-            ) { _, m, args ->
-                when (m.name) {
-                    "onSuccess" -> sentMessage = args?.firstOrNull()
-
-                    "onFailure" -> error = "IM 返回失败"
-
-                    else -> return@newProxyInstance null
-                }
-
-                latch.countDown()
-                null
-            }
-
-        fun await(): String? {
-            if (!latch.await(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)) {
-                return "发送回调超时（${timeoutSec}s）"
-            }
-            return error
-        }
-    }
 
     fun findMessageById(
         conversationId: String,

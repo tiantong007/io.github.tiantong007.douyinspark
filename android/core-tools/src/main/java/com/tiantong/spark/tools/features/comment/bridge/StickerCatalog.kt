@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.Reflect
 import java.util.concurrent.ConcurrentHashMap
 
 object StickerCatalog {
@@ -9,7 +9,7 @@ object StickerCatalog {
     fun remember(emojis: List<Any?>) {
         for (emoji in emojis) {
             emoji ?: continue
-            val id = ToolReflect.field(emoji, "id")?.toString()?.takeIf { it.isNotEmpty() } ?: continue
+            val id = Reflect.field(emoji, "id")?.toString()?.takeIf { it.isNotEmpty() } ?: continue
             byId[id] = emoji
         }
     }

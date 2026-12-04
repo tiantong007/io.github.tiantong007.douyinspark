@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.devtool.resolver
 
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.features.devtool.bridge.ObjectHandles
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -97,7 +97,7 @@ object Expr {
         if (nonInterface != null) throw IllegalStateException("代理只支持接口，不支持类: ${nonInterface.name}")
         val loader =
             interfaces.first().classLoader
-                ?: ToolHostRuntime.requireClassLoader()
+                ?: HostRuntime.requireClassLoader()
         return Proxy.newProxyInstance(loader, interfaces.toTypedArray()) { proxy, method, callArgs ->
             when {
                 method.name == "equals" && method.parameterCount == 1 -> {

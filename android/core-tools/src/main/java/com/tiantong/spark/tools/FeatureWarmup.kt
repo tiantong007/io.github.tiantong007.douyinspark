@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools
 
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.tools.core.ResolvedCache
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
 import com.tiantong.spark.tools.features.comment.resolver.CommentResolver
@@ -34,30 +34,30 @@ object FeatureWarmup {
         )
 
     fun warmUpIfNeeded() {
-        val context = ToolHostRuntime.context ?: return
-        val versionCode = ToolHostRuntime.versionCode
+        val context = HostRuntime.context ?: return
+        val versionCode = HostRuntime.versionCode
         val markKey = ResolvedCache.versionedKey(versionCode, MARK)
         if (ResolvedCache.load(context, markKey) != null) {
-            ToolModLog.i("适配：当前版本已有适配记录，跳过")
+            ModLog.i("适配：当前版本已有适配记录，跳过")
             return
         }
 
-        ToolModLog.i("适配：开始全量定位（${targets.size} 项）")
+        ModLog.i("适配：开始全量定位（${targets.size} 项）")
         var failed = 0
         targets.forEach { (name, resolve) ->
             runCatching { resolve() }
                 .onSuccess {
                     if (it == null) {
                         failed++
-                        ToolModLog.w("适配：$name 未定位到")
+                        ModLog.w("适配：$name 未定位到")
                     }
                 }.onFailure {
                     failed++
-                    ToolModLog.e("适配：$name 定位异常", it)
+                    ModLog.e("适配：$name 定位异常", it)
                 }
         }
 
         ResolvedCache.save(context, markKey, BuildConfig.VERSION_NAME)
-        ToolModLog.i("适配：完成 ${targets.size - failed}/${targets.size} 项")
+        ModLog.i("适配：完成 ${targets.size - failed}/${targets.size} 项")
     }
 }

@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.video.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.video.resolver.VideoResolver
 import org.json.JSONArray
@@ -38,26 +38,26 @@ object VideoBridge {
     private fun extract(aweme: Any): JSONObject {
         val json = JSONObject()
         json.put("ok", true)
-        json.put("awemeId", ToolReflect.getter(aweme, "getAid")?.toString() ?: ToolReflect.field(aweme, "aid")?.toString() ?: "")
-        json.put("desc", ToolReflect.field(aweme, "desc")?.toString() ?: "")
+        json.put("awemeId", Reflect.getter(aweme, "getAid")?.toString() ?: Reflect.field(aweme, "aid")?.toString() ?: "")
+        json.put("desc", Reflect.field(aweme, "desc")?.toString() ?: "")
 
-        ToolReflect.getter(aweme, "getAuthorUid")?.let { json.put("authorUid", it.toString()) }
-        ToolReflect.getter(aweme, "getSecAuthorUid")?.let { json.put("authorSecUid", it.toString()) }
+        Reflect.getter(aweme, "getAuthorUid")?.let { json.put("authorUid", it.toString()) }
+        Reflect.getter(aweme, "getSecAuthorUid")?.let { json.put("authorSecUid", it.toString()) }
 
-        ToolReflect.getter(aweme, "getStatistics")?.let { stats ->
+        Reflect.getter(aweme, "getStatistics")?.let { stats ->
             json.put("statistics", parseModelToString(stats))
         }
 
-        ToolReflect.getter(aweme, "getVideo")?.let { video ->
+        Reflect.getter(aweme, "getVideo")?.let { video ->
             json.put("video", extractVideo(video))
         }
 
-        ToolReflect.field(aweme, "images")?.let { images ->
+        Reflect.field(aweme, "images")?.let { images ->
             val arr = JSONArray()
             for (image in images as? List<*> ?: emptyList<Any>()) {
                 image ?: continue
 
-                (ToolReflect.field(image, "urlList") as? List<*>)?.firstOrNull()?.let { arr.put(it.toString()) }
+                (Reflect.field(image, "urlList") as? List<*>)?.firstOrNull()?.let { arr.put(it.toString()) }
             }
             if (arr.length() > 0) json.put("images", arr)
         }
@@ -97,7 +97,7 @@ object VideoBridge {
     }
 
     private fun readUrlList(target: Any): List<String>? {
-        val value = ToolReflect.field(target, "urlList") as? List<*> ?: return null
+        val value = Reflect.field(target, "urlList") as? List<*> ?: return null
         return value
             .mapNotNull { it?.toString() }
             .filter { it.isNotEmpty() }

@@ -1,8 +1,8 @@
 package com.tiantong.spark.tools.features.comment.resolver
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
@@ -41,7 +41,7 @@ object CommentStickerResolver {
                         returnType = RESOURCES_RESPONSE
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     private fun resolveApiMethod(name: String): Method? =
@@ -50,7 +50,7 @@ object CommentStickerResolver {
                 .findMethod {
                     matcher { name(name, StringMatchType.Equals) }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     fun api(method: Method): Any? {
@@ -60,13 +60,13 @@ object CommentStickerResolver {
             apis[iface]?.let { return it }
             val instance =
                 runCatching {
-                    val network = ToolHostRuntime.hostClass(PLATFORM_ABILITY).getMethod("getNetwork").invoke(null)
+                    val network = HostRuntime.hostClass(PLATFORM_ABILITY).getMethod("getNetwork").invoke(null)
                     val prefix =
-                        ToolHostRuntime
+                        HostRuntime
                             .hostClass(COMMON_CONSTANTS)
                             .getField("API_URL_PREFIX_SI")
                             .get(null) as String
-                    ToolHostRuntime
+                    HostRuntime
                         .hostClass(NETWORK_ABILITY)
                         .getMethod(
                             "create",
@@ -75,7 +75,7 @@ object CommentStickerResolver {
                             Boolean::class.javaPrimitiveType,
                         ).invoke(network, iface, prefix + IM_API_SUFFIX, true)
                 }.getOrElse {
-                    ToolModLog.e("表情接口创建失败", it.cause ?: it)
+                    ModLog.e("表情接口创建失败", it.cause ?: it)
                     return null
                 }
             apis[iface] = instance

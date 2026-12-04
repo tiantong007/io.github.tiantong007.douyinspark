@@ -2,8 +2,8 @@ package com.tiantong.spark.tools.features.devtool.bridge
 
 import io.github.libxposed.api.XposedInterface
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.tools.core.ValueFormat
 import com.tiantong.spark.tools.features.devtool.resolver.Expr
 import com.tiantong.spark.tools.features.devtool.resolver.TargetResolver
@@ -227,7 +227,7 @@ object WatchBridge {
                         .setExceptionMode(created.exceptionMode)
                         .intercept(hooker)
                 watches[created.id] = created
-                ToolModLog.i("devtool：挂 hook ${created.id} ${created.label}（replaced=${existing != null}）")
+                ModLog.i("devtool：挂 hook ${created.id} ${created.label}（replaced=${existing != null}）")
                 created
             }
 
@@ -271,9 +271,9 @@ object WatchBridge {
             if (targets.isEmpty()) throw IllegalStateException("没有匹配的 watch")
             for (watch in targets) {
                 runCatching { watch.handle.unhook() }
-                    .onFailure { ToolModLog.e("devtool：摘 hook 失败 ${watch.label}", it) }
+                    .onFailure { ModLog.e("devtool：摘 hook 失败 ${watch.label}", it) }
                 removed.put(watch.id)
-                ToolModLog.i("devtool：摘 hook ${watch.id} ${watch.label}")
+                ModLog.i("devtool：摘 hook ${watch.id} ${watch.label}")
             }
         }
         return JSONObject().put("ok", true).put("removed", removed).toString()
@@ -338,7 +338,7 @@ object WatchBridge {
             runCatching { module.deoptimize(caller) }
                 .onSuccess {
                     json.put("deoptimized", it)
-                    ToolModLog.i("devtool：反内联 ${labelOf(caller)} -> $it")
+                    ModLog.i("devtool：反内联 ${labelOf(caller)} -> $it")
                 }.onFailure {
                     json.put("deoptimized", false).put("error", it.toString())
                 }
@@ -403,7 +403,7 @@ object WatchBridge {
                     costMs = (System.nanoTime() - startNs) / 1_000_000.0,
                     stack = if (watch.captureStack) captureStack(watch.stackDepth) else null,
                 )
-            }.onFailure { ToolModLog.w("devtool: hook 记录失败 ${watch.label}", it) }
+            }.onFailure { ModLog.w("devtool: hook 记录失败 ${watch.label}", it) }
         }
         return result
     }
@@ -528,5 +528,5 @@ object WatchBridge {
             else -> throw IllegalStateException("不支持的 exceptionMode: $name（protective(默认) / passthrough / default）")
         }
 
-    private fun module(): XposedInterface = ToolHostRuntime.requireModule()
+    private fun module(): XposedInterface = HostRuntime.requireModule()
 }

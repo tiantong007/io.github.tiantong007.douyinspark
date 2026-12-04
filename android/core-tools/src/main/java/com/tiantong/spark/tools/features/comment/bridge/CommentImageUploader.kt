@@ -2,9 +2,9 @@ package com.tiantong.spark.tools.features.comment.bridge
 
 import android.graphics.BitmapFactory
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
@@ -47,7 +47,7 @@ object CommentImageUploader {
         val latch = CountDownLatch(paths.size)
         val failed = AtomicBoolean(false)
 
-        val listenerClass = ToolHostRuntime.hostClass(IMAGE_LISTENER)
+        val listenerClass = HostRuntime.hostClass(IMAGE_LISTENER)
         val listener =
             Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { _, m, args ->
                 when (m.name) {
@@ -55,8 +55,8 @@ object CommentImageUploader {
                         when ((args[0] as Number).toInt()) {
                             NOTIFY_FILE_FINISHED -> {
                                 val info = args[2]
-                                val index = (ToolReflect.field(info!!, IMAGE_FILE_INDEX) as? Number)?.toInt() ?: -1
-                                val key = ToolReflect.field(info, IMAGE_OBJECT_KEY) as? String
+                                val index = (Reflect.field(info!!, IMAGE_FILE_INDEX) as? Number)?.toInt() ?: -1
+                                val key = Reflect.field(info, IMAGE_OBJECT_KEY) as? String
                                 if (index in keys.indices && key != null && keys[index] == null) {
                                     keys[index] = key
                                     latch.countDown()
@@ -91,7 +91,7 @@ object CommentImageUploader {
 
         runCatching { method.invoke(null, null, paths, listener, false, ArrayList<Any>(), null) }
             .getOrElse {
-                ToolModLog.e("评论图片上传：调用失败", it.cause ?: it)
+                ModLog.e("评论图片上传：调用失败", it.cause ?: it)
                 throw IllegalStateException("图片上传调用失败: ${it.cause ?: it}")
             }
 
@@ -122,7 +122,7 @@ object CommentImageUploader {
                         )
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     private fun imageSize(path: String): Pair<Int, Int> {

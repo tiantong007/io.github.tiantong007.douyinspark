@@ -30,6 +30,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 internal fun Server.registerDevtoolSearchTools() {
+    registerDexIndexTools()
+    registerDexFindClassTool()
+    registerDexFindMemberTools()
+    registerDexBatchTools()
+    registerDexDumpFieldTools()
+    registerDexDumpTools()
+}
+
+private fun Server.registerDexIndexTools() {
     addDouMcpTool(
         name = "dexKitInfo",
         description =
@@ -51,7 +60,9 @@ internal fun Server.registerDevtoolSearchTools() {
             toolCall { DexSearchBridge.initFullCacheJson() }
         }
     }
+}
 
+private fun Server.registerDexFindClassTool() {
     addDouMcpTool(
         name = "findClasses",
         schema =
@@ -111,7 +122,9 @@ internal fun Server.registerDevtoolSearchTools() {
             }
         }
     }
+}
 
+private fun Server.registerDexFindMemberTools() {
     addDouMcpTool(
         name = "findMethods",
         schema =
@@ -186,7 +199,9 @@ internal fun Server.registerDevtoolSearchTools() {
             }
         }
     }
+}
 
+private fun Server.registerDexBatchTools() {
     addDouMcpTool(
         name = "batchFindUsingStrings",
         schema =
@@ -233,7 +248,9 @@ internal fun Server.registerDevtoolSearchTools() {
             }
         }
     }
+}
 
+private fun Server.registerDexDumpFieldTools() {
     addDouMcpTool(
         name = "dumpField",
         description =
@@ -273,7 +290,9 @@ internal fun Server.registerDevtoolSearchTools() {
             }
         }
     }
+}
 
+private fun Server.registerDexDumpTools() {
     addDouMcpTool(
         name = "findStringUsage",
         description =

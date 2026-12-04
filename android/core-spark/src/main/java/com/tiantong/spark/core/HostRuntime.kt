@@ -16,6 +16,9 @@ object HostRuntime {
     @Volatile
     var module: XposedInterface? = null
 
+    @Volatile
+    var versionCode: Long = 0L
+
     fun requireContext(): Context = context ?: throw IllegalStateException("宿主上下文未捕获")
 
     fun requireClassLoader(): ClassLoader = classLoader ?: throw IllegalStateException("宿主 ClassLoader 未捕获")

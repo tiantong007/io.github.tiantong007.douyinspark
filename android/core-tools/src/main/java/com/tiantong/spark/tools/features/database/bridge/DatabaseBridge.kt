@@ -1,8 +1,8 @@
 package com.tiantong.spark.tools.features.database.bridge
 
 import android.database.Cursor
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,7 +20,7 @@ object DatabaseBridge {
 
     private val connections = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
-    private fun databasesDir(): File = File(ToolHostRuntime.requireContext().getApplicationInfo().dataDir, "databases")
+    private fun databasesDir(): File = File(HostRuntime.requireContext().getApplicationInfo().dataDir, "databases")
 
     private fun safeDbFile(name: String): File? {
         if (name.contains('/') || name.contains('\\') || name.contains("..")) return null
@@ -164,7 +164,7 @@ object DatabaseBridge {
         )
 
     private fun openEncrypted(file: File): Any {
-        val cl = ToolHostRuntime.requireClassLoader()
+        val cl = HostRuntime.requireClassLoader()
         val dbClass = Class.forName("com.tencent.wcdb.compat.SQLiteDatabase", false, cl)
         val open =
             WcdbMethod.locateOpen(dbClass)
@@ -220,12 +220,12 @@ object DatabaseBridge {
                         specClass.declaredMethods.singleOrNull { m ->
                             m.parameterCount == 1 && m.parameterTypes[0] == Int::class.javaPrimitiveType
                         } ?: run {
-                            ToolModLog.w("WCDB：加密参数版本设置方法未定位")
+                            ModLog.w("WCDB：加密参数版本设置方法未定位")
                             return@runCatching
                         }
                     versionSetter.invoke(spec, 3)
                     specTemplate = spec
-                }.onFailure { ToolModLog.w("WCDB 方法定位失败: $it") }
+                }.onFailure { ModLog.w("WCDB 方法定位失败: $it") }
                 resolved = true
             }
         }

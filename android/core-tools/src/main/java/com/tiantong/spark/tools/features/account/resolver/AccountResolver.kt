@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.account.resolver
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Method
 
@@ -21,7 +21,7 @@ object AccountResolver {
                         returnType = "void"
                     }
                 }.singleOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     fun resolveProfileFetchMethod(): Method? =
@@ -35,6 +35,6 @@ object AccountResolver {
                         returnType = PROFILE_USER
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 }

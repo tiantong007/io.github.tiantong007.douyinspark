@@ -3,9 +3,9 @@ package com.tiantong.spark.tools.features.comment.bridge
 import com.tiantong.spark.tools.core.TimeOut
 import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiError
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.comment.resolver.CommentResolver
 import org.json.JSONArray
@@ -24,7 +24,6 @@ data class Mention(
 )
 
 object CommentPublishBridge {
-    private const val FIELD_ANNOTATION = "retrofit2.http.Field"
     private const val TEXT_EXTRA_STRUCT = "com.ss.android.ugc.aweme.model.TextExtraStruct"
     private const val GSON_UTIL = "com.ss.android.ugc.aweme.utils.GsonUtil"
 
@@ -46,8 +45,6 @@ object CommentPublishBridge {
     private const val IMAGE_SOURCE = "picture"
 
     private const val EMPTY_TEXT_EXTRA = "[]"
-    private const val TIMEOUT_SEC = 30L
-
     private val DEFAULT_FIELDS =
         mapOf<String, Any?>(
             "is_self_see" to 0,
@@ -96,7 +93,7 @@ object CommentPublishBridge {
         if (images.isNotEmpty()) fields.putAll(imageFields(images))
 
         val args =
-            runCatching { buildArgs(publish, fields) }
+            runCatching { CommentCommon.buildArgs(publish, fields) }
                 .getOrElse { return JsonOut.err("发布参数构建失败: ${it.cause ?: it}") }
 
         val observable =
@@ -105,75 +102,38 @@ object CommentPublishBridge {
                 ?: return JsonOut.err("发布返回为空")
 
         val response =
-            runCatching { awaitObservable(observable) }
+            runCatching { CommentCommon.awaitObservable(observable, "发布评论") }
                 .getOrElse { return JsonOut.err("发布评论失败：${ApiError.describe(it.cause ?: it)}") }
                 ?: return JsonOut.err("发布无响应（超时）")
 
-        val statusCode = (ToolReflect.field(response, "status_code") as? Number)?.toInt() ?: 0
+        val statusCode = (Reflect.field(response, "status_code") as? Number)?.toInt() ?: 0
         if (statusCode != 0) {
-            val message = ToolReflect.field(response, "status_msg") as? String ?: ""
+            val message = Reflect.field(response, "status_msg") as? String ?: ""
             return JsonOut.err("发布失败 status_code=$statusCode $message")
         }
 
-        val comment = ToolReflect.field(response, "comment")
+        val comment = Reflect.field(response, "comment")
         val result =
             JSONObject()
                 .put("ok", true)
-                .put("cid", comment?.let { ToolReflect.field(it, "cid") as? String } ?: "")
+                .put("cid", comment?.let { Reflect.field(it, "cid") as? String } ?: "")
         comment
-            ?.let { ToolReflect.field(it, "text") as? String }
+            ?.let { Reflect.field(it, "text") as? String }
             ?.takeIf { it.isNotEmpty() }
             ?.let { result.put("text", it) }
-        (comment?.let { ToolReflect.field(it, "createTime") as? Number }?.toLong() ?: 0L)
+        (comment?.let { Reflect.field(it, "createTime") as? Number }?.toLong() ?: 0L)
             .takeIf { it > 0 }
             ?.let { result.put("createTime", TimeOut.fmt(it)) }
         return result.toString()
     }
 
-    private fun buildArgs(
-        method: Method,
-        values: Map<String, Any?>,
-    ): Array<Any?> {
-        val types = method.parameterTypes
-        val args = arrayOfNulls<Any?>(types.size)
-        val indexes = fieldIndexes(method)
-        for ((name, value) in values) {
-            val index = indexes[name] ?: throw IllegalStateException("接口无此字段: $name")
-            args[index] = value
-        }
-        for (i in types.indices) {
-            if (args[i] != null) continue
-            args[i] =
-                when (types[i]) {
-                    Int::class.javaPrimitiveType -> 0
-                    Long::class.javaPrimitiveType -> 0L
-                    Float::class.javaPrimitiveType -> 0f
-                    Double::class.javaPrimitiveType -> 0.0
-                    Boolean::class.javaPrimitiveType -> false
-                    else -> null
-                }
-        }
-        return args
-    }
 
-    private fun fieldIndexes(method: Method): Map<String, Int> {
-        val indexes = HashMap<String, Int>()
-        method.parameterAnnotations.forEachIndexed { index, annotations ->
-            val field = annotations.firstOrNull { it.annotationClass.java.name == FIELD_ANNOTATION } ?: return@forEachIndexed
-            indexes[
-                field.annotationClass.java
-                    .getMethod("value")
-                    .invoke(field) as String,
-            ] = index
-        }
-        return indexes
-    }
 
     private fun mentionStructs(
         text: String,
         mentions: List<Mention>,
     ): List<Any> {
-        val structClass = ToolHostRuntime.hostClass(TEXT_EXTRA_STRUCT)
+        val structClass = HostRuntime.hostClass(TEXT_EXTRA_STRUCT)
         val items = ArrayList<Any>(mentions.size)
         for (mention in mentions) {
             val start = text.indexOf("@${mention.nickname}")
@@ -198,14 +158,14 @@ object CommentPublishBridge {
         items.addAll(mentionStructs(text, mentions))
         items.addAll(entityStructs(entities))
         if (items.isEmpty()) return null
-        val toJson = ToolHostRuntime.hostClass(GSON_UTIL).getMethod("toJson", Any::class.java)
+        val toJson = HostRuntime.hostClass(GSON_UTIL).getMethod("toJson", Any::class.java)
         return toJson.invoke(null, items) as? String
     }
 
     private fun entityStructs(entities: String): List<Any> {
         if (entities.isBlank()) return emptyList()
         val array = runCatching { JSONArray(entities) }.getOrNull() ?: return emptyList()
-        val structClass = ToolHostRuntime.hostClass(TEXT_EXTRA_STRUCT)
+        val structClass = HostRuntime.hostClass(TEXT_EXTRA_STRUCT)
         val items = ArrayList<Any>(array.length())
         for (i in 0 until array.length()) {
             val spec = array.optJSONObject(i) ?: continue
@@ -228,7 +188,7 @@ object CommentPublishBridge {
         spec: JSONObject,
         skip: Set<String>,
     ) {
-        val fields = ToolReflect.fieldsOf(target.javaClass)
+        val fields = Reflect.fieldsOf(target.javaClass)
         for (key in spec.keys()) {
             if (key in skip) continue
             if (spec.isNull(key)) continue
@@ -252,22 +212,22 @@ object CommentPublishBridge {
         name: String,
         value: Any,
     ) {
-        ToolReflect.fieldsOf(target.javaClass)[name]?.set(target, value)
+        Reflect.fieldsOf(target.javaClass)[name]?.set(target, value)
     }
 
     private fun stickerFields(emoji: Any): Map<String, Any?> {
-        val type = (ToolReflect.field(emoji, "stickerType") as? Number)?.toInt() ?: 0
-        val animate = ToolReflect.field(emoji, "animateUrl")
+        val type = (Reflect.field(emoji, "stickerType") as? Number)?.toInt() ?: 0
+        val animate = Reflect.field(emoji, "animateUrl")
         return mapOf(
-            "sticker_id" to ToolReflect.field(emoji, "id")?.toString(),
+            "sticker_id" to Reflect.field(emoji, "id")?.toString(),
             "sticker_type" to type,
-            "origin_package_id" to ((ToolReflect.field(emoji, "resourcesId") as? Number)?.toLong() ?: 0L),
-            "sticker_uri" to (animate?.let { ToolReflect.field(it, "uri") } as? String)?.takeIf { it.isNotEmpty() },
+            "origin_package_id" to ((Reflect.field(emoji, "resourcesId") as? Number)?.toLong() ?: 0L),
+            "sticker_uri" to (animate?.let { Reflect.field(it, "uri") } as? String)?.takeIf { it.isNotEmpty() },
             "sticker_source" to type,
-            "sticker_width" to ((ToolReflect.field(emoji, "width") as? Number)?.toInt() ?: 0),
-            "sticker_height" to ((ToolReflect.field(emoji, "height") as? Number)?.toInt() ?: 0),
-            "sticker_format" to ToolReflect.field(emoji, "animateType"),
-            "sticker_author_sec_uid" to ToolReflect.field(emoji, "authorId"),
+            "sticker_width" to ((Reflect.field(emoji, "width") as? Number)?.toInt() ?: 0),
+            "sticker_height" to ((Reflect.field(emoji, "height") as? Number)?.toInt() ?: 0),
+            "sticker_format" to Reflect.field(emoji, "animateType"),
+            "sticker_author_sec_uid" to Reflect.field(emoji, "authorId"),
         )
     }
 
@@ -280,44 +240,6 @@ object CommentPublishBridge {
             "image_sources" to images.joinToString(",") { IMAGE_SOURCE },
         )
 
-    private fun awaitObservable(observable: Any): Any? {
-        val latch = CountDownLatch(1)
-        val result = arrayOfNulls<Any>(1)
-        val failure = arrayOfNulls<Throwable>(1)
-
-        val subscribe =
-            observable.javaClass.methods.firstOrNull { it.name == "subscribe" && it.parameterCount == 2 }
-                ?: observable.javaClass.methods.firstOrNull { it.name == "subscribe" && it.parameterCount == 1 }
-                ?: throw IllegalStateException("Observable 订阅方法未找到")
-
-        val consumerClass =
-            Class.forName("io.reactivex.functions.Consumer", false, observable.javaClass.classLoader)
-        val onNext =
-            java.lang.reflect.Proxy.newProxyInstance(consumerClass.classLoader, arrayOf(consumerClass)) { _, _, a ->
-                result[0] = a?.firstOrNull()
-                latch.countDown()
-                null
-            }
-        val onError =
-            java.lang.reflect.Proxy.newProxyInstance(consumerClass.classLoader, arrayOf(consumerClass)) { _, _, a ->
-                failure[0] = a?.firstOrNull() as? Throwable
-                latch.countDown()
-                null
-            }
-
-        if (subscribe.parameterCount == 2) {
-            subscribe.invoke(observable, onNext, onError)
-        } else {
-            subscribe.invoke(observable, onNext)
-        }
-
-        if (!latch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
-            ToolModLog.w("评论发布：等待超时")
-            return null
-        }
-        failure[0]?.let { throw it }
-        return result[0]
-    }
 
 
 }

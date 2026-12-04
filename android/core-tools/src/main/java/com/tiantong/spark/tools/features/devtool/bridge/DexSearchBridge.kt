@@ -3,7 +3,7 @@
 package com.tiantong.spark.tools.features.devtool.bridge
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.intArgOrNull
 import com.tiantong.spark.tools.core.nullableStringListArg
@@ -197,7 +197,7 @@ object DexSearchBridge {
                 .put("ok", true)
                 .put("hostApk", DexKitSupport.apkPath ?: JSONObject.NULL)
                 .put("hostVersion", DexKitSupport.hostVersion)
-                .put("process", ToolHostRuntime.processName)
+                .put("process", HostRuntime.processName)
                 .put("bridgeReady", bridge != null)
         if (bridge != null) {
             json.put("valid", runCatching { bridge.isValid }.getOrDefault(false))

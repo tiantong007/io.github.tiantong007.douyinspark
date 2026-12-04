@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.video.resolver
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Method
 
@@ -20,7 +20,7 @@ object VideoResolver {
                         paramTypes("java.lang.String", "java.lang.String")
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     fun resolveDeleteMethod(): Method? =
@@ -33,6 +33,6 @@ object VideoResolver {
                         paramTypes("java.lang.String", "java.lang.Integer")
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 }

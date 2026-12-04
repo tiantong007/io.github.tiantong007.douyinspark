@@ -2,8 +2,8 @@ package com.tiantong.spark.tools.features.video.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiPrefix
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.video.resolver.VideoResolver
 import org.json.JSONArray
@@ -47,9 +47,9 @@ object VideoDeleteBridge {
                 method.invoke(api, awemeId, IS_SOFT_DELETE)
                     ?: return@runCatching item.put("ok", false).put("error", "接口返回为空")
             val response = (future as Future<*>).get()
-            val code = (ToolReflect.field(response, "status_code") as? Number)?.toInt() ?: 0
+            val code = (Reflect.field(response, "status_code") as? Number)?.toInt() ?: 0
             if (code != 0) {
-                item.put("ok", false).put("error", ToolReflect.field(response, "status_msg") as? String ?: "status_code=$code")
+                item.put("ok", false).put("error", Reflect.field(response, "status_msg") as? String ?: "status_code=$code")
             } else {
                 item.put("ok", true)
             }
@@ -58,7 +58,7 @@ object VideoDeleteBridge {
 
     private fun createApi(apiClass: Class<*>): Any? {
         val service =
-            ToolHostRuntime
+            HostRuntime
                 .hostClass(RETROFIT_SERVICE)
                 .declaredMethods
                 .firstOrNull {
@@ -71,7 +71,7 @@ object VideoDeleteBridge {
             service.javaClass
                 .getMethod("createNewRetrofit", String::class.java)
                 .invoke(service, ApiPrefix.get())
-        return ToolHostRuntime
+        return HostRuntime
             .hostClass(I_RETROFIT)
             .methods
             .first { it.name == "create" && it.parameterCount == 1 }

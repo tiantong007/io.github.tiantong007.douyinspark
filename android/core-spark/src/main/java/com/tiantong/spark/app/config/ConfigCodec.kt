@@ -51,6 +51,19 @@ object ConfigCodec {
 
     private const val INHERIT_BLANK = "blank"
 
+    fun renewRulesJson(rules: RenewRules): JSONObject = JSONObject()
+        .put("renewState2", rules.renewState2)
+        .put("renewState3", rules.renewState3)
+        .put("minDays", rules.minDays)
+        .put("state3MinDays", rules.state3MinDays)
+        .put("skipGroups", rules.skipGroups)
+        .put("windowStart", rules.windowStart)
+        .put("windowEnd", rules.windowEnd)
+        .put("sendGapMinSec", rules.sendGapMinSec)
+        .put("sendGapMaxSec", rules.sendGapMaxSec)
+        .put("maxConsecutiveFailures", rules.maxConsecutiveFailures)
+        .put("sendTimeoutSec", rules.sendTimeoutSec)
+
     fun encodeVars(variables: List<TemplateVar>): JSONArray =
         JSONArray().apply {
             variables.forEach { variable -> put(JSONObject().put("name", variable.name).put("expr", variable.expr)) }
@@ -156,18 +169,7 @@ object ConfigCodec {
             )
         }
 
-        val rules = JSONObject()
-            .put("renewState2", config.renewRules.renewState2)
-            .put("renewState3", config.renewRules.renewState3)
-            .put("minDays", config.renewRules.minDays)
-            .put("state3MinDays", config.renewRules.state3MinDays)
-            .put("skipGroups", config.renewRules.skipGroups)
-            .put("windowStart", config.renewRules.windowStart)
-            .put("windowEnd", config.renewRules.windowEnd)
-            .put("sendGapMinSec", config.renewRules.sendGapMinSec)
-            .put("sendGapMaxSec", config.renewRules.sendGapMaxSec)
-            .put("maxConsecutiveFailures", config.renewRules.maxConsecutiveFailures)
-            .put("sendTimeoutSec", config.renewRules.sendTimeoutSec)
+        val rules = renewRulesJson(config.renewRules)
 
         return JSONObject()
             .put(KEY_VERSION, config.version)
@@ -215,137 +217,21 @@ object ConfigCodec {
         if (text.isBlank()) return SparkConfig()
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return null
 
-        val groups = mutableListOf<TemplateGroup>()
-        root.optJSONArray(KEY_GROUPS)?.let { array ->
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                groups +=
-                    TemplateGroup(
-                        id = item.optString("id"),
-                        name = item.optString("name"),
-                        body = item.optString("body"),
-                        updatedAt = item.optLong("updatedAt"),
-                        variables = decodeVars(item.optJSONArray("variables")),
-                    )
-            }
-        }
+        val groups = decodeGroups(root)
 
-        val conversations = mutableListOf<ConversationTemplate>()
-        root.optJSONArray(KEY_CONVERSATIONS)?.let { array ->
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val parent = item.optString("inheritFrom", INHERIT_BLANK)
-                conversations +=
-                    ConversationTemplate(
-                        conversationId = item.optString("conversationId"),
-                        inheritFrom = if (parent.isEmpty() || parent == INHERIT_BLANK) SparkConfig.BUILTIN_BLANK else parent,
-                        body = item.optString("body"),
-                        parentHashAtSync = item.optString("parentHashAtSync"),
-                        autoSync = item.optBoolean("autoSync"),
-                        updatedAt = item.optLong("updatedAt"),
-                        selectedAt = item.optLong("selectedAt"),
-                        variables = decodeVars(item.optJSONArray("variables")),
-                    )
-            }
-        }
+        val conversations = decodeConversations(root)
 
-        val sentDays = mutableMapOf<String, String>()
-        root.optJSONObject(KEY_SENT_DAYS)?.let { obj ->
-            obj.keys().forEach { key -> sentDays[key] = obj.optString(key) }
-        }
+        val sentDays = decodeSentDays(root)
 
-        val snapshots = mutableListOf<ConversationSnapshot>()
-        root.optJSONArray(KEY_SNAPSHOTS)?.let { array ->
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                snapshots +=
-                    ConversationSnapshot(
-                        conversationId = item.optString("conversationId"),
-                        name = item.optString("name"),
-                        remark = item.optString("remark"),
-                        avatar = item.optString("avatar"),
-                        peerUid = item.optString("peerUid"),
-                        days = item.optInt("days"),
-                        state = item.optInt("state"),
-                        stateText = item.optString("stateText"),
-                        recoverDays = item.optInt("recoverDays"),
-                        recoverNeedDays = item.optInt("recoverNeedDays"),
-                        flameText = item.optString("flameText"),
-                        expireText = item.optString("expireText"),
-                        hasSpark = item.optBoolean("hasSpark"),
-                        needsRenewal = item.optBoolean("needsRenewal"),
-                        isGroup = item.optBoolean("isGroup"),
-                        updatedAt = item.optLong("updatedAt"),
-                        missCount = item.optInt("missCount"),
-                    )
-            }
-        }
+        val snapshots = decodeSnapshots(root)
 
-        val macros = mutableListOf<MacroScript>()
-        root.optJSONArray(KEY_MACROS)?.let { array ->
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                macros +=
-                    MacroScript(
-                        id = item.optString("id"),
-                        name = item.optString("name"),
-                        body = item.optString("body"),
-                        appliesTo = item.readIdSet("appliesTo"),
-                        templateOnly = item.readIdSet("templateOnly"),
-                        updatedAt = item.optLong("updatedAt"),
-                    )
-            }
-        }
+        val macros = decodeMacros(root)
 
-        val sandbox = mutableListOf<SandboxVar>()
-        root.optJSONArray(KEY_SANDBOX)?.let { array ->
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                sandbox +=
-                    SandboxVar(
-                        owner = item.optString("owner"),
-                        key = item.optString("key"),
-                        value = item.optString("value"),
-                    )
-            }
-        }
+        val sandbox = decodeSandbox(root)
 
-        val functions = mutableListOf<UserFunction>()
-        root.optJSONArray(KEY_FUNCTIONS)?.let { array ->
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                functions +=
-                    UserFunction(
-                        id = item.optString("id"),
-                        name = item.optString("name"),
-                        params = item.optString("params"),
-                        body = item.optString("body"),
-                        desc = item.optString("desc"),
-                        updatedAt = item.optLong("updatedAt"),
-                    )
-            }
-        }
+        val functions = decodeFunctions(root)
 
-        val rulesObj = root.optJSONObject(KEY_RENEW_RULES)
-        val renewRules =
-            if (rulesObj == null) {
-                RenewRules()
-            } else {
-                RenewRules(
-                    renewState2 = rulesObj.optBoolean("renewState2", true),
-                    renewState3 = rulesObj.optBoolean("renewState3", true),
-                    minDays = rulesObj.optInt("minDays", 0),
-                    state3MinDays = rulesObj.optInt("state3MinDays", 0),
-                    skipGroups = rulesObj.optBoolean("skipGroups", false),
-                    windowStart = rulesObj.optInt("windowStart", 0),
-                    windowEnd = rulesObj.optInt("windowEnd", 0),
-                    sendGapMinSec = rulesObj.optInt("sendGapMinSec", 0),
-                    sendGapMaxSec = rulesObj.optInt("sendGapMaxSec", 0),
-                    maxConsecutiveFailures = rulesObj.optInt("maxConsecutiveFailures", 2),
-                    sendTimeoutSec = rulesObj.optInt("sendTimeoutSec", 15),
-                )
-            }
-
+        val renewRules = decodeRenewRules(root)
         return SparkConfig(
             version = 4,
             enabled = root.optBoolean(KEY_ENABLED),
@@ -384,6 +270,152 @@ object ConfigCodec {
             retryPending = root.optBoolean(KEY_RETRY_PENDING, false),
             retryDay = root.optString(KEY_RETRY_DAY, ""),
         )
+    }
+
+    private fun decodeGroups(root: JSONObject): List<TemplateGroup> {
+        val result = mutableListOf<TemplateGroup>()
+        root.optJSONArray(KEY_GROUPS)?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                result +=
+                    TemplateGroup(
+                        id = item.optString("id"),
+                        name = item.optString("name"),
+                        body = item.optString("body"),
+                        updatedAt = item.optLong("updatedAt"),
+                        variables = decodeVars(item.optJSONArray("variables")),
+                    )
+            }
+        }
+        return result
+    }
+    private fun decodeConversations(root: JSONObject): List<ConversationTemplate> {
+        val result = mutableListOf<ConversationTemplate>()
+        root.optJSONArray(KEY_CONVERSATIONS)?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val parent = item.optString("inheritFrom", INHERIT_BLANK)
+                result +=
+                    ConversationTemplate(
+                        conversationId = item.optString("conversationId"),
+                        inheritFrom = if (parent.isEmpty() || parent == INHERIT_BLANK) SparkConfig.BUILTIN_BLANK else parent,
+                        body = item.optString("body"),
+                        parentHashAtSync = item.optString("parentHashAtSync"),
+                        autoSync = item.optBoolean("autoSync"),
+                        updatedAt = item.optLong("updatedAt"),
+                        selectedAt = item.optLong("selectedAt"),
+                        variables = decodeVars(item.optJSONArray("variables")),
+                    )
+            }
+        }
+        return result
+    }
+    private fun decodeSentDays(root: JSONObject): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        root.optJSONObject(KEY_SENT_DAYS)?.let { obj ->
+            obj.keys().forEach { key -> result[key] = obj.optString(key) }
+        }
+        return result
+    }
+    private fun decodeSnapshots(root: JSONObject): List<ConversationSnapshot> {
+        val result = mutableListOf<ConversationSnapshot>()
+        root.optJSONArray(KEY_SNAPSHOTS)?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                result +=
+                    ConversationSnapshot(
+                        conversationId = item.optString("conversationId"),
+                        name = item.optString("name"),
+                        remark = item.optString("remark"),
+                        avatar = item.optString("avatar"),
+                        peerUid = item.optString("peerUid"),
+                        days = item.optInt("days"),
+                        state = item.optInt("state"),
+                        stateText = item.optString("stateText"),
+                        recoverDays = item.optInt("recoverDays"),
+                        recoverNeedDays = item.optInt("recoverNeedDays"),
+                        flameText = item.optString("flameText"),
+                        expireText = item.optString("expireText"),
+                        hasSpark = item.optBoolean("hasSpark"),
+                        needsRenewal = item.optBoolean("needsRenewal"),
+                        isGroup = item.optBoolean("isGroup"),
+                        updatedAt = item.optLong("updatedAt"),
+                        missCount = item.optInt("missCount"),
+                    )
+            }
+        }
+        return result
+    }
+    private fun decodeMacros(root: JSONObject): List<MacroScript> {
+        val result = mutableListOf<MacroScript>()
+        root.optJSONArray(KEY_MACROS)?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                result +=
+                    MacroScript(
+                        id = item.optString("id"),
+                        name = item.optString("name"),
+                        body = item.optString("body"),
+                        appliesTo = item.readIdSet("appliesTo"),
+                        templateOnly = item.readIdSet("templateOnly"),
+                        updatedAt = item.optLong("updatedAt"),
+                    )
+            }
+        }
+        return result
+    }
+    private fun decodeSandbox(root: JSONObject): List<SandboxVar> {
+        val result = mutableListOf<SandboxVar>()
+        root.optJSONArray(KEY_SANDBOX)?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                result +=
+                    SandboxVar(
+                        owner = item.optString("owner"),
+                        key = item.optString("key"),
+                        value = item.optString("value"),
+                    )
+            }
+        }
+        return result
+    }
+    private fun decodeFunctions(root: JSONObject): List<UserFunction> {
+        val result = mutableListOf<UserFunction>()
+        root.optJSONArray(KEY_FUNCTIONS)?.let { array ->
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                result +=
+                    UserFunction(
+                        id = item.optString("id"),
+                        name = item.optString("name"),
+                        params = item.optString("params"),
+                        body = item.optString("body"),
+                        desc = item.optString("desc"),
+                        updatedAt = item.optLong("updatedAt"),
+                    )
+            }
+        }
+        return result
+    }
+    private fun decodeRenewRules(root: JSONObject): RenewRules {
+        val rulesObj = root.optJSONObject(KEY_RENEW_RULES)
+        return if (rulesObj == null) {
+            RenewRules()
+        } else {
+                RenewRules(
+                    renewState2 = rulesObj.optBoolean("renewState2", true),
+                    renewState3 = rulesObj.optBoolean("renewState3", true),
+                    minDays = rulesObj.optInt("minDays", 0),
+                    state3MinDays = rulesObj.optInt("state3MinDays", 0),
+                    skipGroups = rulesObj.optBoolean("skipGroups", false),
+                    windowStart = rulesObj.optInt("windowStart", 0),
+                    windowEnd = rulesObj.optInt("windowEnd", 0),
+                    sendGapMinSec = rulesObj.optInt("sendGapMinSec", 0),
+                    sendGapMaxSec = rulesObj.optInt("sendGapMaxSec", 0),
+                    maxConsecutiveFailures = rulesObj.optInt("maxConsecutiveFailures", 2),
+                    sendTimeoutSec = rulesObj.optInt("sendTimeoutSec", 15),
+                )
+            }
     }
 
     private fun JSONObject.readIdSet(key: String): Set<String> {

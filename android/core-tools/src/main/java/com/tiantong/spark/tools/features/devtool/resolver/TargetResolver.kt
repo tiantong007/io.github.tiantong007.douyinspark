@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.devtool.resolver
 
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -29,10 +29,10 @@ object TargetResolver {
             }
         if (normalized.isEmpty()) throw IllegalStateException("类名为空")
         return try {
-            Class.forName(normalized, false, ToolHostRuntime.requireClassLoader())
+            Class.forName(normalized, false, HostRuntime.requireClassLoader())
         } catch (e: ClassNotFoundException) {
             throw IllegalStateException(
-                "类不存在: $normalized（仅当前进程 ${ToolHostRuntime.processName} 可见；" +
+                "类不存在: $normalized（仅当前进程 ${HostRuntime.processName} 可见；" +
                     "若该类在宿主其它进程（如 IM、推送），本工具无法访问）",
             )
         } catch (e: LinkageError) {

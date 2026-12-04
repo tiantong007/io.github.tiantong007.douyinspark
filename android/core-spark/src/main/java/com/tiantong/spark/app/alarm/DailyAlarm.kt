@@ -33,7 +33,7 @@ object DailyAlarm {
     fun arm(context: Context, hour: Int, minute: Int) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pending = pendingIntent(context) ?: return
-        runCatching { manager.cancel(pending) }
+        runCatching { manager.cancel(pending) }.onFailure { ModLog.w("取消闹钟失败：$it") }
         if (hour !in 0..23) return
         val at = nextTriggerAt(hour, minute)
         if (at <= 0L) return
@@ -53,13 +53,13 @@ object DailyAlarm {
     fun cancel(context: Context) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pending = pendingIntent(context) ?: return
-        runCatching { manager.cancel(pending) }
+        runCatching { manager.cancel(pending) }.onFailure { ModLog.w("取消闹钟失败：$it") }
     }
 
     fun scheduleRetryAt(context: Context, at: Long) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pending = retryPendingIntent(context) ?: return
-        runCatching { manager.cancel(pending) }
+        runCatching { manager.cancel(pending) }.onFailure { ModLog.w("取消闹钟失败：$it") }
         if (at <= System.currentTimeMillis()) return
         setExact(manager, at, pending)
     }
@@ -67,7 +67,7 @@ object DailyAlarm {
     fun cancelRetry(context: Context) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pending = retryPendingIntent(context) ?: return
-        runCatching { manager.cancel(pending) }
+        runCatching { manager.cancel(pending) }.onFailure { ModLog.w("取消闹钟失败：$it") }
     }
 
     private fun setExact(manager: AlarmManager, at: Long, pending: PendingIntent) {

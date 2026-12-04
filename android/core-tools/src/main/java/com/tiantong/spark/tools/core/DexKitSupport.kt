@@ -2,6 +2,8 @@ package com.tiantong.spark.tools.core
 
 import org.luckypray.dexkit.DexKitBridge
 import java.lang.reflect.Method
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.HostRuntime
 
 object DexKitSupport {
 
@@ -37,7 +39,7 @@ object DexKitSupport {
             this.hostVersionCode = hostVersionCode
             initialized = true
         }
-        ToolModLog.i("DexKit：宿主版本=$hostVersionCode, apk=$hostApkPath")
+        ModLog.i("DexKit：宿主版本=$hostVersionCode, apk=$hostApkPath")
     }
 
     fun resolveCached(
@@ -47,7 +49,7 @@ object DexKitSupport {
         methodCache[feature]?.let { return it }
         if (!initialized) return null
 
-        val context = ToolHostRuntime.context
+        val context = HostRuntime.context
         val cacheKey = ResolvedCache.versionedKey(hostVersionCode, feature)
         if (context != null) {
             ResolvedCache.load(context, cacheKey)?.let { cached ->
@@ -55,7 +57,7 @@ object DexKitSupport {
                 val className = parts[0]
                 val methodName = parts.getOrNull(1) ?: ""
                 val paramTypes = if (parts.size == 3) parts[2] else null
-                restoreMethod(ToolHostRuntime.requireClassLoader(), className, methodName, paramTypes)?.let {
+                restoreMethod(HostRuntime.requireClassLoader(), className, methodName, paramTypes)?.let {
                     methodCache[feature] = it
                     if (paramTypes == null) {
 
@@ -94,11 +96,11 @@ object DexKitSupport {
             bridge?.let { return it }
             val apk = hostApkPath ?: return null
             val moduleApk = moduleApkPath ?: return null
-            ToolModLog.i("DexKit：缓存未命中，开始查询dex")
+            ModLog.i("DexKit：缓存未命中，开始查询dex")
             loadDexKitLibrary(moduleApk)
             val created =
                 runCatching { DexKitBridge.create(apk) }
-                    .onFailure { ToolModLog.e("DexKit：加载dexkit失败", it) }
+                    .onFailure { ModLog.e("DexKit：加载dexkit失败", it) }
                     .getOrNull() ?: return null
             created.setMaxConcurrentQueries(0)
             created.setThreadNum(minOf(8, Runtime.getRuntime().availableProcessors()))

@@ -2,7 +2,7 @@ package com.tiantong.spark.tools.features.publish.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiError
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.Reflect
 import org.json.JSONObject
 import java.lang.reflect.Method
 import java.util.LinkedHashMap
@@ -29,26 +29,26 @@ object PublishReplayBridge {
 
         val response =
             try {
-                ToolReflect.invokeOrThrow(call, "execute")
+                Reflect.invokeOrThrow(call, "execute")
             } catch (t: Throwable) {
                 return serverErrorJson(t)
             }
-        val httpCode = (ToolReflect.invoke(response, "code") as? Number)?.toInt()
-        val body = ToolReflect.invoke(response, "body") ?: return JsonOut.err("发布无响应体（http=$httpCode）")
+        val httpCode = (Reflect.invoke(response, "code") as? Number)?.toInt()
+        val body = Reflect.invoke(response, "body") ?: return JsonOut.err("发布无响应体（http=$httpCode）")
 
-        val statusField = ToolReflect.field(body, "status_code")
+        val statusField = Reflect.field(body, "status_code")
         if (statusField == null) return JsonOut.err("发布响应缺少 status_code（可能未真正发布）")
         val statusCode = (statusField as? Number)?.toInt() ?: -1
         if (statusCode != 0) {
-            val message = ToolReflect.field(body, "status_msg") as? String ?: ""
+            val message = Reflect.field(body, "status_msg") as? String ?: ""
             return JsonOut.err("发布失败 status_code=$statusCode $message")
         }
 
-        val aweme = ToolReflect.field(body, "aweme")
+        val aweme = Reflect.field(body, "aweme")
 
         val awemeId =
             aweme
-                ?.let { holder -> (ToolReflect.getter(holder, "getAid") ?: ToolReflect.field(holder, "aid"))?.toString() }
+                ?.let { holder -> (Reflect.getter(holder, "getAid") ?: Reflect.field(holder, "aid"))?.toString() }
                 ?.takeIf { it.isNotBlank() }
                 ?: ""
         if (awemeId.isEmpty()) return JsonOut.err("发布未返回作品 id（status_code=0 但无 aweme）")
@@ -57,7 +57,7 @@ object PublishReplayBridge {
                 .put("ok", true)
                 .put("aweme_id", awemeId)
         httpCode?.let { result.put("http_code", it) }
-        (ToolReflect.field(body, "requestId") as? String)
+        (Reflect.field(body, "requestId") as? String)
             ?.takeIf { it.isNotEmpty() }
             ?.let { result.put("request_id", it) }
         return result.toString()

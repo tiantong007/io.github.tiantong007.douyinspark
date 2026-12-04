@@ -3,9 +3,9 @@ package com.tiantong.spark.tools.features.comment.bridge
 import com.tiantong.spark.tools.core.TimeOut
 import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.comment.resolver.CommentResolver
 import com.tiantong.spark.tools.features.video.resolver.VideoResolver
 import org.json.JSONArray
@@ -75,7 +75,7 @@ object CommentBridge {
         count: Int,
     ): Any? =
         runCatching {
-            val pageReqCls = Class.forName(PAGE_NET_REQUEST, false, ToolHostRuntime.requireClassLoader())
+            val pageReqCls = Class.forName(PAGE_NET_REQUEST, false, HostRuntime.requireClassLoader())
             val pageReq = pageReqCls.getDeclaredConstructor().newInstance()
 
             val fetchMethod =
@@ -86,22 +86,22 @@ object CommentBridge {
                         m.parameterTypes[3] == Boolean::class.javaPrimitiveType &&
                         m.returnType.name.contains("Observable")
                 } ?: run {
-                    ToolModLog.e("一级评论：执行方法未定位（4 参返回 Observable）")
+                    ModLog.e("一级评论：执行方法未定位（4 参返回 Observable）")
                     return null
                 }
 
             val context =
                 buildRequestContext(fetchMethod.parameterTypes[0], awemeId)
                     ?: run {
-                        ToolModLog.e("一级评论：请求上下文构造失败")
+                        ModLog.e("一级评论：请求上下文构造失败")
                         return null
                     }
 
             val observable = fetchMethod.invoke(pageReq, context, cursor, count, false) ?: return null
             val baseResponse = blockAndGet(observable) ?: return null
-            ToolReflect.field(baseResponse, "data")
+            Reflect.field(baseResponse, "data")
         }.getOrElse {
-            ToolModLog.e("一级评论网络请求异常", it)
+            ModLog.e("一级评论网络请求异常", it)
             null
         }
 
@@ -126,7 +126,7 @@ object CommentBridge {
         runCatching {
             val fetcher =
                 CommentResolver.resolveReplyFetcher()
-                    ?: return null.also { ToolModLog.e("子评论：拉取方法未定位") }
+                    ?: return null.also { ModLog.e("子评论：拉取方法未定位") }
 
             val paramType = fetcher.parameterTypes.first()
             val params = paramType.getDeclaredConstructor().newInstance()
@@ -135,7 +135,7 @@ object CommentBridge {
             var cursorSet = false
             var countSet = false
             var contextField: java.lang.reflect.Field? = null
-            for (field in ToolReflect.fieldsOf(paramType).values) {
+            for (field in Reflect.fieldsOf(paramType).values) {
                 when {
                     !commentIdSet && field.type == String::class.java -> {
                         field.set(params, commentId)
@@ -152,20 +152,20 @@ object CommentBridge {
                         countSet = true
                     }
 
-                    contextField == null && ToolReflect.fieldsOf(field.type).values.any { it.type.name == DexKitSupport.FEED_AWEME } -> {
+                    contextField == null && Reflect.fieldsOf(field.type).values.any { it.type.name == DexKitSupport.FEED_AWEME } -> {
                         contextField = field
                     }
                 }
             }
             if (!commentIdSet || !cursorSet || !countSet) {
-                ToolModLog.e("子评论：参数字段定位不全 id=$commentIdSet cursor=$cursorSet count=$countSet")
+                ModLog.e("子评论：参数字段定位不全 id=$commentIdSet cursor=$cursorSet count=$countSet")
                 return null
             }
 
             if (contextField != null) {
                 val wrapper = contextField.type.getDeclaredConstructor().newInstance()
                 val awemeField =
-                    ToolReflect
+                    Reflect
                         .fieldsOf(wrapper.javaClass)
                         .values
                         .first { it.type.name == DexKitSupport.FEED_AWEME }
@@ -174,7 +174,7 @@ object CommentBridge {
                     awemeField.set(wrapper, aweme)
                     contextField.set(params, wrapper)
                 } else {
-                    ToolModLog.w("子评论：视频对象获取失败，缺视频上下文继续尝试")
+                    ModLog.w("子评论：视频对象获取失败，缺视频上下文继续尝试")
                 }
             }
 
@@ -186,15 +186,15 @@ object CommentBridge {
                 }
             val raw =
                 invokeSuspend(fetcher, fetcherInstance, listOf(params))
-                    ?: return null.also { ToolModLog.e("子评论：挂起调用无结果") }
+                    ?: return null.also { ModLog.e("子评论：挂起调用无结果") }
 
             if (raw.javaClass.name != COMMENT_ITEM_LIST) {
-                ToolModLog.e("子评论：结果类型异常（${raw.javaClass.name}）")
+                ModLog.e("子评论：结果类型异常（${raw.javaClass.name}）")
                 return null
             }
             raw
         }.getOrElse {
-            ToolModLog.e("子评论网络请求异常", it)
+            ModLog.e("子评论网络请求异常", it)
             null
         }
 
@@ -257,14 +257,14 @@ object CommentBridge {
         val direct =
             runCatching { method.invoke(instance, *args.toTypedArray(), continuation) }
                 .getOrElse {
-                    ToolModLog.e("子评论：挂起方法调用异常", it.cause ?: it)
+                    ModLog.e("子评论：挂起方法调用异常", it.cause ?: it)
                     return null
                 }
         val suspended = direct is Enum<*> && direct.name == "COROUTINE_SUSPENDED"
         if (!suspended) return direct
 
         if (!latch.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
-            ToolModLog.e("子评论：挂起调用超时")
+            ModLog.e("子评论：挂起调用超时")
             return null
         }
         return outcome
@@ -318,7 +318,7 @@ object CommentBridge {
                 consumerClass.classLoader,
                 arrayOf(consumerClass),
             ) { _, _, args ->
-                ToolModLog.e("Observable error: ${args[0]}")
+                ModLog.e("Observable error: ${args[0]}")
                 latch.countDown()
                 null
             }
@@ -340,10 +340,10 @@ object CommentBridge {
         val json = JSONObject()
         json.put("ok", true)
 
-        ToolReflect.field(commentItemList, "cursor")?.let { json.put("nextCursor", it.toString().toLongOrNull() ?: it) }
-        ToolReflect.field(commentItemList, "hasMore")?.let { json.put("hasMore", it) }
+        Reflect.field(commentItemList, "cursor")?.let { json.put("nextCursor", it.toString().toLongOrNull() ?: it) }
+        Reflect.field(commentItemList, "hasMore")?.let { json.put("hasMore", it) }
 
-        val items = ToolReflect.field(commentItemList, "items") as? List<*>
+        val items = Reflect.field(commentItemList, "items") as? List<*>
         val arr = JSONArray()
         items?.forEach { item ->
             item
@@ -361,7 +361,7 @@ object CommentBridge {
     private fun extractComment(comment: Any): JSONObject {
         val json = JSONObject()
         for (name in COMMENT_FIELDS) {
-            when (val value = ToolReflect.field(comment, name)) {
+            when (val value = Reflect.field(comment, name)) {
                 null -> {
                     Unit
                 }
@@ -384,14 +384,14 @@ object CommentBridge {
             }
         }
 
-        extractImageUrls(ToolReflect.field(comment, "imageList"))?.let { json.put("imageList", it) }
-        ToolReflect.field(comment, "emoji")?.let { emoji ->
+        extractImageUrls(Reflect.field(comment, "imageList"))?.let { json.put("imageList", it) }
+        Reflect.field(comment, "emoji")?.let { emoji ->
             firstUrlModelUrls(emoji)?.let { json.put("emoji", it) }
         }
 
-        ToolReflect.field(comment, "commentUser")?.let { author ->
+        Reflect.field(comment, "commentUser")?.let { author ->
             for (name in listOf("nickname", "uid", "secUid")) {
-                (ToolReflect.field(author, name) as? String)?.takeIf { it.isNotEmpty() }?.let { json.put(name, it) }
+                (Reflect.field(author, name) as? String)?.takeIf { it.isNotEmpty() }?.let { json.put(name, it) }
             }
         }
 
@@ -401,7 +401,7 @@ object CommentBridge {
 
         extractObjectFields(comment)?.let { json.put("objectFields", it) }
 
-        (ToolReflect.field(comment, "replyComments") as? List<*>)?.takeIf { it.isNotEmpty() }?.let { replies ->
+        (Reflect.field(comment, "replyComments") as? List<*>)?.takeIf { it.isNotEmpty() }?.let { replies ->
             val arr = JSONArray()
             for (reply in replies) reply?.let { arr.put(extractComment(it)) }
             json.put("replyComments", arr)
@@ -420,10 +420,10 @@ object CommentBridge {
     }
 
     private fun firstUrlModelUrls(holder: Any): JSONArray? {
-        for (field in ToolReflect.fieldsOf(holder.javaClass).values) {
+        for (field in Reflect.fieldsOf(holder.javaClass).values) {
             if (!field.type.name.endsWith("UrlModel")) continue
             val media = runCatching { field.get(holder) }.getOrNull() ?: continue
-            val urls = ToolReflect.field(media, "urlList") as? List<*> ?: continue
+            val urls = Reflect.field(media, "urlList") as? List<*> ?: continue
             if (urls.isEmpty()) continue
             val arr = JSONArray()
             for (url in urls) arr.put(url.toString())
@@ -433,14 +433,14 @@ object CommentBridge {
     }
 
     private fun extractMentionedUsers(comment: Any): JSONArray? {
-        val extras = ToolReflect.field(comment, "textExtra") as? List<*> ?: return null
+        val extras = Reflect.field(comment, "textExtra") as? List<*> ?: return null
         val arr = JSONArray()
         for (extra in extras) {
             extra ?: continue
-            if ((ToolReflect.field(extra, "type") as? Number)?.toInt() != 0) continue
+            if ((Reflect.field(extra, "type") as? Number)?.toInt() != 0) continue
             val item = JSONObject()
             for (name in listOf("userId", "secUid", "userUniqueId", "nickname")) {
-                (ToolReflect.field(extra, name) as? String)?.takeIf { it.isNotEmpty() }?.let { item.put(name, it) }
+                (Reflect.field(extra, name) as? String)?.takeIf { it.isNotEmpty() }?.let { item.put(name, it) }
             }
             if (item.length() > 0) arr.put(item)
         }
@@ -448,12 +448,12 @@ object CommentBridge {
     }
 
     private fun extractTextExtras(comment: Any): JSONArray? {
-        val extras = ToolReflect.field(comment, "textExtra") as? List<*> ?: return null
+        val extras = Reflect.field(comment, "textExtra") as? List<*> ?: return null
         val arr = JSONArray()
         for (extra in extras) {
             extra ?: continue
             val item = JSONObject()
-            for ((name, _, value) in ToolReflect.valuesOf(extra)) {
+            for ((name, _, value) in Reflect.valuesOf(extra)) {
                 when (value) {
                     is Number -> item.put(name, value)
                     is String -> if (value.isNotEmpty()) item.put(name, value)
@@ -466,11 +466,11 @@ object CommentBridge {
 
     private fun extractObjectFields(comment: Any): JSONObject? {
         val out = JSONObject()
-        for ((name, _, value) in ToolReflect.valuesOf(comment)) {
+        for ((name, _, value) in Reflect.valuesOf(comment)) {
             if (value == null || value is String || value is Number || value is Boolean) continue
             if (value is Collection<*> || value is Map<*, *>) continue
             val entry = JSONObject().put("class", value.javaClass.name)
-            for ((subName, _, subValue) in ToolReflect.valuesOf(value)) {
+            for ((subName, _, subValue) in Reflect.valuesOf(value)) {
                 if (subValue is String && subValue.isNotEmpty() && subValue.length <= 120) {
                     entry.put(subName, subValue)
                 }

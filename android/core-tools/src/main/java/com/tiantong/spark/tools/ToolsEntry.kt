@@ -4,8 +4,8 @@ import android.app.Application
 import android.content.Context
 import io.github.libxposed.api.XposedModule
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.tools.features.devtool.bridge.ObjectHandles
 import com.tiantong.spark.tools.features.devtool.bridge.WatchBridge
 import java.util.concurrent.ExecutorService
@@ -41,21 +41,21 @@ object ToolsEntry {
                 executor
             }
         runCatching { target.execute(block) }
-            .onFailure { ToolModLog.e("工具层任务投递失败（线程池可能已关停）", it) }
+            .onFailure { ModLog.e("工具层任务投递失败（线程池可能已关停）", it) }
     }
 
     fun onModuleLoaded(m: XposedModule, processName: String) {
         module = m
-        ToolModLog.bind(m)
-        ToolHostRuntime.module = m
-        ToolHostRuntime.processName = processName
+        ModLog.bind(m)
+        HostRuntime.module = m
+        HostRuntime.processName = processName
     }
 
     fun onPackageReady(m: XposedModule, classLoader: ClassLoader) {
         if (!installed.compareAndSet(false, true)) return
         module = m
         hostClassLoader = classLoader
-        ToolHostRuntime.classLoader = classLoader
+        HostRuntime.classLoader = classLoader
         hookApplicationAttach(m)
     }
 
@@ -63,13 +63,13 @@ object ToolsEntry {
 
     fun onHotReloaded(m: XposedModule, saved: Array<*>, processName: String) {
         module = m
-        ToolModLog.bind(m)
-        ToolHostRuntime.module = m
-        ToolHostRuntime.processName = processName
+        ModLog.bind(m)
+        HostRuntime.module = m
+        HostRuntime.processName = processName
         val context = saved.getOrNull(0) as? Context ?: return
         val cl = saved.getOrNull(1) as? ClassLoader ?: return
         hostClassLoader = cl
-        ToolHostRuntime.classLoader = cl
+        HostRuntime.classLoader = cl
         startMcpServer(m, context)
     }
 
@@ -84,14 +84,14 @@ object ToolsEntry {
     private fun hookApplicationAttach(m: XposedModule) {
         val attach =
             runCatching { Application::class.java.getDeclaredMethod("attach", Context::class.java) }
-                .onFailure { ToolModLog.e("工具层：Application.attach 定位失败", it) }
+                .onFailure { ModLog.e("工具层：Application.attach 定位失败", it) }
                 .getOrNull() ?: return
         m.hook(attach).intercept { chain ->
             if (attached.compareAndSet(false, true)) {
                 val raw = chain.getArg(0) as Context
                 runCatching { startMcpServer(m, raw.applicationContext ?: raw) }
                     .onFailure {
-                        ToolModLog.e("工具层：MCP 启动失败，允许下次 attach 重试", it)
+                        ModLog.e("工具层：MCP 启动失败，允许下次 attach 重试", it)
                         attached.set(false)
                     }
             }
@@ -102,7 +102,7 @@ object ToolsEntry {
     @Suppress("DEPRECATION")
     private fun startMcpServer(m: XposedModule, appContext: Context) {
         this.appContext = appContext
-        ToolHostRuntime.context = appContext
+        HostRuntime.context = appContext
         if (!ModulePrefs.isEnabled(appContext)) return
 
         val apkPath = appContext.packageResourcePath
@@ -112,12 +112,12 @@ object ToolsEntry {
                 if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong()
             }
 
-        ToolHostRuntime.versionCode = versionCode
+        HostRuntime.versionCode = versionCode
         post {
             runCatching { DexKitSupport.init(apkPath, moduleApkPath, versionCode) }
-                .onFailure { ToolModLog.e("DexKit 初始化失败", it) }
+                .onFailure { ModLog.e("DexKit 初始化失败", it) }
             runCatching { FeatureWarmup.warmUpIfNeeded() }
-                .onFailure { ToolModLog.e("适配预热失败", it) }
+                .onFailure { ModLog.e("适配预热失败", it) }
         }
         McpServerHost.start(ModulePrefs.getPort(appContext))
     }

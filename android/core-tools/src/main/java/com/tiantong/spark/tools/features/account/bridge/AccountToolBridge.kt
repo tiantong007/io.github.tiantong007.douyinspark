@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.account.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,7 +13,7 @@ object AccountToolBridge {
     private const val ACCOUNT_PROXY_SERVICE = "com.ss.android.ugc.aweme.account.AccountProxyService"
 
     fun getUserAccountsJson(): String {
-        val managerClass = Class.forName(MULTI_ACCOUNTS_MANAGER, false, ToolHostRuntime.requireClassLoader())
+        val managerClass = Class.forName(MULTI_ACCOUNTS_MANAGER, false, HostRuntime.requireClassLoader())
 
         val getAllAccounts =
             managerClass.declaredMethods.firstOrNull {
@@ -32,7 +32,7 @@ object AccountToolBridge {
     }
 
     fun getCurrentUserId(): String? {
-        val serviceClass = Class.forName(ACCOUNT_PROXY_SERVICE, false, ToolHostRuntime.requireClassLoader())
+        val serviceClass = Class.forName(ACCOUNT_PROXY_SERVICE, false, HostRuntime.requireClassLoader())
         val userService = serviceClass.getDeclaredMethod("userService")
         val userServiceInstance =
             userService.invoke(null)
@@ -56,7 +56,7 @@ object AccountToolBridge {
     }
 
     private fun resolveUserServiceInstance(): Any? {
-        val serviceClass = Class.forName(ACCOUNT_PROXY_SERVICE, false, ToolHostRuntime.requireClassLoader())
+        val serviceClass = Class.forName(ACCOUNT_PROXY_SERVICE, false, HostRuntime.requireClassLoader())
         return serviceClass.getDeclaredMethod("userService").invoke(null)
     }
 

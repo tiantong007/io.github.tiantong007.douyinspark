@@ -2,9 +2,9 @@ package com.tiantong.spark.tools.features.publish.bridge
 
 import android.graphics.BitmapFactory
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -59,7 +59,7 @@ object PublishUploader {
         require(paths.isNotEmpty()) { "图片路径为空" }
 
         val config = authConfig() ?: throw IllegalStateException("上传凭证获取失败")
-        val configFields = ToolReflect.fieldsOf(config.javaClass)
+        val configFields = Reflect.fieldsOf(config.javaClass)
         val imgConfig = configFields["imgConfig"]?.get(config) ?: throw IllegalStateException("imgConfig 缺失")
         val settingConfig =
             configFields["uploadSettingConfig"]?.get(config) ?: throw IllegalStateException("uploadSettingConfig 缺失")
@@ -99,7 +99,7 @@ object PublishUploader {
         val result = arrayOfNulls<UploadedVideo>(1)
         val error = arrayOfNulls<String>(1)
 
-        val listenerClass = ToolHostRuntime.hostClass(BD_VIDEO_LISTENER)
+        val listenerClass = HostRuntime.hostClass(BD_VIDEO_LISTENER)
         val listener =
             Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { proxy, method, args ->
                 if (args != null && args.size == 3 && args[0] is Number) {
@@ -141,9 +141,9 @@ object PublishUploader {
         when (what) {
             VIDEO_NOTIFY_SINGLE_FINISHED -> {
                 if (info != null && result[0] == null) {
-                    val videoId = ToolReflect.field(info, "mVideoId") as? String ?: ""
-                    val coverUri = ToolReflect.field(info, "mCoverUri") as? String ?: ""
-                    val mediaInfo = ToolReflect.field(info, "mVideoMediaInfo") as? String
+                    val videoId = Reflect.field(info, "mVideoId") as? String ?: ""
+                    val coverUri = Reflect.field(info, "mCoverUri") as? String ?: ""
+                    val mediaInfo = Reflect.field(info, "mVideoMediaInfo") as? String
                     val size = parseMediaSize(mediaInfo)
                     result[0] = UploadedVideo(videoId, coverUri, size.first, size.second)
                 }
@@ -155,8 +155,8 @@ object PublishUploader {
             }
 
             VIDEO_NOTIFY_FAILED -> {
-                val code = info?.let { ToolReflect.field(it, "mErrorCode") }
-                val message = info?.let { ToolReflect.field(it, "mErrorMsg") as? String } ?: ""
+                val code = info?.let { Reflect.field(it, "mErrorCode") }
+                val message = info?.let { Reflect.field(it, "mErrorMsg") as? String } ?: ""
                 error[0] = "视频上传失败 code=$code $message"
                 latch.countDown()
             }
@@ -177,7 +177,7 @@ object PublishUploader {
                             )
                         }
                     }.firstOrNull()
-                    ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                    ?.getMethodInstance(HostRuntime.requireClassLoader())
             }?.invoke(null, config)
 
     private fun parseMediaSize(mediaInfo: String?): Pair<Int, Int> =
@@ -210,7 +210,7 @@ object PublishUploader {
 
     private fun cachedAuthConfig(): Any? {
         val holder = authHolderClass() ?: return null
-        val configClass = ToolHostRuntime.hostClass(UPLOAD_AUTH_CONFIG)
+        val configClass = HostRuntime.hostClass(UPLOAD_AUTH_CONFIG)
         val field =
             holder.declaredFields.firstOrNull {
                 Modifier.isStatic(it.modifiers) && it.type == configClass
@@ -230,7 +230,7 @@ object PublishUploader {
                     it.parameterTypes[1].name == FUNCTION1 &&
                     it.parameterTypes[2] == Boolean::class.javaPrimitiveType
             } ?: run {
-                ToolModLog.w("发布上传：凭证请求方法未定位")
+                ModLog.w("发布上传：凭证请求方法未定位")
                 return null
             }
 
@@ -245,12 +245,12 @@ object PublishUploader {
         request.isAccessible = true
         runCatching { request.invoke(null, onSuccess, onError, false) }
             .onFailure {
-                ToolModLog.w("发布上传：凭证请求调用失败", it.cause ?: it)
+                ModLog.w("发布上传：凭证请求调用失败", it.cause ?: it)
                 return null
             }
 
         if (!latch.await(AUTH_TIMEOUT_SEC, TimeUnit.SECONDS)) {
-            ToolModLog.w("发布上传：凭证请求超时")
+            ModLog.w("发布上传：凭证请求超时")
             return null
         }
         return result[0]
@@ -270,7 +270,7 @@ object PublishUploader {
                             )
                         }
                     }.firstOrNull()
-                    ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                    ?.getMethodInstance(HostRuntime.requireClassLoader())
             }?.declaringClass
 
     private fun buildImageUploader(
@@ -290,7 +290,7 @@ object PublishUploader {
                             )
                         }
                     }.firstOrNull()
-                    ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                    ?.getMethodInstance(HostRuntime.requireClassLoader())
             }?.invoke(null, imgConfig, settingConfig, SCENE_TAG)
 
     private fun attachListener(
@@ -300,7 +300,7 @@ object PublishUploader {
         failed: AtomicBoolean,
     ) {
         val listenerField: Field =
-            ToolReflect.fieldsOf(uploader.javaClass)["mListener"]
+            Reflect.fieldsOf(uploader.javaClass)["mListener"]
                 ?: throw IllegalStateException("上传监听字段未定位")
         val listenerClass = listenerField.type
         val listener =
@@ -356,7 +356,7 @@ object PublishUploader {
     }
 
     private fun orderedValues(info: Any): List<Any?> =
-        ToolReflect.fieldsOf(info.javaClass).values.map { runCatching { it.get(info) }.getOrNull() }
+        Reflect.fieldsOf(info.javaClass).values.map { runCatching { it.get(info) }.getOrNull() }
 
     private fun invoke(
         target: Any,
@@ -376,7 +376,7 @@ object PublishUploader {
     }
 
     private fun function1(block: (Any?) -> Unit): Any {
-        val functionClass = Class.forName(FUNCTION1, false, ToolHostRuntime.requireClassLoader())
+        val functionClass = Class.forName(FUNCTION1, false, HostRuntime.requireClassLoader())
         return Proxy.newProxyInstance(functionClass.classLoader, arrayOf(functionClass)) { proxy, method, args ->
             when (method.name) {
                 "invoke" -> {

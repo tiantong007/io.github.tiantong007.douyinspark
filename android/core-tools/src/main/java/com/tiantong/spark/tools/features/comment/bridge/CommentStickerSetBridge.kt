@@ -1,8 +1,8 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.comment.resolver.CommentStickerResolver
 import org.json.JSONArray
@@ -27,24 +27,24 @@ object CommentStickerSetBridge {
         val response =
             runCatching { method.invoke(null, SCENE_STORE) }
                 .getOrElse {
-                    ToolModLog.e("表情集列表：请求异常", it.cause ?: it)
+                    ModLog.e("表情集列表：请求异常", it.cause ?: it)
                     return JsonOut.err("表情集列表获取失败")
                 } ?: return JsonOut.err("表情集列表获取失败")
 
-        val sets = (ToolReflect.field(response, "storeList") as? List<*>)?.filterNotNull() ?: emptyList()
+        val sets = (Reflect.field(response, "storeList") as? List<*>)?.filterNotNull() ?: emptyList()
         val array = JSONArray()
         for (set in sets) {
             val item =
                 JSONObject()
-                    .put("id", ToolReflect.field(set, "id")?.toString() ?: "")
-            (ToolReflect.field(set, "displayName") as? String)
+                    .put("id", Reflect.field(set, "id")?.toString() ?: "")
+            (Reflect.field(set, "displayName") as? String)
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { item.put("name", it) }
-            (ToolReflect.field(set, "description") as? String)
+            (Reflect.field(set, "description") as? String)
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { item.put("description", it) }
-            (ToolReflect.field(set, "stickerType") as? Number)?.toInt()?.let { item.put("stickerType", it) }
-            (ToolReflect.field(set, "stickerList") as? List<*>)
+            (Reflect.field(set, "stickerType") as? Number)?.toInt()?.let { item.put("stickerType", it) }
+            (Reflect.field(set, "stickerList") as? List<*>)
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { item.put("count", it.size) }
             array.put(item)
@@ -63,19 +63,19 @@ object CommentStickerSetBridge {
         val future =
             runCatching { method.invoke(api, "[$setId]") }
                 .getOrElse {
-                    ToolModLog.e("表情集明细：请求异常", it.cause ?: it)
+                    ModLog.e("表情集明细：请求异常", it.cause ?: it)
                     return JsonOut.err("表情集明细获取失败")
                 } ?: return JsonOut.err("表情集明细获取失败")
 
         val response =
             runCatching { awaitFuture(future) }
                 .getOrElse {
-                    ToolModLog.e("表情集明细：请求失败", it.cause ?: it)
+                    ModLog.e("表情集明细：请求失败", it.cause ?: it)
                     return JsonOut.err("表情集明细获取失败")
                 } ?: return JsonOut.err("表情集明细获取失败")
 
         val wrapper =
-            (ToolReflect.field(response, "resourcesList") as? List<*>)
+            (Reflect.field(response, "resourcesList") as? List<*>)
                 ?.firstOrNull()
                 ?: return JsonOut.err("表情集不存在: $setId")
 
@@ -86,8 +86,8 @@ object CommentStickerSetBridge {
         val array = JSONArray()
         emojis.forEachIndexed { index, emoji -> array.put(CommentStickerBridge.stickerJson(emoji, index)) }
 
-        val setJson = JSONObject().put("id", ToolReflect.field(set, "id")?.toString() ?: setId)
-        (ToolReflect.field(set, "displayName") as? String)
+        val setJson = JSONObject().put("id", Reflect.field(set, "id")?.toString() ?: setId)
+        (Reflect.field(set, "displayName") as? String)
             ?.takeIf { it.isNotEmpty() }
             ?.let { setJson.put("name", it) }
         return JSONObject()

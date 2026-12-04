@@ -1,36 +1,43 @@
 package com.tiantong.spark.tools.features.im.bridge
 
+import com.tiantong.spark.host.im.ImMsgCommon
+import com.tiantong.spark.host.im.ImMsgCommon.CHAT_ROOM_SERVICE
+import com.tiantong.spark.host.im.ImMsgCommon.CONV_LIST_API
+import com.tiantong.spark.host.im.ImMsgCommon.GSON_UTIL
+import com.tiantong.spark.host.im.ImMsgCommon.IM_SERVICE_MANAGER
+import com.tiantong.spark.host.im.ImMsgCommon.LOCAL_PROPERTY_ITEM
+import com.tiantong.spark.host.im.ImMsgCommon.MAX_PAGE_SIZE
+import com.tiantong.spark.host.im.ImMsgCommon.MESSAGE_MODEL
+import com.tiantong.spark.host.im.ImMsgCommon.MESSAGE_UTILS
+import com.tiantong.spark.host.im.ImMsgCommon.MODIFY_MSG_PROPERTY_MSG
+import com.tiantong.spark.host.im.ImMsgCommon.MSG_TYPE_IMAGE
+import com.tiantong.spark.host.im.ImMsgCommon.MSG_TYPE_TEXT
+import com.tiantong.spark.host.im.ImMsgCommon.MULTI_INSTANCE_HELPER
+import com.tiantong.spark.host.im.ImMsgCommon.PHOTO_PARAM
+import com.tiantong.spark.host.im.ImMsgCommon.PROPERTY_KEY_PREFIX
+import com.tiantong.spark.host.im.ImMsgCommon.REFERENCE_INFO
+import com.tiantong.spark.host.im.ImMsgCommon.REQUEST_LISTENER
+import com.tiantong.spark.host.im.ImMsgCommon.SDK_CONTEXT
+import com.tiantong.spark.host.im.ImMsgCommon.SDK_MANAGER
+import com.tiantong.spark.host.im.ImMsgCommon.SEND_TIMEOUT_SEC
+import com.tiantong.spark.host.im.ImMsgCommon.TEXT_CONTENT
 import com.tiantong.spark.host.im.ImMsgBridge
 import com.tiantong.spark.tools.core.TimeOut
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import org.json.JSONArray
 import org.json.JSONObject
 
 object ImMsgToolBridge {
-    private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
-    private const val SDK_CONTEXT = "com.bytedance.im.core.mi.IMSdkContext"
 
-    private const val CONV_LIST_API = "com.bytedance.ies.im.core.api.client.ConversationListModel"
-    private const val TEXT_CONTENT = "com.ss.android.ugc.aweme.im.sdk.chat.model.TextContent"
-    private const val GSON_UTIL = "com.bytedance.ies.im.core.api.utils.GsonUtil"
-    private const val MULTI_INSTANCE_HELPER = "com.bytedance.ies.im.core.sdk.MultiInstanceHelperKt"
-    private const val MESSAGE_UTILS = "com.bytedance.im.core.internal.utils.IMessageUtils"
-    private const val MESSAGE_MODEL = "com.bytedance.im.core.model.Message"
-    private const val REQUEST_LISTENER = "com.bytedance.im.core.client.callback.IRequestListener"
 
-    private const val REFERENCE_INFO = "com.bytedance.im.core.proto.ReferenceInfo"
 
-    private const val MSG_TYPE_TEXT = 7
 
-    private const val MSG_TYPE_IMAGE = 27
 
-    private const val SEND_TIMEOUT_SEC = 15L
 
-    private const val MAX_PAGE_SIZE = 200
 
     fun revokeJson(
         conversationId: String,
@@ -43,15 +50,15 @@ object ImMsgToolBridge {
         val message =
             ImMsgBridge.findMessageById(conversationId, messageId)
                 ?: return JsonOut.err("消息不存在或不属于该会话（messageId=$messageId）")
-        if (ToolReflect.getter(message, "isSelf") != true) return JsonOut.err("只能撤回本账号发出的消息")
+        if (Reflect.getter(message, "isSelf") != true) return JsonOut.err("只能撤回本账号发出的消息")
         if (ImMsgBridge.isRecalledByExt(message)) return JsonOut.err("消息已撤回")
 
         return runCatching {
             val utils = ImMsgBridge.messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
-            val utilsClass = Class.forName(MESSAGE_UTILS, false, ToolHostRuntime.requireClassLoader())
-            val messageClass = Class.forName(MESSAGE_MODEL, false, ToolHostRuntime.requireClassLoader())
-            val listenerClass = Class.forName(REQUEST_LISTENER, false, ToolHostRuntime.requireClassLoader())
+            val utilsClass = Class.forName(MESSAGE_UTILS, false, HostRuntime.requireClassLoader())
+            val messageClass = Class.forName(MESSAGE_MODEL, false, HostRuntime.requireClassLoader())
+            val listenerClass = Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader())
             val semanticNames = setOf("addMessage", "updateMessage")
             val recallMethod =
                 utilsClass.methods
@@ -62,7 +69,7 @@ object ImMsgToolBridge {
                     }.singleOrNull { it.name !in semanticNames }
                     ?: return JsonOut.err("撤回方法未定位")
 
-            val listener = SendListener(listenerClass)
+            val listener = ImMsgCommon.SendListener(listenerClass, ImMsgCommon.SEND_TIMEOUT_SEC)
             recallMethod.invoke(utils, message, listener.proxy)
             listener.await()?.let { return JsonOut.err(it) }
 
@@ -72,7 +79,7 @@ object ImMsgToolBridge {
                 .put("messageId", messageId)
                 .toString()
         }.getOrElse {
-            ToolModLog.e("revoke 失败", it)
+            ModLog.e("revoke 失败", it)
             JsonOut.err("撤回异常: ${it.cause ?: it}")
         }
     }
@@ -91,17 +98,17 @@ object ImMsgToolBridge {
             ImMsgBridge.findMessageById(conversationId, messageId)
                 ?: return JsonOut.err("消息不存在或不属于该会话")
         if (ImMsgBridge.isRecalledByExt(message)) return JsonOut.err("消息已撤回，无法编辑")
-        if ((ToolReflect.getter(message, "getMsgType") as? Number)?.toInt() != MSG_TYPE_TEXT) {
+        if ((Reflect.getter(message, "getMsgType") as? Number)?.toInt() != MSG_TYPE_TEXT) {
             return JsonOut.err("仅支持编辑文本消息")
         }
 
         return runCatching {
 
-            val oldContent = ToolReflect.getter(message, "getContent")?.toString() ?: ""
-            val contentClass = Class.forName(TEXT_CONTENT, false, ToolHostRuntime.requireClassLoader())
+            val oldContent = Reflect.getter(message, "getContent")?.toString() ?: ""
+            val contentClass = Class.forName(TEXT_CONTENT, false, HostRuntime.requireClassLoader())
             val content =
                 runCatching {
-                    val gsonClass = Class.forName(GSON_UTIL, false, ToolHostRuntime.requireClassLoader())
+                    val gsonClass = Class.forName(GSON_UTIL, false, HostRuntime.requireClassLoader())
                     val gson = gsonClass.getDeclaredField("INSTANCE").get(null)!!
                     gsonClass.methods
                         .first { it.name == "fromJson" && it.parameterCount == 2 }
@@ -111,31 +118,31 @@ object ImMsgToolBridge {
                 .firstOrNull { it.name == "setText" && it.parameterCount == 1 }
                 ?.invoke(content, newText)
 
-            val gsonClass = Class.forName(GSON_UTIL, false, ToolHostRuntime.requireClassLoader())
+            val gsonClass = Class.forName(GSON_UTIL, false, HostRuntime.requireClassLoader())
             val gson = gsonClass.getDeclaredField("INSTANCE").get(null)!!
             val newContentJson =
                 gsonClass.methods
                     .first { it.name == "toJson" && it.parameterCount == 1 }
                     .invoke(gson, content) as String
 
-            ToolReflect.fieldsOf(message.javaClass)["content"]?.set(message, newContentJson)
-            ToolReflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, content)
+            Reflect.fieldsOf(message.javaClass)["content"]?.set(message, newContentJson)
+            Reflect.fieldsOf(message.javaClass)["contentObj"]?.set(message, content)
 
             val utils = ImMsgBridge.messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
-            val listenerClass = Class.forName(REQUEST_LISTENER, false, ToolHostRuntime.requireClassLoader())
+            val listenerClass = Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader())
             val updateMethod =
                 Class
-                    .forName(MESSAGE_UTILS, false, ToolHostRuntime.requireClassLoader())
+                    .forName(MESSAGE_UTILS, false, HostRuntime.requireClassLoader())
                     .methods
                     .filter {
                         it.parameterCount == 2 &&
-                            it.parameterTypes[0] == Class.forName(MESSAGE_MODEL, false, ToolHostRuntime.requireClassLoader()) &&
+                            it.parameterTypes[0] == Class.forName(MESSAGE_MODEL, false, HostRuntime.requireClassLoader()) &&
                             it.parameterTypes[1] == listenerClass
                     }.singleOrNull { it.name == "updateMessage" }
                     ?: return JsonOut.err("编辑方法未定位")
 
-            val listener = SendListener(listenerClass)
+            val listener = ImMsgCommon.SendListener(listenerClass, ImMsgCommon.SEND_TIMEOUT_SEC)
             updateMethod.invoke(utils, message, listener.proxy)
             listener.await()?.let { return JsonOut.err(it) }
 
@@ -146,7 +153,7 @@ object ImMsgToolBridge {
                 .put("newText", newText)
                 .toString()
         }.getOrElse {
-            ToolModLog.e("editMessage 失败", it)
+            ModLog.e("editMessage 失败", it)
             JsonOut.err("编辑异常: ${it.cause ?: it}")
         }
     }
@@ -171,7 +178,7 @@ object ImMsgToolBridge {
                 .put("conversationId", conversationId)
                 .toString()
         }.getOrElse {
-            ToolModLog.e("markRead 失败", it)
+            ModLog.e("markRead 失败", it)
             JsonOut.err("标记已读异常: ${it.cause ?: it}")
         }
     }
@@ -183,7 +190,7 @@ object ImMsgToolBridge {
             ImToolBridge.resolveConversationListModel()
                 ?: return JsonOut.err("会话列表模型获取失败（IM 未初始化）")
         val conversations =
-            ToolReflect.getter(listModel, "getAllConversationSync") as? List<*>
+            Reflect.getter(listModel, "getAllConversationSync") as? List<*>
                 ?: return JsonOut.err("会话列表读取失败")
 
         var total = 0L
@@ -193,14 +200,14 @@ object ImMsgToolBridge {
             conv ?: continue
             val count =
                 runCatching {
-                    (ToolReflect.getter(conv, "getUnreadCount") as? Number)?.toLong() ?: 0L
+                    (Reflect.getter(conv, "getUnreadCount") as? Number)?.toLong() ?: 0L
                 }.getOrDefault(0L)
             if (count <= 0L) continue
             total += count
             conversationsWithUnread++
             val isMuted =
                 runCatching {
-                    ToolReflect.getter(conv, "getMuted") as? Boolean
+                    Reflect.getter(conv, "getMuted") as? Boolean
                 }.getOrNull() ?: false
             if (isMuted) muted += count
         }
@@ -214,9 +221,6 @@ object ImMsgToolBridge {
             .toString()
     }
 
-    private const val PHOTO_PARAM = "com.ss.android.ugc.aweme.im.service.model.PhotoParam"
-    private const val IM_SERVICE_MANAGER = "com.ss.android.ugc.aweme.im.sdk.service.IMServiceManager"
-    private const val CHAT_ROOM_SERVICE = "com.ss.android.ugc.aweme.im.internal.IChatRoomService"
 
     fun sendImageJson(
         conversationId: String,
@@ -238,15 +242,15 @@ object ImMsgToolBridge {
 
         return runCatching {
 
-            val paramClass = Class.forName(PHOTO_PARAM, false, ToolHostRuntime.requireClassLoader())
+            val paramClass = Class.forName(PHOTO_PARAM, false, HostRuntime.requireClassLoader())
             val param = paramClass.getDeclaredConstructor().newInstance()
-            val fields = ToolReflect.fieldsOf(paramClass)
+            val fields = Reflect.fieldsOf(paramClass)
             fields["path"]?.set(param, imagePath)
             fields["mime"]?.set(param, ImMsgBridge.mimeFor(imagePath))
             fields["width"]?.set(param, opts.outWidth)
             fields["height"]?.set(param, opts.outHeight)
 
-            val managerClass = Class.forName(IM_SERVICE_MANAGER, false, ToolHostRuntime.requireClassLoader())
+            val managerClass = Class.forName(IM_SERVICE_MANAGER, false, HostRuntime.requireClassLoader())
             val service =
                 managerClass.methods
                     .firstOrNull {
@@ -255,7 +259,7 @@ object ImMsgToolBridge {
                             it.parameterCount == 0 && it.returnType.name == CHAT_ROOM_SERVICE
                     }?.invoke(null) ?: return JsonOut.err("聊天室服务获取失败（IM 未初始化）")
 
-            val itf = Class.forName(CHAT_ROOM_SERVICE, false, ToolHostRuntime.requireClassLoader())
+            val itf = Class.forName(CHAT_ROOM_SERVICE, false, HostRuntime.requireClassLoader())
             val sendMethod =
                 itf.methods.singleOrNull {
                     it.parameterCount == 5 &&
@@ -292,15 +296,12 @@ object ImMsgToolBridge {
                 .put("image", imageMeta ?: JSONObject())
                 .toString()
         }.getOrElse {
-            ToolModLog.e("sendImage 失败", it)
+            ModLog.e("sendImage 失败", it)
             JsonOut.err("发图异常: ${it.cause ?: it}")
         }
     }
 
-    private const val MODIFY_MSG_PROPERTY_MSG = "com.bytedance.im.core.model.ModifyMsgPropertyMsg"
-    private const val LOCAL_PROPERTY_ITEM = "com.bytedance.im.core.model.LocalPropertyItem"
 
-    private const val PROPERTY_KEY_PREFIX = "se:"
 
     fun setMessageReactionJson(
         conversationId: String,
@@ -323,21 +324,21 @@ object ImMsgToolBridge {
 
         return runCatching {
 
-            val reqClass = Class.forName(MODIFY_MSG_PROPERTY_MSG, false, ToolHostRuntime.requireClassLoader())
+            val reqClass = Class.forName(MODIFY_MSG_PROPERTY_MSG, false, HostRuntime.requireClassLoader())
             val req = reqClass.getDeclaredConstructor().newInstance()
-            val reqFields = ToolReflect.fieldsOf(reqClass)
+            val reqFields = Reflect.fieldsOf(reqClass)
             val convClass = conversation.javaClass
-            reqFields["conversationId"]?.set(req, ToolReflect.getter(conversation, "getConversationId"))
-            reqFields["conversationType"]?.set(req, ToolReflect.getter(conversation, "getConversationType"))
-            reqFields["conversationShortId"]?.set(req, ToolReflect.getter(conversation, "getConversationShortId"))
-            reqFields["ticket"]?.set(req, ToolReflect.getter(conversation, "getTicket"))
-            reqFields["inboxType"]?.set(req, ToolReflect.getter(conversation, "getInboxType"))
-            reqFields["serverMessageId"]?.set(req, ToolReflect.getter(message, "getMsgId"))
-            reqFields["clientMessageId"]?.set(req, ToolReflect.getter(message, "getUuid"))
+            reqFields["conversationId"]?.set(req, Reflect.getter(conversation, "getConversationId"))
+            reqFields["conversationType"]?.set(req, Reflect.getter(conversation, "getConversationType"))
+            reqFields["conversationShortId"]?.set(req, Reflect.getter(conversation, "getConversationShortId"))
+            reqFields["ticket"]?.set(req, Reflect.getter(conversation, "getTicket"))
+            reqFields["inboxType"]?.set(req, Reflect.getter(conversation, "getInboxType"))
+            reqFields["serverMessageId"]?.set(req, Reflect.getter(message, "getMsgId"))
+            reqFields["clientMessageId"]?.set(req, Reflect.getter(message, "getUuid"))
 
             val uid = AccountToolBridge.getCurrentUserId() ?: return JsonOut.err("未登录")
-            val itemClass = Class.forName(LOCAL_PROPERTY_ITEM, false, ToolHostRuntime.requireClassLoader())
-            val itemFields = ToolReflect.fieldsOf(itemClass)
+            val itemClass = Class.forName(LOCAL_PROPERTY_ITEM, false, HostRuntime.requireClassLoader())
+            val itemFields = Reflect.fieldsOf(itemClass)
             val addContent =
                 reqClass.methods.firstOrNull {
                     it.name == "addPropertyContent" && it.parameterCount == 1
@@ -351,7 +352,7 @@ object ImMsgToolBridge {
                         PROPERTY_KEY_PREFIX + one
                     }
                 val item = itemClass.getDeclaredConstructor().newInstance()
-                itemFields["msgUuid"]?.set(item, ToolReflect.getter(message, "getUuid"))
+                itemFields["msgUuid"]?.set(item, Reflect.getter(message, "getUuid"))
                 itemFields["conversationId"]?.set(item, conversationId)
                 itemFields["key"]?.set(item, key)
                 itemFields["value"]?.set(item, "")
@@ -365,7 +366,7 @@ object ImMsgToolBridge {
 
             val utils = ImMsgBridge.messageUtils() ?: return JsonOut.err("消息发送工具获取失败")
 
-            val listenerClass = Class.forName(REQUEST_LISTENER, false, ToolHostRuntime.requireClassLoader())
+            val listenerClass = Class.forName(REQUEST_LISTENER, false, HostRuntime.requireClassLoader())
             val sendMethod =
                 utils.javaClass.methods.singleOrNull {
                     it.parameterCount == 2 &&
@@ -373,7 +374,7 @@ object ImMsgToolBridge {
                         it.parameterTypes[1] == listenerClass
                 } ?: return JsonOut.err("表态发送方法未定位")
 
-            val listener = SendListener(listenerClass)
+            val listener = ImMsgCommon.SendListener(listenerClass, ImMsgCommon.SEND_TIMEOUT_SEC)
             sendMethod.invoke(utils, req, listener.proxy)
             listener.await()?.let { return JsonOut.err(it) }
 
@@ -385,7 +386,7 @@ object ImMsgToolBridge {
                 .put("action", if (remove) "unset" else "add")
                 .toString()
         }.getOrElse {
-            ToolModLog.e("setMessageReaction 失败", it)
+            ModLog.e("setMessageReaction 失败", it)
             JsonOut.err("表态异常: ${it.cause ?: it}")
         }
     }
@@ -416,7 +417,7 @@ object ImMsgToolBridge {
             fun sendOne(typingNow: Boolean) {
                 val wrapper = wrapperClass.getDeclaredConstructor().newInstance()
                 intIndex = 0
-                for (field in ToolReflect.fieldsOf(wrapperClass).values) {
+                for (field in Reflect.fieldsOf(wrapperClass).values) {
                     when (field.type) {
                         String::class.java -> {
                             field.set(wrapper, conversationId)
@@ -428,8 +429,8 @@ object ImMsgToolBridge {
                                 field.set(
                                     wrapper,
                                     when (intIndex) {
-                                        1 -> ToolReflect.getter(conversation, "getInboxType")
-                                        2 -> ToolReflect.getter(conversation, "getConversationType")
+                                        1 -> Reflect.getter(conversation, "getInboxType")
+                                        2 -> Reflect.getter(conversation, "getConversationType")
                                         else -> if (typingNow) 3 else 4
                                     },
                                 )
@@ -462,48 +463,11 @@ object ImMsgToolBridge {
                 .put("autoStopSec", if (typing) durationSec else 0)
                 .toString()
         }.getOrElse {
-            ToolModLog.e("sendTypingStatus 失败", it)
+            ModLog.e("sendTypingStatus 失败", it)
             JsonOut.err("发送输入状态异常: ${it.cause ?: it}")
         }
     }
 
-    private class SendListener(
-        type: Class<*>,
-    ) {
-        private val latch = java.util.concurrent.CountDownLatch(1)
-
-        @Volatile
-        var error: String? = null
-            private set
-
-        @Volatile
-        var sentMessage: Any? = null
-            private set
-
-        val proxy: Any =
-            java.lang.reflect.Proxy.newProxyInstance(
-                type.classLoader,
-                arrayOf(type),
-            ) { _, m, args ->
-                when (m.name) {
-                    "onSuccess" -> sentMessage = args?.firstOrNull()
-
-                    "onFailure" -> error = "IM 返回失败"
-
-                    else -> return@newProxyInstance null
-                }
-
-                latch.countDown()
-                null
-            }
-
-        fun await(): String? {
-            if (!latch.await(SEND_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)) {
-                return "发送回调超时（${SEND_TIMEOUT_SEC}s）"
-            }
-            return error
-        }
-    }
 
 
 }

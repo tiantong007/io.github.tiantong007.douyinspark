@@ -3,6 +3,7 @@ package com.tiantong.spark.host.im
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import com.tiantong.spark.core.ModLog
 
 object HostEmojiCatalog {
 

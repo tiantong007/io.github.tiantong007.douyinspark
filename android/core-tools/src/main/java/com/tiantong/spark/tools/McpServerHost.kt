@@ -1,8 +1,8 @@
 package com.tiantong.spark.tools
 
 import android.content.Context
-import com.tiantong.spark.tools.core.ToolToast
-import com.tiantong.spark.tools.core.ToolModLog
+import com.tiantong.spark.core.DouToastHelper
+import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.tools.core.ToolRegistry
 import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.features.account.tool.registerAccountTools
@@ -136,7 +136,7 @@ object McpServerHost {
                 continue
             }
             failStreak++
-            ToolModLog.w("MCP：健康检查失败（连续 $failStreak 次），重建服务")
+            ModLog.w("MCP：健康检查失败（连续 $failStreak 次），重建服务")
             restart(port)
 
             if (probe(port)) {
@@ -184,7 +184,7 @@ object McpServerHost {
                 e to ++launchSeq
             }
         runCatching { old?.stop(ENGINE_STOP_GRACE_MS, ENGINE_STOP_TIMEOUT_MS) }
-            .onFailure { ToolModLog.w("MCP：旧引擎停止异常", it) }
+            .onFailure { ModLog.w("MCP：旧引擎停止异常", it) }
         if (watchdog !== Thread.currentThread()) return
         startBlocking(port, seq, notify = false)
     }
@@ -209,7 +209,7 @@ object McpServerHost {
             }
         }
         if (!portFree) {
-            ToolModLog.e("MCP：端口 $port 持续被占用，放弃启动")
+            ModLog.e("MCP：端口 $port 持续被占用，放弃启动")
             return
         }
 
@@ -219,7 +219,7 @@ object McpServerHost {
                 startInternal(port, notify)
                 started = true
             } catch (t: Throwable) {
-                ToolModLog.e("MCP：服务启动失败", t)
+                ModLog.e("MCP：服务启动失败", t)
             }
         }
     }
@@ -229,7 +229,7 @@ object McpServerHost {
         notify: Boolean,
     ) {
         val context =
-            com.tiantong.spark.tools.core.ToolHostRuntime
+            com.tiantong.spark.core.HostRuntime
                 .requireContext()
         val token = ModulePrefs.getToken(context)
 
@@ -301,8 +301,8 @@ object McpServerHost {
         engine = serverEngine
         activeToken = token
 
-        if (notify) ToolToast.show(context, "抖M：服务已启动（端口 $port）")
-        ToolModLog.i("MCP：服务已启动，端口 $port")
+        if (notify) DouToastHelper.show(context, "抖M：服务已启动（端口 $port）")
+        ModLog.i("MCP：服务已启动，端口 $port")
     }
 
     private fun registerTools(server: Server) {
@@ -333,7 +333,7 @@ object McpServerHost {
         registrations += "devtool_watch" to { registerDevtoolWatchTools() }
         for ((name, register) in registrations) {
             runCatching { register(server) }
-                .onFailure { ToolModLog.e("MCP：$name 工具注册失败", it) }
+                .onFailure { ModLog.e("MCP：$name 工具注册失败", it) }
         }
     }
 }

@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.publish.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.search.resolver.SearchResolver
 import org.json.JSONArray
@@ -40,9 +40,9 @@ object PublishMusicBridge {
             genericCall.invoke(api, MUSIC_SEARCH_PATH, params)
                 ?: return JsonOut.err("请求对象创建失败")
         val response =
-            runCatching { ToolReflect.invokeOrThrow(call, "execute") }
+            runCatching { Reflect.invokeOrThrow(call, "execute") }
                 .getOrElse { return JsonOut.err("请求执行失败: ${it.message ?: it}") }
-        val body = ToolReflect.field(response, "body")?.toString() ?: return JsonOut.err("响应体为空")
+        val body = Reflect.field(response, "body")?.toString() ?: return JsonOut.err("响应体为空")
         return parseResponse(body, cursor)
     }
 

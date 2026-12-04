@@ -2,8 +2,8 @@ package com.tiantong.spark.tools.features.im.bridge
 
 import com.tiantong.spark.tools.core.TimeOut
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,7 +38,7 @@ object ImToolBridge {
                 ?: return JsonOut.err("会话列表模型获取失败（IM 未初始化或链路变动）")
 
         val conversations =
-            ToolReflect.getter(listModel, "getAllConversationSync") as? List<*>
+            Reflect.getter(listModel, "getAllConversationSync") as? List<*>
                 ?: return JsonOut.err("会话列表读取失败")
 
         val ownerUid = currentUid()
@@ -68,11 +68,11 @@ object ImToolBridge {
 
     internal fun resolveConversationListModel(): Any? =
         runCatching {
-            val sdkClass = Class.forName(SDK_MANAGER, false, ToolHostRuntime.requireClassLoader())
+            val sdkClass = Class.forName(SDK_MANAGER, false, HostRuntime.requireClassLoader())
             val instance = sdkClass.getDeclaredField("INSTANCE").get(null)!!
-            val client = ToolReflect.getter(instance, "getImSdkClient") ?: return null
-            val service = ToolReflect.getter(client, "getIIMSdkModelService") ?: return null
-            ToolReflect.getter(service, "getConversationListModel")
+            val client = Reflect.getter(instance, "getImSdkClient") ?: return null
+            val service = Reflect.getter(client, "getIIMSdkModelService") ?: return null
+            Reflect.getter(service, "getConversationListModel")
         }.getOrNull()
 
     private fun extractConversation(
@@ -82,16 +82,16 @@ object ImToolBridge {
         profileDeadline: Long,
     ): JSONObject {
         val json = JSONObject()
-        json.put("conversationId", ToolReflect.getter(conv, "getConversationId")?.toString() ?: "")
+        json.put("conversationId", Reflect.getter(conv, "getConversationId")?.toString() ?: "")
         json.put("conversationShortId", readLong(conv, "getConversationShortId"))
-        val type = (ToolReflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
+        val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
         json.put("conversationType", type)
-        val isGroup = (ToolReflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
+        val isGroup = (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
         json.put("isGroup", isGroup)
 
         if (!isGroup) {
             val peer =
-                (ToolReflect.getter(conv, "getMemberIds") as? List<*>)
+                (Reflect.getter(conv, "getMemberIds") as? List<*>)
                     ?.mapNotNull { it?.toString() }
                     ?.firstOrNull { it != ownerUid && it.isNotBlank() && it != "0" }
                     ?: ""
@@ -108,28 +108,28 @@ object ImToolBridge {
             }
         }
 
-        ToolReflect.getter(conv, "getCoreInfo")?.let { coreInfo ->
+        Reflect.getter(conv, "getCoreInfo")?.let { coreInfo ->
             if (isGroup) {
-                json.put("name", ToolReflect.getter(coreInfo, "getName")?.toString() ?: "")
+                json.put("name", Reflect.getter(coreInfo, "getName")?.toString() ?: "")
             }
             if (!json.has("peerAvatar")) {
-                (ToolReflect.getter(coreInfo, "getIcon") as? String)?.let { json.put("peerAvatar", it) }
+                (Reflect.getter(coreInfo, "getIcon") as? String)?.let { json.put("peerAvatar", it) }
             }
         }
-        (ToolReflect.getter(conv, "getUnreadCount") as? Number)?.let { json.put("unreadCount", it.toInt()) }
-        (ToolReflect.getter(conv, "getMuted") as? Boolean)?.let { json.put("muted", it) }
-        (ToolReflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
+        (Reflect.getter(conv, "getUnreadCount") as? Number)?.let { json.put("unreadCount", it.toInt()) }
+        (Reflect.getter(conv, "getMuted") as? Boolean)?.let { json.put("muted", it) }
+        (Reflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
 
-        (ToolReflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
+        (Reflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
             json.put("lastMessageTime", TimeOut.fmt(it.toLong() / 1000))
         }
-        ToolReflect.getter(conv, "getLastHintMessage")?.let { hint ->
+        Reflect.getter(conv, "getLastHintMessage")?.let { hint ->
             val text = hint?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
             if (text != null) json.put("lastMessage", text)
         }
 
-        mapToJson(ToolReflect.getter(conv, "getExt"))?.let { json.put("ext", it) }
-        mapToJson(ToolReflect.getter(conv, "getLocalExt"))?.let { json.put("localExt", it) }
+        mapToJson(Reflect.getter(conv, "getExt"))?.let { json.put("ext", it) }
+        mapToJson(Reflect.getter(conv, "getLocalExt"))?.let { json.put("localExt", it) }
 
         if (withSpark) {
             extractSpark(conv)?.let { json.put("spark", it) }
@@ -138,8 +138,8 @@ object ImToolBridge {
     }
 
     private fun extractSpark(conv: Any): JSONObject? {
-        val coreInfo = ToolReflect.getter(conv, "getCoreInfo") ?: return null
-        val ext = ToolReflect.getter(coreInfo, "getExt") as? Map<*, *> ?: return null
+        val coreInfo = Reflect.getter(conv, "getCoreInfo") ?: return null
+        val ext = Reflect.getter(coreInfo, "getExt") as? Map<*, *> ?: return null
 
         val hasPetElf = EXT_KEYS_PET.any { ext[it]?.toString()?.isNotBlank() == true }
         val raw = ext[EXT_KEY_SPARK]?.toString()
@@ -229,7 +229,7 @@ object ImToolBridge {
         target: Any,
         getter: String,
     ): Long =
-        when (val v = ToolReflect.getter(target, getter)) {
+        when (val v = Reflect.getter(target, getter)) {
             is Number -> v.toLong()
             is String -> v.toLongOrNull() ?: 0L
             else -> 0L
@@ -238,8 +238,8 @@ object ImToolBridge {
 
     private fun conversationIsGroup(conv: Any): Boolean? =
         runCatching {
-            val type = (ToolReflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
-            (ToolReflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
+            val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
+            (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
         }.getOrNull()
 
     private fun matchesConversation(

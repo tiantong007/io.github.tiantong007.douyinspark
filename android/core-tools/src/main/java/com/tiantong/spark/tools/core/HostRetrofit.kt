@@ -1,6 +1,8 @@
 package com.tiantong.spark.tools.core
 
 import java.lang.reflect.Modifier
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.HostRuntime
 
 object HostRetrofit {
     private const val RETROFIT_SERVICE = "com.ss.android.ugc.aweme.services.RetrofitService"
@@ -12,7 +14,7 @@ object HostRetrofit {
         runCatching {
             val service = service()
             val prefix =
-                ToolHostRuntime
+                HostRuntime
                     .hostClass(COMMON_CONSTANTS)
                     .getField("API_URL_PREFIX_SI")
                     .get(null) as String
@@ -20,19 +22,19 @@ object HostRetrofit {
                 service.javaClass
                     .getMethod("createNewRetrofit", String::class.java)
                     .invoke(service, prefix)
-            ToolHostRuntime
+            HostRuntime
                 .hostClass(I_RETROFIT)
                 .methods
                 .first { it.name == "create" && it.parameterCount == 1 }
                 .invoke(retrofit, apiClass)
         }.getOrElse {
-            ToolModLog.e("宿主 Retrofit 创建失败", it.cause ?: it)
+            ModLog.e("宿主 Retrofit 创建失败", it.cause ?: it)
             null
         }
 
     private fun service(): Any {
         val entry =
-            ToolHostRuntime.hostClass(RETROFIT_SERVICE).declaredMethods.firstOrNull {
+            HostRuntime.hostClass(RETROFIT_SERVICE).declaredMethods.firstOrNull {
                 Modifier.isStatic(it.modifiers) &&
                     it.parameterCount == 0 &&
                     it.returnType.name == I_RETROFIT_SERVICE

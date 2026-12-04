@@ -1,9 +1,9 @@
 package com.tiantong.spark.tools.features.im.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,7 +18,7 @@ object ImEmojiBridge {
         if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
         return runCatching {
-            val helperClass = Class.forName(EMOJI_HELPER, false, ToolHostRuntime.requireClassLoader())
+            val helperClass = Class.forName(EMOJI_HELPER, false, HostRuntime.requireClassLoader())
             val companion = helperClass.getDeclaredField("Companion").get(null)
             val helper =
                 companion.javaClass.methods
@@ -48,7 +48,7 @@ object ImEmojiBridge {
 
             val kw = keyword?.trim()?.removeSurrounding("[", "]") ?: ""
 
-            fun textOf(e: Any): String = runCatching { ToolReflect.getter(e, "getText")?.toString() ?: "" }.getOrDefault("")
+            fun textOf(e: Any): String = runCatching { Reflect.getter(e, "getText")?.toString() ?: "" }.getOrDefault("")
 
             val emojis = JSONArray()
             for (e in all) {
@@ -97,7 +97,7 @@ object ImEmojiBridge {
             }
             out.toString()
         }.getOrElse {
-            ToolModLog.e("getEmojis 失败", it)
+            ModLog.e("getEmojis 失败", it)
             JsonOut.err("表情目录读取异常: ${it.cause ?: it}")
         }
     }

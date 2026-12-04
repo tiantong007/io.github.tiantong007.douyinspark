@@ -1,6 +1,7 @@
 package com.tiantong.spark.app.config
 
 import android.content.Context
+import com.tiantong.spark.core.ModLog
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
@@ -95,8 +96,13 @@ object ConfigStore {
 
     private fun decodeFile(file: File): SparkConfig? =
         runCatching { file.readText(Charsets.UTF_8) }
+            .onFailure { ModLog.w("读取配置文件失败：$it") }
             .getOrNull()
-            ?.let { text -> runCatching { ConfigCodec.decodeOrNull(text) }.getOrNull() }
+            ?.let { text ->
+                runCatching { ConfigCodec.decodeOrNull(text) }
+                    .onFailure { ModLog.w("解析配置内容失败：$it") }
+                    .getOrNull()
+            }
 
     private fun quarantine(context: Context, file: File) {
         if (brokenBackupPath != null) return
@@ -105,5 +111,6 @@ object ConfigStore {
             file.copyTo(backup, overwrite = true)
             brokenBackupPath = backup.absolutePath
         }
+            .onFailure { ModLog.e("备份损坏配置失败：$it") }
     }
 }

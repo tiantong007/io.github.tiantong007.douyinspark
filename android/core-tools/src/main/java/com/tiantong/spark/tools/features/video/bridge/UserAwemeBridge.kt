@@ -2,8 +2,8 @@ package com.tiantong.spark.tools.features.video.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiPrefix
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -78,7 +78,7 @@ object UserAwemeBridge {
         keyword: String,
     ): String {
 
-        val apiClass = Class.forName(API_CLASS, false, ToolHostRuntime.requireClassLoader())
+        val apiClass = Class.forName(API_CLASS, false, HostRuntime.requireClassLoader())
         val requestMethod =
             apiClass.declaredMethods.firstOrNull { method ->
                 java.lang.reflect.Modifier
@@ -95,11 +95,11 @@ object UserAwemeBridge {
         val callback = callbackType.getDeclaredConstructor().newInstance()
 
         val feedItemList =
-            requestMethod.invoke(null, url, ToolHostRuntime.requireClassLoader().loadClass(FEED_ITEM_LIST), null, callback)
+            requestMethod.invoke(null, url, HostRuntime.requireClassLoader().loadClass(FEED_ITEM_LIST), null, callback)
                 ?: return JsonOut.err("请求无结果")
 
         val items =
-            ToolReflect.getter(feedItemList, "getItems") as? List<*>
+            Reflect.getter(feedItemList, "getItems") as? List<*>
                 ?: return JsonOut.err("响应无作品列表")
         val result = JSONArray()
         for (item in items) {
@@ -111,8 +111,8 @@ object UserAwemeBridge {
         }
         return JSONObject()
             .put("ok", true)
-            .put("nextCursor", ToolReflect.getter(feedItemList, "getCursor")?.toString() ?: "0")
-            .put("hasMore", ToolReflect.getter(feedItemList, "getHasMore") == true)
+            .put("nextCursor", Reflect.getter(feedItemList, "getCursor")?.toString() ?: "0")
+            .put("hasMore", Reflect.getter(feedItemList, "getHasMore") == true)
             .put("awemes", result)
             .toString()
     }
@@ -121,9 +121,9 @@ object UserAwemeBridge {
 
     private fun extractSummary(aweme: Any): JSONObject {
         val out = JSONObject()
-        out.put("awemeId", ToolReflect.getter(aweme, "getAid")?.toString() ?: "")
-        (ToolReflect.field(aweme, "desc") as? String)?.let { if (it.isNotEmpty()) out.put("desc", it) }
-        (ToolReflect.field(aweme, "createTime") as? Number)?.let {
+        out.put("awemeId", Reflect.getter(aweme, "getAid")?.toString() ?: "")
+        (Reflect.field(aweme, "desc") as? String)?.let { if (it.isNotEmpty()) out.put("desc", it) }
+        (Reflect.field(aweme, "createTime") as? Number)?.let {
             out.put(
                 "createTime",
                 java.text
@@ -131,7 +131,7 @@ object UserAwemeBridge {
                     .format(java.util.Date(it.toLong() * 1000)),
             )
         }
-        (ToolReflect.field(aweme, "statistics"))?.let { stats ->
+        (Reflect.field(aweme, "statistics"))?.let { stats ->
             val parsed = VideoBridge.parseStatistics(stats)
             if (parsed.length() > 0) out.put("statistics", parsed)
         }

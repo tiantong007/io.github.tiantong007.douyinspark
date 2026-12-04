@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.im.resolver
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
@@ -24,7 +24,7 @@ object ImResolver {
                             paramTypes(null, "kotlin.jvm.functions.Function1")
                         }
                     }.firstOrNull()
-                    ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                    ?.getMethodInstance(HostRuntime.requireClassLoader())
             }?.let { method ->
                 if (repoInstance == null) {
                     val repoClass = method.declaringClass

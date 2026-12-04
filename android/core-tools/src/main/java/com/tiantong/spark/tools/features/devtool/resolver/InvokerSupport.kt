@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.devtool.resolver
 
 import io.github.libxposed.api.XposedInterface
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import java.lang.reflect.Constructor
 import java.lang.reflect.Method
 
@@ -13,7 +13,7 @@ internal object InvokerSupport {
         special: Boolean = false,
         chainFull: Boolean = false,
     ): Any? {
-        val invoker = ToolHostRuntime.requireModule().getInvoker(method).setType(typeOf(chainFull))
+        val invoker = HostRuntime.requireModule().getInvoker(method).setType(typeOf(chainFull))
         return if (special) {
             invoker.invokeSpecial(receiver ?: throw IllegalStateException("非虚调用需要实例（静态方法不支持）"), *args)
         } else {
@@ -25,7 +25,7 @@ internal object InvokerSupport {
         constructor: Constructor<*>,
         args: Array<Any?>,
     ): Any =
-        ToolHostRuntime
+        HostRuntime
             .requireModule()
             .getInvoker(constructor)
             .setType(XposedInterface.Invoker.Type.ORIGIN)

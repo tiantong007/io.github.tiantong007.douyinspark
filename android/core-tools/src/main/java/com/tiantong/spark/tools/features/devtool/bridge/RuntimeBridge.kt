@@ -3,7 +3,7 @@ package com.tiantong.spark.tools.features.devtool.bridge
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.core.ObjectDump
 import com.tiantong.spark.tools.core.ValueFormat
 import com.tiantong.spark.tools.features.devtool.resolver.Expr
@@ -24,7 +24,7 @@ import java.security.MessageDigest
 object RuntimeBridge {
 
     fun runtimeInfoJson(): String {
-        val context = ToolHostRuntime.requireContext()
+        val context = HostRuntime.requireContext()
         val runtime = Runtime.getRuntime()
         val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
         val maxMb = runtime.maxMemory() / (1024 * 1024)
@@ -41,7 +41,7 @@ object RuntimeBridge {
 
         val framework = JSONObject()
         runCatching {
-            val module = ToolHostRuntime.requireModule()
+            val module = HostRuntime.requireModule()
             framework.put("name", module.frameworkName)
             framework.put("version", module.frameworkVersion)
             framework.put("apiVersion", module.apiVersion)
@@ -49,12 +49,12 @@ object RuntimeBridge {
 
         return JSONObject()
             .put("ok", true)
-            .put("processName", ToolHostRuntime.processName)
+            .put("processName", HostRuntime.processName)
             .put("framework", framework)
             .put("pid", android.os.Process.myPid())
             .put("uid", android.os.Process.myUid())
             .put("packageName", context.packageName)
-            .put("hostVersion", ToolHostRuntime.versionCode)
+            .put("hostVersion", HostRuntime.versionCode)
             .put("threadCount", Thread.activeCount())
             .put("loadedClassCount", runCatching { android.os.Debug.getLoadedClassCount() }.getOrDefault(-1))
             .put("heapUsedMb", usedMb)
@@ -118,9 +118,9 @@ object RuntimeBridge {
         val arr = JSONArray()
         var loader: ClassLoader? =
             if (clazz.isNullOrBlank()) {
-                ToolHostRuntime.requireClassLoader()
+                HostRuntime.requireClassLoader()
             } else {
-                TargetResolver.loadClass(clazz).classLoader ?: ToolHostRuntime.requireClassLoader()
+                TargetResolver.loadClass(clazz).classLoader ?: HostRuntime.requireClassLoader()
             }
         var depth = 0
         while (loader != null && depth < 32) {
@@ -434,7 +434,7 @@ object RuntimeBridge {
         val lastPaused = fieldValue(activityThread, current, "mLastPausedActivity")
         return JSONObject()
             .put("ok", true)
-            .put("processName", ToolHostRuntime.processName)
+            .put("processName", HostRuntime.processName)
             .put("resumed", resumed?.javaClass?.name ?: JSONObject.NULL)
             .put("lastPaused", lastPaused?.javaClass?.name ?: JSONObject.NULL)
             .put("activityCount", arr.length())
@@ -458,7 +458,7 @@ object RuntimeBridge {
     }
 
     fun readPreferencesJson(name: String?): String {
-        val context = ToolHostRuntime.requireContext()
+        val context = HostRuntime.requireContext()
         val available = sharedPrefNames(context)
         val names = if (!name.isNullOrBlank()) listOf(name) else available
         val result = JSONObject()
@@ -481,7 +481,7 @@ object RuntimeBridge {
 
     @Suppress("DEPRECATION")
     fun packageInfoJson(): String {
-        val context = ToolHostRuntime.requireContext()
+        val context = HostRuntime.requireContext()
         val packageName = context.packageName
         val signFlag =
             if (android.os.Build.VERSION.SDK_INT >= 28) {

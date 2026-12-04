@@ -4,6 +4,7 @@ import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import com.tiantong.spark.core.ModLog
 
 object SuspendInvoker {
 
@@ -53,14 +54,14 @@ object SuspendInvoker {
         val direct =
             runCatching { method.invoke(instance, *args.toTypedArray(), continuation) }
                 .getOrElse {
-                    ToolModLog.e("挂起方法调用异常", it.cause ?: it)
+                    ModLog.e("挂起方法调用异常", it.cause ?: it)
                     return null
                 }
         val suspended = direct is Enum<*> && direct.name == "COROUTINE_SUSPENDED"
         if (!suspended) return direct
 
         if (!latch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
-            ToolModLog.e("挂起调用超时")
+            ModLog.e("挂起调用超时")
             return null
         }
         return outcome

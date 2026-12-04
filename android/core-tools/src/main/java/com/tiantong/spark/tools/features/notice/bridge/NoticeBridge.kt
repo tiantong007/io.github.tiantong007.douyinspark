@@ -2,7 +2,7 @@ package com.tiantong.spark.tools.features.notice.bridge
 
 import com.tiantong.spark.tools.core.TimeOut
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.notice.resolver.NoticeResolver
 import org.json.JSONArray
@@ -238,7 +238,7 @@ object NoticeBridge {
     }
 
     private fun gsonToJson(target: Any): String {
-        val gsonUtil = Class.forName(GSON_UTIL, false, ToolHostRuntime.requireClassLoader())
+        val gsonUtil = Class.forName(GSON_UTIL, false, HostRuntime.requireClassLoader())
         val method: Method =
             gsonUtil.declaredMethods.firstOrNull {
                 it.name == "toJson" && it.parameterCount == 1 && it.parameterTypes[0] == Any::class.java

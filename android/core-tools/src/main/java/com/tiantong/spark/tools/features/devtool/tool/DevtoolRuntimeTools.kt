@@ -26,6 +26,14 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 internal fun Server.registerDevtoolRuntimeTools() {
+    registerRuntimeInfoTools()
+    registerClassLoaderTools()
+    registerFieldTools()
+    registerInvokeTools()
+    registerDumpTools()
+}
+
+private fun Server.registerRuntimeInfoTools() {
     addDouMcpTool(
         name = "runtimeInfo",
         description =
@@ -62,7 +70,9 @@ internal fun Server.registerDevtoolRuntimeTools() {
             toolCall { RuntimeBridge.listClassLoadersJson(request.arguments.stringArg("class")) }
         }
     }
+}
 
+private fun Server.registerClassLoaderTools() {
     addDouMcpTool(
         name = "loadClass",
         description =
@@ -96,7 +106,9 @@ internal fun Server.registerDevtoolRuntimeTools() {
             toolCall { RuntimeBridge.dumpStaticsJson(clazz, request.arguments.stringArg("filter")) }
         }
     }
+}
 
+private fun Server.registerFieldTools() {
     addDouMcpTool(
         name = "inspectObject",
         description =
@@ -165,7 +177,9 @@ internal fun Server.registerDevtoolRuntimeTools() {
             }
         }
     }
+}
 
+private fun Server.registerInvokeTools() {
     addDouMcpTool(
         name = "newInstance",
         schema =
@@ -253,7 +267,9 @@ internal fun Server.registerDevtoolRuntimeTools() {
             toolCall { RuntimeBridge.dynamicProxyJson(interfaces, request.arguments.jsonArg("returns") as? JsonObject) }
         }
     }
+}
 
+private fun Server.registerDumpTools() {
     addDouMcpTool(
         name = "dumpStack",
         description =

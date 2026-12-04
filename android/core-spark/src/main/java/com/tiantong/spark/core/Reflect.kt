@@ -81,6 +81,25 @@ object Reflect {
         }.getOrNull()
     }
 
+    fun valuesOf(holder: Any): List<Triple<String, Class<*>, Any?>> =
+        fieldsOf(holder.javaClass).values.map { field ->
+            Triple(field.name, field.type, runCatching { field.get(holder) }.getOrNull())
+        }
+
+    fun invokeOrThrow(
+        holder: Any,
+        name: String,
+    ): Any {
+        val method =
+            holder.javaClass.methods.firstOrNull { it.name == name && it.parameterCount == 0 }
+                ?: throw IllegalStateException("方法不存在: $name")
+        return try {
+            method.invoke(holder) ?: throw IllegalStateException("$name 返回 null")
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            throw (e.cause ?: e)
+        }
+    }
+
     private fun methodsOf(clazz: Class<*>): Map<String, Method> =
         methodsByClass.computeIfAbsent(clazz) { target ->
             val map = HashMap<String, Method>()

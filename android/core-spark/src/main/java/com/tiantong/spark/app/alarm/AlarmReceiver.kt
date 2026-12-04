@@ -2,6 +2,7 @@ package com.tiantong.spark.app.alarm
 
 import android.content.BroadcastReceiver
 import android.content.Context
+import com.tiantong.spark.core.ModLog
 import android.content.Intent
 import android.os.PowerManager
 import android.util.Log
@@ -32,7 +33,7 @@ class AlarmReceiver : BroadcastReceiver() {
         if (!isRetry) DailyAlarm.schedule(app, config.alarmHour, config.alarmMinute)
 
         if (isRetry) {
-            runCatching { ConfigStore.update(app) { it.copy(retryPending = true) } }
+            runCatching { ConfigStore.update(app) { it.copy(retryPending = true) } }.onFailure { ModLog.w("标记 retryPending 失败：$it") }
         }
 
         val prevPkg = RootShell.foregroundPackage()
@@ -111,7 +112,7 @@ class AlarmReceiver : BroadcastReceiver() {
         if (config.muteDuringRun) VolumeGuard.restore(app)
         applyAfterRun(app, config, prevPkg, wasAwake)
 
-        runCatching { RetryPlanner.afterRun(app) }
+        runCatching { RetryPlanner.afterRun(app) }.onFailure { ModLog.w("收尾动作执行失败：$it") }
     }
 
     private fun applyAfterRun(

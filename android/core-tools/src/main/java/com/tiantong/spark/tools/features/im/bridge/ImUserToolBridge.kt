@@ -1,9 +1,9 @@
 package com.tiantong.spark.tools.features.im.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.im.resolver.ImResolver
 import org.json.JSONObject
 import java.lang.reflect.Method
@@ -48,7 +48,7 @@ object ImUserToolBridge {
             val param = paramType.getDeclaredConstructor().newInstance()
 
             var uidSet = false
-            for (field in ToolReflect.fieldsOf(paramType).values) {
+            for (field in Reflect.fieldsOf(paramType).values) {
                 if (!uidSet && field.type == String::class.java) {
                     field.set(param, uid)
                     uidSet = true
@@ -60,7 +60,7 @@ object ImUserToolBridge {
                 }
             }
 
-            val function1 = ToolHostRuntime.requireClassLoader().loadClass("kotlin.jvm.functions.Function1")
+            val function1 = HostRuntime.requireClassLoader().loadClass("kotlin.jvm.functions.Function1")
             val latch = CountDownLatch(1)
             val callbackBox = arrayOfNulls<Any>(1)
             val callback =
@@ -87,14 +87,14 @@ object ImUserToolBridge {
             val imUser =
                 direct ?: run {
                     if (!latch.await(CALLBACK_TIMEOUT_SEC, TimeUnit.SECONDS)) {
-                        ToolModLog.w("im_user uid=$uid 回调超时")
+                        ModLog.w("im_user uid=$uid 回调超时")
                         return null
                     }
                     callbackBox[0]
                 } ?: return null
 
             extractUserInfo(imUser, uid)?.also { cache[uid] = it }
-        }.onFailure { ToolModLog.w("im_user uid=$uid 失败: $it") }.getOrNull()
+        }.onFailure { ModLog.w("im_user uid=$uid 失败: $it") }.getOrNull()
     }
 
     private fun extractUserInfo(
@@ -103,15 +103,15 @@ object ImUserToolBridge {
     ): JSONObject? {
         val out = JSONObject()
         out.put("uid", uid)
-        out.put("nickname", ToolReflect.getter(imUser, "getNickname") as? String ?: "")
-        (ToolReflect.getter(imUser, "getRemarkName") as? String)?.let { out.put("remarkName", it) }
-        (ToolReflect.getter(imUser, "getSecUid") as? String)?.let { out.put("secUid", it) }
+        out.put("nickname", Reflect.getter(imUser, "getNickname") as? String ?: "")
+        (Reflect.getter(imUser, "getRemarkName") as? String)?.let { out.put("remarkName", it) }
+        (Reflect.getter(imUser, "getSecUid") as? String)?.let { out.put("secUid", it) }
 
         val avatar =
-            ToolReflect.getter(imUser, "getDisplayAvatar")
-                ?: ToolReflect.getter(imUser, "getAvatarThumb")
+            Reflect.getter(imUser, "getDisplayAvatar")
+                ?: Reflect.getter(imUser, "getAvatarThumb")
         avatar?.let {
-            (ToolReflect.field(it, "urlList") as? List<*>)?.firstOrNull()?.let { url ->
+            (Reflect.field(it, "urlList") as? List<*>)?.firstOrNull()?.let { url ->
                 out.put("avatarUrl", url.toString())
             }
         }

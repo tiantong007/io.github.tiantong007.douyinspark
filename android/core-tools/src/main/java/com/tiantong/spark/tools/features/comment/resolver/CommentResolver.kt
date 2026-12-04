@@ -1,8 +1,8 @@
 package com.tiantong.spark.tools.features.comment.resolver
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
-import com.tiantong.spark.tools.core.ToolModLog
+import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -28,7 +28,7 @@ object CommentResolver {
                 runCatching {
                     val service = retrofitService()
                     val prefix =
-                        ToolHostRuntime
+                        HostRuntime
                             .hostClass(COMMON_CONSTANTS)
                             .getField("API_URL_PREFIX_SI")
                             .get(null) as String
@@ -36,13 +36,13 @@ object CommentResolver {
                         service.javaClass
                             .getMethod("createNewRetrofit", String::class.java)
                             .invoke(service, prefix)
-                    ToolHostRuntime
+                    HostRuntime
                         .hostClass(I_RETROFIT)
                         .methods
                         .first { it.name == "create" && it.parameterCount == 1 }
-                        .invoke(retrofit, ToolHostRuntime.hostClass(COMMENT_API))
+                        .invoke(retrofit, HostRuntime.hostClass(COMMENT_API))
                 }.getOrElse {
-                    ToolModLog.e("评论接口创建失败", it.cause ?: it)
+                    ModLog.e("评论接口创建失败", it.cause ?: it)
                     return null
                 }
             api = instance
@@ -51,7 +51,7 @@ object CommentResolver {
     }
 
     fun resolvePublishMethod(): Method? =
-        ToolHostRuntime.hostClass(COMMENT_API).methods.firstOrNull { it.parameterCount == PUBLISH_PARAM_COUNT }
+        HostRuntime.hostClass(COMMENT_API).methods.firstOrNull { it.parameterCount == PUBLISH_PARAM_COUNT }
 
     fun resolveReplyFetcher(): Method? =
         DexKitSupport.resolveCached("comment_reply") { dexKit ->
@@ -65,12 +65,12 @@ object CommentResolver {
                         usingStrings(listOf("comment_id"), StringMatchType.Equals)
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     private fun retrofitService(): Any {
         val entry =
-            ToolHostRuntime.hostClass(RETROFIT_SERVICE).declaredMethods.firstOrNull {
+            HostRuntime.hostClass(RETROFIT_SERVICE).declaredMethods.firstOrNull {
                 Modifier.isStatic(it.modifiers) &&
                     it.parameterCount == 0 &&
                     it.returnType.name == I_RETROFIT_SERVICE

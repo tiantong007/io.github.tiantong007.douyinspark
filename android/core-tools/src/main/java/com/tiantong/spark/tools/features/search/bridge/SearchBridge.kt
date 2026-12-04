@@ -2,7 +2,7 @@ package com.tiantong.spark.tools.features.search.bridge
 
 import com.tiantong.spark.tools.core.TimeOut
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.search.resolver.SearchResolver
 import org.json.JSONObject
 
@@ -56,7 +56,7 @@ object SearchBridge {
                 ?: return JsonOut.err("请求对象创建失败")
 
         val response =
-            runCatching { ToolReflect.invokeOrThrow(call, "execute") }
+            runCatching { Reflect.invokeOrThrow(call, "execute") }
                 .getOrElse { return JsonOut.err("请求执行失败: ${it.message ?: it}") }
         val body =
             readBodyText(response)
@@ -92,7 +92,7 @@ object SearchBridge {
             genericCall.invoke(api, USER_SEARCH_PATH, params)
                 ?: return JsonOut.err("请求对象创建失败")
         val response =
-            runCatching { ToolReflect.invokeOrThrow(call, "execute") }
+            runCatching { Reflect.invokeOrThrow(call, "execute") }
                 .getOrElse { return JsonOut.err("请求执行失败: ${it.message ?: it}") }
         val body =
             readBodyText(response)
@@ -150,7 +150,7 @@ object SearchBridge {
         return time + random
     }
 
-    private fun readBodyText(response: Any): String? = ToolReflect.field(response, "body")?.toString()
+    private fun readBodyText(response: Any): String? = Reflect.field(response, "body")?.toString()
 
     private fun parseResponse(
         bodyText: String,

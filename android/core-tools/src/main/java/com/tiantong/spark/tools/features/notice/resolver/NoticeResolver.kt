@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.notice.resolver
 
 import com.tiantong.spark.tools.core.DexKitSupport
-import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.core.HostRuntime
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Method
 
@@ -19,7 +19,7 @@ object NoticeResolver {
                         paramTypes("long", "int")
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     fun resolveFetchNoticeMethod(): Method? =
@@ -31,7 +31,7 @@ object NoticeResolver {
                         returnType(LISTENABLE_FUTURE, StringMatchType.Equals)
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     fun resolveApiHolderClass(): Class<*>? = resolveHolderTagMethod()?.declaringClass
@@ -49,7 +49,7 @@ object NoticeResolver {
                         returnType("int")
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
     private fun resolveHolderTagMethod(): Method? =
@@ -60,6 +60,6 @@ object NoticeResolver {
                         usingStrings(listOf("NoticeApiManager"), StringMatchType.Equals)
                     }
                 }.firstOrNull()
-                ?.getMethodInstance(ToolHostRuntime.requireClassLoader())
+                ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 }

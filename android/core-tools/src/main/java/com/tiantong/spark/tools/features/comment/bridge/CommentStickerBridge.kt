@@ -1,8 +1,8 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.tools.core.ToolModLog
-import com.tiantong.spark.tools.core.ToolReflect
+import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.comment.resolver.CommentStickerResolver
 import org.json.JSONArray
@@ -68,7 +68,7 @@ object CommentStickerBridge {
 
         val method = CommentStickerResolver.resolveListMethod()
         if (method == null) {
-            ToolModLog.e("表情包清单：清单方法未定位")
+            ModLog.e("表情包清单：清单方法未定位")
             return null
         }
         val api = CommentStickerResolver.api(method) ?: return null
@@ -87,14 +87,14 @@ object CommentStickerBridge {
                             it.parameterTypes[1] == TimeUnit::class.java
                     } ?: throw IllegalStateException("等待方法未定位")
                 if (await.invoke(task, TIMEOUT_MS, TimeUnit.MILLISECONDS) as? Boolean != true) {
-                    ToolModLog.e("表情包清单：请求超时")
+                    ModLog.e("表情包清单：请求超时")
                     return null
                 }
 
                 extractList(taskClass.getMethod("getResult").invoke(task))
-                    ?: return null.also { ToolModLog.e("表情包清单：请求失败") }
+                    ?: return null.also { ModLog.e("表情包清单：请求失败") }
             }.getOrElse {
-                ToolModLog.e("表情包清单：请求异常", it.cause ?: it)
+                ModLog.e("表情包清单：请求异常", it.cause ?: it)
                 return null
             } ?: return null
 
@@ -105,9 +105,9 @@ object CommentStickerBridge {
     }
 
     private fun extractList(response: Any?): List<Any>? {
-        val holder = response?.let { ToolReflect.field(it, "trendingEmojis") } ?: return null
+        val holder = response?.let { Reflect.field(it, "trendingEmojis") } ?: return null
         val field =
-            ToolReflect.fieldsOf(holder.javaClass).values.firstOrNull {
+            Reflect.fieldsOf(holder.javaClass).values.firstOrNull {
                 List::class.java.isAssignableFrom(it.type)
             } ?: return null
         return runCatching { field.get(holder) as? List<*> }.getOrNull()?.filterNotNull()
@@ -120,13 +120,13 @@ object CommentStickerBridge {
         val json =
             JSONObject()
                 .put("index", index)
-                .put("id", ToolReflect.field(emoji, "id")?.toString() ?: "")
-        (ToolReflect.field(emoji, "displayName") as? String)
+                .put("id", Reflect.field(emoji, "id")?.toString() ?: "")
+        (Reflect.field(emoji, "displayName") as? String)
             ?.takeIf { it.isNotEmpty() }
             ?.let { json.put("name", it) }
-        (ToolReflect.field(emoji, "width") as? Number)?.toInt()?.let { json.put("width", it) }
-        (ToolReflect.field(emoji, "height") as? Number)?.toInt()?.let { json.put("height", it) }
-        (ToolReflect.field(emoji, "stickerType") as? Number)?.toInt()?.let { json.put("stickerType", it) }
+        (Reflect.field(emoji, "width") as? Number)?.toInt()?.let { json.put("width", it) }
+        (Reflect.field(emoji, "height") as? Number)?.toInt()?.let { json.put("height", it) }
+        (Reflect.field(emoji, "stickerType") as? Number)?.toInt()?.let { json.put("stickerType", it) }
         mediaUrls(emoji, "animateUrl")?.let { json.put("animateUrls", it) }
         mediaUrls(emoji, "staticUrl")?.let { json.put("staticUrls", it) }
         return json
@@ -136,8 +136,8 @@ object CommentStickerBridge {
         emoji: Any,
         field: String,
     ): JSONArray? {
-        val media = ToolReflect.field(emoji, field) ?: return null
-        val urls = ToolReflect.field(media, "urlList") as? List<*> ?: return null
+        val media = Reflect.field(emoji, field) ?: return null
+        val urls = Reflect.field(media, "urlList") as? List<*> ?: return null
         val array = JSONArray()
         for (url in urls) {
             val text = url?.toString()
