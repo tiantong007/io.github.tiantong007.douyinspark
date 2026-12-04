@@ -1,5 +1,5 @@
 {
-  "count": 75,
+  "count": 76,
   "groups": [
     {
       "key": "im",
@@ -66,6 +66,10 @@
         {
           "name": "getUserProfile",
           "desc": "获取任意用户的资料（昵称、头像、粉丝数、简介等）。参数 uidOrSecUid 支持 uid 或 secUid（自动识别）；查当前登录账号详情也用它；full（可选，默认 false）为 true 时递归展开全部字段（含嵌套对象与数组）"
+        },
+        {
+          "name": "getVisibleList",
+          "desc": "读取当前页面列表（粉丝列表、访客列表、信息流等）已加载的全部条目。用法：先在手机上打开目标页面，再调用本工具；返回 items 数组，每项含该实体可读字段（uid、secUid、nickname、remarkName、uniqueId、followStatus、followerStatus、identity_tags 等）。limit 可选，默认 200"
         },
         {
           "name": "switchAccount",

@@ -6,6 +6,7 @@ import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.UiListBridge
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.account.bridge.RelationListBridge
@@ -66,6 +67,21 @@ internal fun Server.registerAccountTools() {
         val p7 = request.arguments.intArg("p7", 0)
         withContext(Dispatchers.IO) {
             toolCall { RelationListBridge.listJson(userId, secUid, count, offset, p5, p6, p7) }
+        }
+    }
+
+    addDouMcpTool(
+        name = "getVisibleList",
+        description =
+            "读取当前页面列表（粉丝列表、访客列表、信息流等）已加载的全部条目。" +
+                "用法：先在手机上打开目标页面，再调用本工具；返回 items 数组，每项含该实体可读字段" +
+                "（uid、secUid、nickname、remarkName、uniqueId、followStatus、followerStatus、identity_tags 等）。" +
+                "limit 可选，默认 200",
+    ) { request ->
+        val limit = request.arguments.intArg("limit", 200)
+        val all = request.arguments.boolArg("all", false)
+        withContext(Dispatchers.IO) {
+            toolCall { UiListBridge.dumpCurrentList(all, limit) }
         }
     }
 }

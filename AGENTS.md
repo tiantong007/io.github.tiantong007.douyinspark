@@ -48,6 +48,19 @@ JAVA_HOME="D:/czj/xxrj/jdk21" PATH="D:/czj/xxrj/jdk21/bin:$PATH" ./gradlew.bat :
 - 判断 lite 该不该重建：`python tools/need_lite.py`（读 `release/douyinspark.apk.build.json` 的 commit，比对 `git log <commit>..HEAD -- android/core-spark/src/main`）。`build.ps1 -Flavor full` 会自动跑一次并提示。
 - **发布前必须重建 lite**（xposed 镜像仓只收 lite）。
 
+## 装机生效（真机验证前必做）
+
+`adb install -r` 会强制杀掉目标应用，模块代码不会自动生效。装完必须走完这几步，缺一步拿到的都是旧行为：
+
+1. `adb install -r -d release/douyinspark-full.apk`（版本号回退时 `-d` 必需，否则静默失败）
+2. 回读核对：`adb shell dumpsys package io.github.tiantong007.douyinspark | grep versionName`
+3. `adb shell am force-stop com.ss.android.ugc.aweme`
+4. `adb shell monkey -p com.ss.android.ugc.aweme -c android.intent.category.LAUNCHER 1`
+5. 等就绪（≥6 秒）后重建转发：`adb forward tcp:19320 tcp:19320`
+6. `curl http://127.0.0.1:19320/api` 确认工具总数与新工具已出现
+
+不需要在 LSPosed 里额外点「优化」：重启目标应用即加载新模块代码（实测 3.5.20→3.5.21，重启后返回的诊断文案就是新代码）。
+
 ## 提交前
 
 ```bash
