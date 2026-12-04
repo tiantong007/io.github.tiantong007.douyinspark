@@ -62,19 +62,34 @@ object ProfileBridge {
     }
 
     private fun standardize(shallow: JSONObject): JSONObject {
+        fun str(vararg names: String): String {
+            for (n in names) {
+                val v = shallow.optString(n)
+                if (v.isNotEmpty()) return v
+            }
+            return ""
+        }
+
+        fun num(vararg names: String): Long {
+            for (n in names) {
+                if (shallow.has(n) && !shallow.isNull(n)) return shallow.optLong(n, 0L)
+            }
+            return 0L
+        }
+
         val out = JSONObject()
-        out.put("uid", shallow.optString("uid"))
-        out.put("sec_uid", shallow.optString("sec_uid"))
-        out.put("nickname", shallow.optString("nickname"))
-        out.put("unique_id", shallow.optString("unique_id"))
+        out.put("uid", str("uid"))
+        out.put("sec_uid", str("sec_uid", "secUid"))
+        out.put("nickname", str("nickname"))
+        out.put("unique_id", str("unique_id", "uniqueId", "shortId"))
         out.put("gender", shallow.optInt("gender", 0))
-        out.put("follower_count", shallow.optLong("follower_count", 0))
-        out.put("following_count", shallow.optLong("following_count", 0))
-        out.put("total_favorited", shallow.optLong("total_favorited", 0))
-        out.put("aweme_count", shallow.optLong("aweme_count", 0))
-        out.put("favoriting_count", shallow.optLong("favoriting_count", 0))
-        out.put("ip_location", shallow.optString("ip_location"))
-        out.put("signature", shallow.optString("signature"))
+        out.put("follower_count", num("follower_count", "followerCount"))
+        out.put("following_count", num("following_count", "followingCount"))
+        out.put("total_favorited", num("total_favorited", "totalFavorited"))
+        out.put("aweme_count", num("aweme_count", "awemeCount"))
+        out.put("favoriting_count", num("favoriting_count", "favoritingCount"))
+        out.put("ip_location", str("ip_location", "ipLocation"))
+        out.put("signature", str("signature"))
         for (k in shallow.keys()) {
             if (!out.has(k)) out.put(k, shallow.get(k))
         }

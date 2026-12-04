@@ -2,8 +2,8 @@
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.5.11 (305011) -->
-**v3.5.11**（versionCode 305011）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.5.12 (305012) -->
+**v3.5.12**（versionCode 305012）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 一套代码出两个包：
 
