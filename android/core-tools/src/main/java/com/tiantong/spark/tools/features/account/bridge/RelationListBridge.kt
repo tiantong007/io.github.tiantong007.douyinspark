@@ -55,7 +55,8 @@ object RelationListBridge {
                 JSONObject()
                     .put("uid", pick(u, "uid"))
                     .put("secUid", pick(u, "secUid", "sec_uid"))
-                    .put("nickname", pick(u, "nickname"))
+                    .put("nickname", pick(u, "nickname") ?: "")
+                    .put("remarkName", pick(u, "remarkName", "remark_name") ?: "")
                     .put("uniqueId", pick(u, "uniqueId", "unique_id"))
                     .put("followStatus", pick(u, "followStatus", "follow_status"))
                     .put("followerStatus", pick(u, "followerStatus", "follower_status")),
