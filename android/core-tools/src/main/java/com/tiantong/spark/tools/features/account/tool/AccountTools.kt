@@ -61,8 +61,11 @@ internal fun Server.registerAccountTools() {
         val secUid = request.arguments.stringArg("secUid") ?: ""
         val count = request.arguments.intArg("count", 20)
         val offset = request.arguments.intArg("offset", 0)
+        val p5 = request.arguments.intArg("p5", 0)
+        val p6 = request.arguments.intArg("p6", 0)
+        val p7 = request.arguments.intArg("p7", 0)
         withContext(Dispatchers.IO) {
-            toolCall { RelationListBridge.listJson(userId, secUid, count, offset) }
+            toolCall { RelationListBridge.listJson(userId, secUid, count, offset, p5, p6, p7) }
         }
     }
 }
