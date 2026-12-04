@@ -2,6 +2,7 @@ package com.tiantong.spark.app.script
 
 import com.tiantong.spark.app.config.model.SandboxVar
 import com.tiantong.spark.core.ModLog
+import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.javascript.ClassShutter
 import org.mozilla.javascript.Context
@@ -146,15 +147,15 @@ object SparkScriptEngine {
 
     private fun previewText(rendered: Rendered): String {
         if (rendered.segments.isEmpty()) return rendered.text
-        val lines =
-            rendered.segments.mapNotNull { segment ->
-                when (segment.kind) {
-                    "text" -> segment.text
-                    "emoji" -> "[表情：" + segment.name + "]"
-                    else -> null
-                }
-            }.filter { it.isNotBlank() }
-        return if (lines.isEmpty()) rendered.text else lines.joinToString("\n")
+        val collected = ArrayList<String>(rendered.segments.size)
+        for (segment in rendered.segments) {
+            when (segment.kind) {
+                "text" -> collected.add(segment.text)
+                "emoji" -> collected.add("[表情：" + segment.name + "]")
+            }
+        }
+        val body = collected.filter { it.isNotBlank() }
+        return if (body.isEmpty()) rendered.text else body.joinToString("\n")
     }
 
     fun renderFull(
@@ -256,16 +257,21 @@ object SparkScriptEngine {
     private const val SANDBOX_STATE_VAR = "__sb"
 
     private fun sandboxJson(env: SandboxEnv): String {
-        val root = JSONObject()
-        env.data.forEach { (owner, vars) ->
-            val scope = JSONObject()
-            vars.forEach { variable ->
-                runCatching { scope.put(variable.key, JSONObject(variable.value)) }
-                    .recoverCatching { scope.put(variable.key, org.json.JSONTokener(variable.value).nextValue()) }
+        val owners = JSONObject()
+        for ((owner, vars) in env.data) {
+            val bucket = JSONObject()
+            for (variable in vars) {
+                val parsed =
+                    try {
+                        JSONObject(variable.value)
+                    } catch (t: Throwable) {
+                        org.json.JSONTokener(variable.value).nextValue()
+                    }
+                bucket.put(variable.key, parsed)
             }
-            root.put(owner, scope)
+            owners.put(owner, bucket)
         }
-        return root.toString()
+        return owners.toString()
     }
 
     private fun collectChanges(
@@ -275,40 +281,42 @@ object SparkScriptEngine {
         val probe =
             "JSON.stringify({w: $SANDBOX_STATE_VAR.writes, d: $SANDBOX_STATE_VAR.deletes, " +
                 "o: $SANDBOX_STATE_VAR.ops})"
-        val value =
-            runCatching { cx.evaluateString(scope, probe, "sandbox", 1, null) }
-                .getOrNull() ?: return Changes()
-        val json = runCatching { JSONObject(Context.toString(value)) }.getOrNull() ?: return Changes()
+        val raw = runCatching { cx.evaluateString(scope, probe, "sandbox", 1, null) }.getOrNull()
+            ?: return Changes()
+        val json = runCatching { JSONObject(Context.toString(raw)) }.getOrNull() ?: return Changes()
 
         val writes =
-            (0 until json.optJSONArray("w").orEmptyLength()).mapNotNull { index ->
-                val item = json.optJSONArray("w")?.optJSONArray(index) ?: return@mapNotNull null
-                val owner = item.optString(0)
-                val key = item.optString(1)
-                val raw = item.optString(2)
-                if (owner.isBlank() || key.isBlank()) null else SandboxVar(owner, key, raw)
+            rowsOf(json, "w").mapNotNull { row ->
+                val owner = row.optString(0)
+                val key = row.optString(1)
+                if (owner.isBlank() || key.isBlank()) null else SandboxVar(owner, key, row.optString(2))
             }
         val deletes =
-            (0 until json.optJSONArray("d").orEmptyLength()).mapNotNull { index ->
-                val item = json.optJSONArray("d")?.optJSONArray(index) ?: return@mapNotNull null
-                val owner = item.optString(0)
-                val key = item.optString(1)
+            rowsOf(json, "d").mapNotNull { row ->
+                val owner = row.optString(0)
+                val key = row.optString(1)
                 if (owner.isBlank() || key.isBlank()) null else SandboxVar(owner, key, "")
             }
         val ops =
-            (0 until json.optJSONArray("o").orEmptyLength()).mapNotNull { index ->
-                val item = json.optJSONArray("o")?.optJSONArray(index) ?: return@mapNotNull null
-                val kind = item.optString(0)
-                val name = item.optString(1)
-                val target = item.optString(2)
-                val inherit = item.optBoolean(3, true)
-
-                if (kind.isBlank() || (kind != "unmountAll" && name.isBlank())) null else MacroOp(kind, name, target, inherit)
+            rowsOf(json, "o").mapNotNull { row ->
+                val kind = row.optString(0)
+                val name = row.optString(1)
+                if (kind.isBlank() || (kind != "unmountAll" && name.isBlank())) {
+                    null
+                } else {
+                    MacroOp(kind, name, row.optString(2), row.optBoolean(3, true))
+                }
             }
         return Changes(writes, deletes, ops)
     }
 
-    private fun org.json.JSONArray?.orEmptyLength(): Int = this?.length() ?: 0
+    private fun rowsOf(
+        json: JSONObject,
+        key: String,
+    ): List<JSONArray> {
+        val array = json.optJSONArray(key) ?: return emptyList()
+        return (0 until array.length()).mapNotNull { array.optJSONArray(it) }
+    }
 
     fun notifySendResult(
         callbacks: List<Function>,
@@ -319,38 +327,23 @@ object SparkScriptEngine {
     ): Rendered {
         if (callbacks.isEmpty()) return Rendered("", emptyList(), emptyList(), emptyList())
         val scope = callbacks.first().parentScope ?: return Rendered("", emptyList(), emptyList(), emptyList())
-        val factory = TimeoutFactory(System.currentTimeMillis() + TIMEOUT_MS)
-        val cx = factory.enterContext()
+        val cx = TimeoutFactory(System.currentTimeMillis() + TIMEOUT_MS).enterContext()
         try {
             cx.optimizationLevel = -1
             cx.languageVersion = Context.VERSION_ES6
             cx.setClassShutter(denyJava)
             cx.instructionObserverThreshold = OBSERVER_THRESHOLD
+
             val argument = cx.newObject(scope)
             ScriptableObject.putProperty(argument, "id", conversationId)
             ScriptableObject.putProperty(argument, "result", result)
             if (reason.isNotBlank()) ScriptableObject.putProperty(argument, "reason", reason)
 
             if (segmentsJson.isNotBlank()) {
-                runCatching {
-                    val status = cx.newObject(scope)
-                    val array = org.json.JSONArray(segmentsJson)
-                    for (i in 0 until array.length()) {
-                        val item = array.optJSONObject(i) ?: continue
-                        val entry = cx.newObject(scope)
-                        ScriptableObject.putProperty(entry, "handle", item.optString("handle"))
-                        ScriptableObject.putProperty(entry, "kind", item.optString("kind"))
-                        ScriptableObject.putProperty(entry, "ok", item.optBoolean("ok"))
-                        ScriptableObject.putProperty(entry, "name", item.optString("name"))
-                        ScriptableObject.putProperty(entry, "reason", item.optString("reason"))
-                        ScriptableObject.putProperty(status, item.optString("handle"), entry)
-                    }
-                    val state = ScriptableObject.getProperty(scope, "__sb")
-                    if (state is Scriptable) ScriptableObject.putProperty(state, "segmentStatus", status)
-                    ScriptableObject.putProperty(argument, "segments", array)
-                }.onFailure { ModLog.w("分段结果注入失败", it) }
+                injectSegmentStatus(cx, scope, argument, segmentsJson)
             }
-            callbacks.forEach { callback ->
+
+            for (callback in callbacks) {
                 runCatching { callback.call(cx, scope, scope, arrayOf<Any>(argument)) }
                     .onFailure { ModLog.w("会话结果回调执行失败", it) }
             }
@@ -358,6 +351,37 @@ object SparkScriptEngine {
             return Rendered("", changes.writes, changes.deletes, changes.ops)
         } finally {
             Context.exit()
+        }
+    }
+
+    private fun injectSegmentStatus(
+        cx: Context,
+        scope: Scriptable,
+        argument: Scriptable,
+        segmentsJson: String,
+    ) {
+        try {
+            val status = cx.newObject(scope)
+            val array = org.json.JSONArray(segmentsJson)
+            var i = 0
+            while (i < array.length()) {
+                val item = array.optJSONObject(i)
+                if (item != null) {
+                    val entry = cx.newObject(scope)
+                    ScriptableObject.putProperty(entry, "handle", item.optString("handle"))
+                    ScriptableObject.putProperty(entry, "kind", item.optString("kind"))
+                    ScriptableObject.putProperty(entry, "ok", item.optBoolean("ok"))
+                    ScriptableObject.putProperty(entry, "name", item.optString("name"))
+                    ScriptableObject.putProperty(entry, "reason", item.optString("reason"))
+                    ScriptableObject.putProperty(status, item.optString("handle"), entry)
+                }
+                i++
+            }
+            val state = ScriptableObject.getProperty(scope, "__sb")
+            if (state is Scriptable) ScriptableObject.putProperty(state, "segmentStatus", status)
+            ScriptableObject.putProperty(argument, "segments", array)
+        } catch (t: Throwable) {
+            ModLog.w("分段结果注入失败", t)
         }
     }
 
@@ -376,33 +400,33 @@ object SparkScriptEngine {
         val ops: List<MacroOp> = emptyList(),
     )
 
-    private fun flatten(result: Any?): String {
-        val scriptable = result as? Scriptable
-        if (scriptable != null && scriptable.className == "Array") {
-            val length = ScriptableObject.getProperty(scriptable, "length")?.let { Context.toNumber(it).toInt() } ?: 0
-            return (0 until length).joinToString("\n") { index ->
-                Context.toString(ScriptableObject.getProperty(scriptable, index))
+    private fun parseSegments(json: String): List<SendSegment> {
+        val array =
+            try {
+                org.json.JSONArray(json)
+            } catch (t: Throwable) {
+                return emptyList()
             }
-        }
-        return Context.toString(result)
-    }
-
-    private fun parseSegments(json: String): List<SendSegment> =
-        runCatching {
-            val array = org.json.JSONArray(json)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val kind = item.optString("kind")
-                if (kind.isEmpty()) return@mapNotNull null
-                SendSegment(
-                    kind = kind,
-                    text = item.optString("text"),
-                    name = item.optString("name"),
-                    id = item.optString("id"),
-                    handle = item.optString("handle"),
+        val segments = ArrayList<SendSegment>()
+        var i = 0
+        while (i < array.length()) {
+            val item = array.optJSONObject(i)
+            val kind = item?.optString("kind").orEmpty()
+            if (kind.isNotEmpty()) {
+                segments.add(
+                    SendSegment(
+                        kind = kind,
+                        text = item.optString("text"),
+                        name = item.optString("name"),
+                        id = item.optString("id"),
+                        handle = item.optString("handle"),
+                    ),
                 )
             }
-        }.getOrDefault(emptyList())
+            i++
+        }
+        return segments
+    }
 
     data class Doc(
         val name: String,

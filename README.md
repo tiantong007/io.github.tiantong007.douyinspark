@@ -92,7 +92,6 @@ python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 ## 致谢
 
 - [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：B 版的工具命名与参数、部分抖音 IM 协议和表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
-- [WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)：本项目 v1.5.x 阶段基于该项目（Apache-2.0）二次开发，后续调度与注入层已重写。感谢其早期工作。
 
 ## 许可
 

@@ -1,103 +1,100 @@
 package com.tiantong.spark.core
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 
 object ApkFingerprint {
-    private const val V2 = 0x7109871AL
-    private const val V3 = 0xF05368C0L
-    private const val V31 = 0x1B93AD61L
+    private const val BLOCK_ID_V2 = 0x7109871AL
+    private const val BLOCK_ID_V3 = 0xF05368C0L
+    private const val BLOCK_ID_V31 = 0x1B93AD61L
 
-    private val MAGIC =
-        byteArrayOf(
-            0x41, 0x50, 0x4B, 0x20, 0x53, 0x69, 0x67, 0x20,
-            0x42, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x34, 0x32,
-        )
+    private val SIGNING_BLOCK_MAGIC = "APK Sig Block 42".toByteArray(Charsets.US_ASCII)
 
     fun sha256Certificates(data: ByteArray): List<ByteArray> =
-        runCatching {
-            val eocd = findEocd(data) ?: return@runCatching emptyList()
-            val cd = u32(data, eocd + 16)
-            if (cd < 24 || cd > data.size) return@runCatching emptyList()
-
-            val blockSize = u64(data, cd.toInt() - 24)
-            if (blockSize <= 0 || blockSize + 8 > cd) return@runCatching emptyList()
-            if (!data.copyOfRange(cd.toInt() - 16, cd.toInt()).contentEquals(MAGIC)) {
-                return@runCatching emptyList()
-            }
-
-            val start = cd.toInt() - blockSize.toInt() - 8
-            val end = cd.toInt() - 24
-            var pos = start + 8
-            val out = mutableListOf<ByteArray>()
-            while (pos + 8 <= end) {
-                val pairLength = u64(data, pos).toInt()
-                if (pairLength < 4 || pos + 8 + pairLength > end) break
-                val id = u32(data, pos + 8)
-                val value = data.copyOfRange(pos + 12, pos + 8 + pairLength)
-                if (id == V2 || id == V3 || id == V31) {
-                    out += certificatesOf(value)
+        try {
+            val cd = centralDirectoryOffset(data)
+            if (cd == null) {
+                emptyList()
+            } else {
+                collectCertificates(data, cd).distinctBy { der ->
+                    der.joinToString(separator = "") { b -> "%02x".format(b) }
                 }
-                pos += 8 + pairLength
             }
-            out.distinctBy { der -> der.joinToString("") { b -> "%02x".format(b) } }
-        }.getOrDefault(emptyList())
+        } catch (t: Throwable) {
+            emptyList()
+        }
 
-    private fun certificatesOf(value: ByteArray): List<ByteArray> {
-        val (signers, _) = slice(value, 0) ?: return emptyList()
-        var pos = 0
-        while (pos < signers.size) {
-            val (signer, next) = slice(signers, pos) ?: return emptyList()
-            pos = next
-            val (signed, _) = slice(signer, 0) ?: return emptyList()
-            val (_, afterDigests) = slice(signed, 0) ?: return emptyList()
-            val (certificates, _) = slice(signed, afterDigests) ?: return emptyList()
-            var q = 0
-            val out = mutableListOf<ByteArray>()
-            while (q < certificates.size) {
-                val (der, after) = slice(certificates, q) ?: return emptyList()
-                q = after
-                out += MessageDigest.getInstance("SHA-256").digest(der)
+    private fun centralDirectoryOffset(data: ByteArray): Long? {
+        val eocd = findEocd(data) ?: return null
+        return readU32(data, eocd + 16)
+    }
+
+    private fun collectCertificates(data: ByteArray, cd: Long): List<ByteArray> {
+        if (cd < 24 || cd > data.size) return emptyList()
+        val cdInt = cd.toInt()
+        val blockSize = readU64(data, cdInt - 24)
+        if (blockSize <= 0 || blockSize + 8 > cd) return emptyList()
+        if (!data.copyOfRange(cdInt - 16, cdInt).contentEquals(SIGNING_BLOCK_MAGIC)) return emptyList()
+
+        val pairsEnd = cdInt - 24
+        var cursor = cdInt - blockSize.toInt()
+        val result = mutableListOf<ByteArray>()
+        while (cursor + 8 <= pairsEnd) {
+            val pairLength = readU64(data, cursor).toInt()
+            if (pairLength < 4 || cursor + 8 + pairLength > pairsEnd) break
+            val blockId = readU32(data, cursor + 8)
+            if (blockId == BLOCK_ID_V2 || blockId == BLOCK_ID_V3 || blockId == BLOCK_ID_V31) {
+                result += certificatesOf(data.copyOfRange(cursor + 12, cursor + 8 + pairLength))
             }
-            if (out.isNotEmpty()) return out
+            cursor += 8 + pairLength
+        }
+        return result
+    }
+
+    private fun certificatesOf(pair: ByteArray): List<ByteArray> {
+        val signers = lengthPrefixed(pair, 0)?.first ?: return emptyList()
+        var cursor = 0
+        while (cursor < signers.size) {
+            val (signer, nextSigner) = lengthPrefixed(signers, cursor) ?: return emptyList()
+            cursor = nextSigner
+            val signedData = lengthPrefixed(signer, 0)?.first ?: return emptyList()
+            val afterDigests = lengthPrefixed(signedData, 0)?.second ?: return emptyList()
+            val certBlob = lengthPrefixed(signedData, afterDigests)?.first ?: return emptyList()
+
+            val certs = mutableListOf<ByteArray>()
+            var q = 0
+            while (q < certBlob.size) {
+                val (der, after) = lengthPrefixed(certBlob, q) ?: return emptyList()
+                q = after
+                certs += MessageDigest.getInstance("SHA-256").digest(der)
+            }
+            if (certs.isNotEmpty()) return certs
         }
         return emptyList()
     }
 
-    private fun slice(
-        data: ByteArray,
-        offset: Int,
-    ): Pair<ByteArray, Int>? {
+    private fun lengthPrefixed(data: ByteArray, offset: Int): Pair<ByteArray, Int>? {
         if (offset < 0 || offset + 4 > data.size) return null
-        val length = u32(data, offset).toInt()
+        val length = readU32(data, offset).toInt()
         if (length < 0 || offset + 4 + length > data.size) return null
-        return data.copyOfRange(offset + 4, offset + 4 + length) to offset + 4 + length
+        val end = offset + 4 + length
+        return data.copyOfRange(offset + 4, end) to end
     }
 
     private fun findEocd(data: ByteArray): Int? {
-        val floor = maxOf(0, data.size - 65_557)
-        for (i in data.size - 22 downTo floor) {
-            if (data[i] == 0x50.toByte() &&
+        val stop = maxOf(0, data.size - 65_557)
+        return (data.size - 22 downTo stop).firstOrNull { i ->
+            data[i] == 0x50.toByte() &&
                 data[i + 1] == 0x4B.toByte() &&
                 data[i + 2] == 0x05.toByte() &&
                 data[i + 3] == 0x06.toByte()
-            ) {
-                return i
-            }
         }
-        return null
     }
 
-    private fun u32(
-        data: ByteArray,
-        offset: Int,
-    ): Long =
-        (data[offset].toLong() and 0xFF) or
-            ((data[offset + 1].toLong() and 0xFF) shl 8) or
-            ((data[offset + 2].toLong() and 0xFF) shl 16) or
-            ((data[offset + 3].toLong() and 0xFF) shl 24)
+    private fun readU32(data: ByteArray, offset: Int): Long =
+        ByteBuffer.wrap(data, offset, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xFFFF_FFFFL
 
-    private fun u64(
-        data: ByteArray,
-        offset: Int,
-    ): Long = u32(data, offset) or (u32(data, offset + 4) shl 32)
+    private fun readU64(data: ByteArray, offset: Int): Long =
+        ByteBuffer.wrap(data, offset, 8).order(ByteOrder.LITTLE_ENDIAN).long
 }

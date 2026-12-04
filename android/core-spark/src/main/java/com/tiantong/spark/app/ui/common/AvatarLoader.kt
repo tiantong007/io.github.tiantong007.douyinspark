@@ -18,11 +18,21 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 object AvatarLoader {
-    private val memory = LruCache<String, Bitmap>(96)
-    private val pool = Executors.newFixedThreadPool(3)
-    private val main = Handler(Looper.getMainLooper())
-
     private const val MAX_EDGE = 256
+    private const val WORKERS = 3
+
+    private val cache = LruCache<String, Bitmap>(96)
+    private val executor = Executors.newFixedThreadPool(WORKERS)
+    private val ui = Handler(Looper.getMainLooper())
+
+    private val PALETTE =
+        intArrayOf(
+            0xFF3B7CFF.toInt(),
+            0xFF12B886.toInt(),
+            0xFFE8590C.toInt(),
+            0xFF9C36B5.toInt(),
+            0xFF1098AD.toInt(),
+        )
 
     fun load(
         context: Context,
@@ -31,29 +41,31 @@ object AvatarLoader {
         name: String,
         sizeDp: Int = 42,
     ) {
-        clipToCircle(view)
-        val size = (sizeDp * context.resources.displayMetrics.density).toInt()
+        makeCircular(view)
+        val px = (sizeDp * context.resources.displayMetrics.density).toInt()
         view.tag = key
-        val placeholder = placeholder(name, size)
-        memory.get(memoryKey(key, size))?.let {
-            view.setImageBitmap(it)
+
+        val hit = cache.get(cacheKey(key, px))
+        if (hit != null) {
+            view.setImageBitmap(hit)
             return
         }
-        view.setImageBitmap(placeholder)
+
+        view.setImageBitmap(fallback(name, px))
         if (key.isBlank()) return
 
-        pool.execute {
-            val cache = File(avatarDir(context), fileName(key))
-            val bitmap = if (cache.isFile) decode(cache) else null
+        executor.execute {
+            val file = File(avatarDir(context), digestName(key))
+            val bitmap = if (file.isFile) readBitmap(file) else null
             if (bitmap == null) return@execute
-            memory.put(memoryKey(key, size), bitmap)
-            main.post {
+            cache.put(cacheKey(key, px), bitmap)
+            ui.post {
                 if (view.tag == key) view.setImageBitmap(bitmap)
             }
         }
     }
 
-    private fun clipToCircle(view: ImageView) {
+    private fun makeCircular(view: ImageView) {
         if (view.clipToOutline) return
         view.outlineProvider =
             object : ViewOutlineProvider() {
@@ -67,59 +79,62 @@ object AvatarLoader {
         view.clipToOutline = true
     }
 
-    private fun placeholder(
+    private fun fallback(
         name: String,
-        size: Int,
+        px: Int,
     ): Bitmap {
-        val key = "placeholder:${name}:$size"
-        memory.get(key)?.let { return it }
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val memo = "letter:$name:$px"
+        cache.get(memo)?.let { return it }
+
+        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorOf(name) }
-        val radius = size / 2f
-        canvas.drawCircle(radius, radius, radius, fill)
-        val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = size * 0.45f
-            textAlign = Paint.Align.CENTER
-        }
-        val text = name.trim().take(1).ifEmpty { "?" }
-        val offset = (letter.descent() + letter.ascent()) / 2f
-        canvas.drawText(text, radius, radius - offset, letter)
-        memory.put(key, bitmap)
+        val radius = px / 2f
+
+        val disc = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = colorFor(name) }
+        canvas.drawCircle(radius, radius, radius, disc)
+
+        val pen =
+            Paint(Paint.ANTI_ALIAS_FLAG).also {
+                it.color = Color.WHITE
+                it.textSize = px * 0.45f
+                it.textAlign = Paint.Align.CENTER
+            }
+        val glyph = name.trim().take(1).ifEmpty { "?" }
+        val baseline = radius - (pen.descent() + pen.ascent()) / 2f
+        canvas.drawText(glyph, radius, baseline, pen)
+
+        cache.put(memo, bitmap)
         return bitmap
     }
 
-    private fun colorOf(name: String): Int {
-        val palette =
-            intArrayOf(0xFF3B7CFF.toInt(), 0xFF12B886.toInt(), 0xFFE8590C.toInt(), 0xFF9C36B5.toInt(), 0xFF1098AD.toInt())
-        val hash = name.fold(0) { acc, c -> acc * 31 + c.code }
-        return palette[Math.abs(hash % palette.size)]
+    private fun colorFor(name: String): Int {
+        var acc = 0
+        for (ch in name) acc = acc * 31 + ch.code
+        return PALETTE[Math.abs(acc % PALETTE.size)]
     }
 
-    private fun decode(file: File): Bitmap? =
-        runCatching {
+    private fun readBitmap(file: File): Bitmap? =
+        try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
-            val options =
-                BitmapFactory.Options().apply {
-                    inSampleSize =
-                        generateSequence(1) { it * 2 }
-                            .takeWhile { bounds.outWidth / it > MAX_EDGE || bounds.outHeight / it > MAX_EDGE }
-                            .lastOrNull() ?: 1
-                }
-            BitmapFactory.decodeFile(file.absolutePath, options)
-        }.getOrNull()
+            var sample = 1
+            while (bounds.outWidth / sample > MAX_EDGE || bounds.outHeight / sample > MAX_EDGE) {
+                sample *= 2
+            }
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (t: Throwable) {
+            null
+        }
 
     private fun avatarDir(context: Context): File = File(context.cacheDir, "avatars")
 
-    private fun fileName(key: String): String {
-        val digest = MessageDigest.getInstance("MD5").digest(key.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) } + ".png"
+    private fun digestName(key: String): String {
+        val md5 = MessageDigest.getInstance("MD5").digest(key.toByteArray(Charsets.UTF_8))
+        return md5.joinToString(separator = "") { b -> "%02x".format(b) } + ".png"
     }
 
-    private fun memoryKey(
+    private fun cacheKey(
         key: String,
-        size: Int,
-    ): String = "$key:$size"
+        px: Int,
+    ): String = "$key:$px"
 }

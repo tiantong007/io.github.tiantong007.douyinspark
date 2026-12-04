@@ -3,12 +3,16 @@ package com.tiantong.spark.host.account
 import com.tiantong.spark.core.HostRuntime
 
 object AccountBridge {
-    private const val ACCOUNT_PROXY_SERVICE = "com.ss.android.ugc.aweme.account.AccountProxyService"
+    private const val ACCOUNT_PROXY = "com.ss.android.ugc.aweme.account.AccountProxyService"
 
-    fun getCurrentUserId(): String? =
-        runCatching {
-            val serviceClass = Class.forName(ACCOUNT_PROXY_SERVICE, false, HostRuntime.requireClassLoader())
-            val userService = serviceClass.getDeclaredMethod("userService").invoke(null) ?: return@runCatching null
-            userService.javaClass.getMethod("getCurUserId").invoke(userService) as? String
-        }.getOrNull()
+    fun getCurrentUserId(): String? {
+        val loader = HostRuntime.requireClassLoader()
+        return try {
+            val proxy = Class.forName(ACCOUNT_PROXY, false, loader)
+            val service = proxy.getDeclaredMethod("userService").invoke(null) ?: return null
+            service.javaClass.getMethod("getCurUserId").invoke(service) as? String
+        } catch (t: Throwable) {
+            null
+        }
+    }
 }

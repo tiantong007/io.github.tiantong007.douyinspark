@@ -1,6 +1,7 @@
 package com.tiantong.spark.host.im
 
 import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.host.account.AccountBridge
 import org.json.JSONArray
@@ -18,6 +19,7 @@ object ImBridge {
     private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
 
     private const val EXT_KEY_SPARK = "a:consecutive_chat_data"
+
     private val EXT_KEYS_PET =
         listOf(
             "a:pet_elf_avatar",
@@ -38,48 +40,37 @@ object ImBridge {
         val listModel =
             resolveConversationListModel()
                 ?: return errorJson("会话列表模型获取失败（IM 未初始化或链路变动）")
-
         val conversations =
             Reflect.getter(listModel, "getAllConversationSync") as? List<*>
                 ?: return errorJson("会话列表读取失败")
 
         val ownerUid = currentUid()
+        val users = if (resolveUsers) prefetchUsers(conversations, ownerUid, limit, isGroup) else emptyMap()
 
-        val users: Map<String, ImUserBridge.Info?> =
-            if (resolveUsers) {
-                prefetchUsers(conversations, ownerUid, limit, isGroup)
-            } else {
-                emptyMap()
-            }
-
-        val result = JSONArray()
+        val out = JSONArray()
         for (conv in conversations) {
-            conv ?: continue
-            if (result.length() >= limit) break
-
+            if (conv == null) continue
+            if (out.length() >= limit) break
             if (isGroup != null) {
-                val convIsGroup = conversationIsGroup(conv) ?: continue
-                if (convIsGroup != isGroup) continue
+                val flag = conversationIsGroup(conv) ?: continue
+                if (flag != isGroup) continue
             }
-            runCatching { extractConversation(conv, ownerUid, withSpark, users, resolveUsers) }
-                .getOrNull()
-                ?.let { json ->
-                    if (matchesConversation(json, keyword, isGroup)) result.put(json)
-                }
+            val json = runCatching { extractConversation(conv, ownerUid, withSpark, users, resolveUsers) }.getOrNull()
+            if (json != null && matchesConversation(json, keyword, isGroup)) out.put(json)
         }
 
         return JSONObject()
             .put("ok", true)
             .put("total", conversations.size)
-            .put("conversations", result)
+            .put("conversations", out)
             .toString()
     }
 
     internal fun resolveConversationListModel(): Any? =
         runCatching {
-            val sdkClass = Class.forName(SDK_MANAGER, false, HostRuntime.requireClassLoader())
-            val instance = sdkClass.getDeclaredField("INSTANCE").get(null)!!
-            val client = Reflect.getter(instance, "getImSdkClient") ?: return null
+            val sdk = Class.forName(SDK_MANAGER, false, HostRuntime.requireClassLoader())
+            val singleton = sdk.getDeclaredField("INSTANCE").get(null)!!
+            val client = Reflect.getter(singleton, "getImSdkClient") ?: return null
             val service = Reflect.getter(client, "getIIMSdkModelService") ?: return null
             Reflect.getter(service, "getConversationListModel")
         }.getOrNull()
@@ -89,6 +80,11 @@ object ImBridge {
         ownerUid: String?,
     ): String = memberIds.firstOrNull { it != ownerUid && it.isNotBlank() && it != "0" } ?: ""
 
+    private fun memberIdsOf(conv: Any): List<String> =
+        (Reflect.getter(conv, "getMemberIds") as? List<*>)
+            ?.mapNotNull { it?.toString() }
+            .orEmpty()
+
     private fun prefetchUsers(
         conversations: List<*>,
         ownerUid: String?,
@@ -96,24 +92,19 @@ object ImBridge {
         isGroup: Boolean?,
     ): Map<String, ImUserBridge.Info?> {
         if (isGroup == true) return emptyMap()
-        val uids = LinkedHashSet<String>()
-        var accepted = 0
+        val peers = LinkedHashSet<String>()
+        var counted = 0
         for (conv in conversations) {
-            conv ?: continue
-            if (accepted >= limit) break
+            if (conv == null) continue
+            if (counted >= limit) break
             val group = conversationIsGroup(conv) ?: continue
             if (group) continue
             if (isGroup != null && group != isGroup) continue
-            val memberIds =
-                (Reflect.getter(conv, "getMemberIds") as? List<*>)
-                    ?.mapNotNull { it?.toString() }
-                    .orEmpty()
-            val peer = peerUidOf(memberIds, ownerUid)
-            if (peer.isNotEmpty()) uids += peer
-            accepted++
+            val peer = peerUidOf(memberIdsOf(conv), ownerUid)
+            if (peer.isNotEmpty()) peers.add(peer)
+            counted++
         }
-        if (uids.isEmpty()) return emptyMap()
-        return ImUserBridge.prefetch(uids)
+        return if (peers.isEmpty()) emptyMap() else ImUserBridge.prefetch(peers)
     }
 
     private fun extractConversation(
@@ -132,50 +123,18 @@ object ImBridge {
         json.put("isGroup", isGroup)
 
         if (!isGroup) {
-            val memberIds =
-                (Reflect.getter(conv, "getMemberIds") as? List<*>)
-                    ?.mapNotNull { it?.toString() }
-                    .orEmpty()
+            val memberIds = memberIdsOf(conv)
             val peer = peerUidOf(memberIds, ownerUid)
             json.put("peerUid", peer)
-
             if (peer.isEmpty() && memberIds.isNotEmpty() && memberIds.all { it == ownerUid }) {
                 json.put("name", "我自己")
             }
         }
 
-        Reflect.getter(conv, "getCoreInfo")?.let { coreInfo ->
-            (Reflect.getter(coreInfo, "getName") as? String)?.takeIf { it.isNotEmpty() }?.let {
-                json.put("name", it)
-            }
-            if (!json.has("peerAvatar")) {
-                (Reflect.getter(coreInfo, "getIcon") as? String)?.let { json.put("peerAvatar", it) }
-            }
-        }
-
-        if (!isGroup && lookupUser) {
-            json.optString("peerUid").takeIf { it.isNotBlank() }?.let { peer ->
-
-                val user: ImUserBridge.Info? =
-                    if (users.containsKey(peer)) users[peer] else ImUserBridge.resolve(peer)
-                user?.let { info ->
-                    if (info.nickname.isNotBlank()) json.put("name", info.nickname)
-                    if (info.remark.isNotBlank()) json.put("remarkName", info.remark)
-                    if (info.avatar.isNotBlank()) json.put("peerAvatar", info.avatar)
-                }
-            }
-        }
-        (Reflect.getter(conv, "getUnreadCount") as? Number)?.let { json.put("unreadCount", it.toInt()) }
-        (Reflect.getter(conv, "getMuted") as? Boolean)?.let { json.put("muted", it) }
-        (Reflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
-
-        (Reflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
-            json.put("lastMessageTime", formatTime(it.toLong() / 1000))
-        }
-        Reflect.getter(conv, "getLastHintMessage")?.let { hint ->
-            val text = hint?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
-            if (text != null) json.put("lastMessage", text)
-        }
+        applyCoreInfo(conv, json)
+        if (!isGroup && lookupUser) applyUser(json, users)
+        applyFlags(conv, json)
+        applyLastMessage(conv, json)
 
         mapToJson(Reflect.getter(conv, "getExt"))?.let { json.put("ext", it) }
         mapToJson(Reflect.getter(conv, "getLocalExt"))?.let { json.put("localExt", it) }
@@ -186,6 +145,50 @@ object ImBridge {
         return json
     }
 
+    private fun applyCoreInfo(
+        conv: Any,
+        json: JSONObject,
+    ) {
+        val coreInfo = Reflect.getter(conv, "getCoreInfo") ?: return
+        (Reflect.getter(coreInfo, "getName") as? String)?.takeIf { it.isNotEmpty() }?.let { json.put("name", it) }
+        if (!json.has("peerAvatar")) {
+            (Reflect.getter(coreInfo, "getIcon") as? String)?.let { json.put("peerAvatar", it) }
+        }
+    }
+
+    private fun applyUser(
+        json: JSONObject,
+        users: Map<String, ImUserBridge.Info?>,
+    ) {
+        val peer = json.optString("peerUid").takeIf { it.isNotBlank() } ?: return
+        val info = (if (users.containsKey(peer)) users[peer] else ImUserBridge.resolve(peer)) ?: return
+        if (info.nickname.isNotBlank()) json.put("name", info.nickname)
+        if (info.remark.isNotBlank()) json.put("remarkName", info.remark)
+        if (info.avatar.isNotBlank()) json.put("peerAvatar", info.avatar)
+    }
+
+    private fun applyFlags(
+        conv: Any,
+        json: JSONObject,
+    ) {
+        (Reflect.getter(conv, "getUnreadCount") as? Number)?.let { json.put("unreadCount", it.toInt()) }
+        (Reflect.getter(conv, "getMuted") as? Boolean)?.let { json.put("muted", it) }
+        (Reflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
+    }
+
+    private fun applyLastMessage(
+        conv: Any,
+        json: JSONObject,
+    ) {
+        (Reflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
+            json.put("lastMessageTime", formatTime(it.toLong() / 1000))
+        }
+        Reflect.getter(conv, "getLastHintMessage")?.let { hint ->
+            val text = hint?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
+            if (text != null) json.put("lastMessage", text)
+        }
+    }
+
     private fun extractSpark(conv: Any): JSONObject? {
         val coreInfo = Reflect.getter(conv, "getCoreInfo") ?: return null
         val ext = Reflect.getter(coreInfo, "getExt") as? Map<*, *> ?: return null
@@ -193,23 +196,20 @@ object ImBridge {
         val hasPetElf = EXT_KEYS_PET.any { ext[it]?.toString()?.isNotBlank() == true }
         val raw = ext[EXT_KEY_SPARK]?.toString()
         if (raw.isNullOrBlank()) {
-
-            if (!hasPetElf) return null
-            return JSONObject().put("hasSpark", false).put("petElf", true)
+            return if (!hasPetElf) null else JSONObject().put("hasSpark", false).put("petElf", true)
         }
 
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
         val out = JSONObject()
         out.put("petElf", hasPetElf)
         out.put("relationType", root.optJSONObject("consecutive_relation_info")?.optString("type") ?: "")
-
         out.put("raw", raw)
 
         val nowSec = System.currentTimeMillis() / 1000
         val expireTime = root.optLong("expire_time")
 
-        val current = root.optJSONArray("flame_infos")?.let { segmentAt(it, nowSec) }
-        if (current == null) {
+        val segment = root.optJSONArray("flame_infos")?.let { segmentAt(it, nowSec) }
+        if (segment == null) {
             out.put("hasSpark", false)
             out.put("state", -1)
             out.put("days", 0)
@@ -223,24 +223,20 @@ object ImBridge {
             return out
         }
 
-        val state = current.optInt("state", -1)
-        val primaryText = current.optString("text")
+        val state = segment.optInt("state", -1)
+        val primaryText = segment.optString("text")
         out.put("hasSpark", state >= 1)
         out.put("state", state)
-
-        out.put("days", current.optInt("real_days").takeIf { it > 0 } ?: current.optInt("days"))
-        out.put("stateText", primaryText.ifBlank { current.optString("simplify_text") })
-        out.put("level", current.optString("level"))
-        out.put("start", current.optLong("start"))
-        out.put("end", current.optLong("end"))
-        out.put("recoverDays", current.optInt("recover_days"))
-        out.put("recoverNeedDays", current.optInt("recover_need_days", root.optInt("can_recover_days")))
-
+        out.put("days", segment.optInt("real_days").takeIf { it > 0 } ?: segment.optInt("days"))
+        out.put("stateText", primaryText.ifBlank { segment.optString("simplify_text") })
+        out.put("level", segment.optString("level"))
+        out.put("start", segment.optLong("start"))
+        out.put("end", segment.optLong("end"))
+        out.put("recoverDays", segment.optInt("recover_days"))
+        out.put("recoverNeedDays", segment.optInt("recover_need_days", root.optInt("can_recover_days")))
         out.put("flameText", primaryText)
-
         out.put("expireText", if (primaryText.contains("消失")) primaryText else "")
         out.put("expireTime", expireTime)
-
         out.put("needsRenewal", state == 2 || state == 3)
         return out
     }
@@ -249,9 +245,13 @@ object ImBridge {
         segments: JSONArray,
         nowSec: Long,
     ): JSONObject? {
-        for (index in 0 until segments.length()) {
-            val segment = segments.optJSONObject(index) ?: continue
-            if (segment.optLong("start") <= nowSec && nowSec < segment.optLong("end")) return segment
+        var i = 0
+        while (i < segments.length()) {
+            val segment = segments.optJSONObject(i)
+            if (segment != null && segment.optLong("start") <= nowSec && nowSec < segment.optLong("end")) {
+                return segment
+            }
+            i++
         }
         return null
     }
@@ -260,16 +260,13 @@ object ImBridge {
         val source = map as? Map<*, *> ?: return null
         val json = JSONObject()
         for ((k, v) in source) {
-            k ?: continue
+            if (k == null) continue
             json.put(k.toString(), v?.toString() ?: "")
         }
         return json.takeIf { it.length() > 0 }
     }
 
-    private fun currentUid(): String? =
-        runCatching {
-            AccountBridge.getCurrentUserId()
-        }.getOrNull()
+    private fun currentUid(): String? = runCatching { AccountBridge.getCurrentUserId() }.getOrNull()
 
     private fun readLong(
         target: Any,
@@ -281,8 +278,7 @@ object ImBridge {
             else -> 0L
         }
 
-    private fun formatTime(seconds: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
+    private fun formatTime(seconds: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
 
     private fun conversationIsGroup(conv: Any): Boolean? =
         runCatching {
@@ -297,13 +293,13 @@ object ImBridge {
     ): Boolean {
         if (isGroup != null && json.optBoolean("isGroup") != isGroup) return false
         if (keyword.isEmpty()) return true
-        val text =
+        val haystack =
             buildString {
                 append(json.optString("name")).append(' ')
                 append(json.optString("remarkName")).append(' ')
                 append(json.optString("conversationId"))
             }
-        return text.contains(keyword, ignoreCase = true)
+        return haystack.contains(keyword, ignoreCase = true)
     }
 
     private fun errorJson(message: String): String = JSONObject().put("ok", false).put("error", message).toString()
@@ -315,18 +311,9 @@ private object ImUserBridge {
     private const val FUNCTION1 = "kotlin.jvm.functions.Function1"
 
     private const val UID_FIELD = "LIZ"
-
     private const val SCENE = "CACHE_DB_NET"
-
     private const val CALLBACK_TIMEOUT_SEC = 3L
-
-    private val userPool =
-        java.util.concurrent.Executors.newFixedThreadPool(6) { runnable ->
-            Thread(runnable, "spark-user").apply { isDaemon = true }
-        }
-
     private const val USER_LOOKUP_TIMEOUT_MS = 6_000L
-
     private const val MAX_CACHE = 128
 
     private val AVATAR_GETTERS =
@@ -337,6 +324,11 @@ private object ImUserBridge {
         val remark: String,
         val avatar: String,
     )
+
+    private val userPool =
+        java.util.concurrent.Executors.newFixedThreadPool(6) { runnable ->
+            Thread(runnable, "spark-user").apply { isDaemon = true }
+        }
 
     private val cache =
         java.util.Collections.synchronizedMap(
@@ -364,11 +356,11 @@ private object ImUserBridge {
         if (uid.isBlank()) return null
         cache[uid]?.let { return it }
         val h = handles() ?: return null
-
         for (field in h.uidFields) {
-            fetch(h, uid, field)?.let {
-                cache[uid] = it
-                return it
+            val found = fetch(h, uid, field)
+            if (found != null) {
+                cache[uid] = found
+                return found
             }
         }
         return null
@@ -376,14 +368,16 @@ private object ImUserBridge {
 
     fun prefetch(uids: Collection<String>): Map<String, Info?> {
         if (uids.isEmpty()) return emptyMap()
-        val map = LinkedHashMap<String, Info?>(uids.size)
-        runCatching {
+        val result = LinkedHashMap<String, Info?>(uids.size)
+        try {
             val futures = uids.map { uid -> uid to userPool.submit<Info?> { resolve(uid) } }
-            futures.forEach { (uid, future) ->
-                map[uid] = runCatching { future.get(USER_LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+            for ((uid, future) in futures) {
+                result[uid] = runCatching { future.get(USER_LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
             }
-        }.onFailure { com.tiantong.spark.core.ModLog.w("对方资料并发查询失败", it) }
-        return map
+        } catch (t: Throwable) {
+            ModLog.w("对方资料并发查询失败", t)
+        }
+        return result
     }
 
     private fun fetch(
@@ -424,18 +418,18 @@ private object ImUserBridge {
         val function1 =
             runCatching { HostRuntime.requireClassLoader().loadClass(FUNCTION1) }.getOrNull() ?: return null
         val latch = CountDownLatch(1)
-        val box = arrayOfNulls<Any>(1)
+        val slot = arrayOfNulls<Any>(1)
         val callback =
             Proxy.newProxyInstance(function1.classLoader, arrayOf(function1)) { _, method, args ->
                 if (method.name == "invoke") {
-                    box[0] = args?.firstOrNull { it != null }
+                    slot[0] = args?.firstOrNull { it != null }
                     latch.countDown()
                 }
                 null
             }
         runCatching { fetcher.invoke(repository, request, callback) }.getOrNull()?.let { return it }
         if (!latch.await(CALLBACK_TIMEOUT_SEC, TimeUnit.SECONDS)) return null
-        return box[0]
+        return slot[0]
     }
 
     private fun avatarOf(user: Any): String {
@@ -496,8 +490,7 @@ private object ImUserBridge {
         val requestClass = fetchers.first().parameterTypes[0]
 
         val fields = Reflect.fieldsOf(requestClass).values.toList()
-        val uidFields =
-            fields.filter { it.type == String::class.java }.sortedBy { if (it.name == UID_FIELD) 0 else 1 }
+        val uidFields = fields.filter { it.type == String::class.java }.sortedBy { if (it.name == UID_FIELD) 0 else 1 }
         if (uidFields.isEmpty()) error("请求参数没有 String 字段")
         val sceneField =
             fields.firstOrNull { field ->

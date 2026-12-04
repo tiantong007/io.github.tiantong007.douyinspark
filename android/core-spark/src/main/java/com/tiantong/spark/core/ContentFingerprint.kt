@@ -5,32 +5,37 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 object ContentFingerprint {
+    private val WATCHED = arrayOf("assets/docs/manual.md", "assets/fonts/")
 
-    private val PREFIXES =
-        listOf(
-            "assets/docs/manual.md",
-            "assets/fonts/",
-        )
+    fun sha256(apkBytes: ByteArray): String {
+        val entries = try {
+            collect(apkBytes)
+        } catch (t: Throwable) {
+            return ""
+        }
+        return digest(entries)
+    }
 
-    fun sha256(apkBytes: ByteArray): String =
-        runCatching {
-
-            val found = mutableMapOf<String, ByteArray>()
-            ZipInputStream(ByteArrayInputStream(apkBytes)).use { zip ->
-                var entry = zip.nextEntry
-                while (entry != null) {
-                    if (!entry.isDirectory && PREFIXES.any { entry.name.startsWith(it) }) {
-                        found[entry.name] = zip.readBytes()
-                    }
-                    zip.closeEntry()
-                    entry = zip.nextEntry
+    private fun collect(apkBytes: ByteArray): List<Pair<String, ByteArray>> {
+        val found = LinkedHashMap<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(apkBytes)).use { stream ->
+            while (true) {
+                val next = stream.nextEntry ?: break
+                if (!next.isDirectory && WATCHED.any(next.name::startsWith)) {
+                    found[next.name] = stream.readBytes()
                 }
+                stream.closeEntry()
             }
-            val md = MessageDigest.getInstance("SHA-256")
-            found.toSortedMap().forEach { (name, bytes) ->
-                md.update(name.toByteArray(Charsets.UTF_8))
-                md.update(bytes)
-            }
-            md.digest().joinToString("") { "%02x".format(it) }
-        }.getOrDefault("")
+        }
+        return found.entries.sortedBy { it.key }.map { it.key to it.value }
+    }
+
+    private fun digest(entries: List<Pair<String, ByteArray>>): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        entries.forEach { (path, content) ->
+            md.update(path.toByteArray(Charsets.UTF_8))
+            md.update(content)
+        }
+        return md.digest().joinToString(separator = "") { byte -> "%02x".format(byte) }
+    }
 }

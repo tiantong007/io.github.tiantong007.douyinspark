@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 
 class WakeReceiver : BroadcastReceiver() {
-    override fun onReceive(
-        context: Context?,
-        intent: Intent?,
-    ) = Unit
+    override fun onReceive(ctx: Context?, msg: Intent?) {
+    }
 }

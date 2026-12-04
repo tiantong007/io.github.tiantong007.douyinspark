@@ -1,25 +1,23 @@
 package com.tiantong.spark.app.config
 
 import android.content.Context
-import com.tiantong.spark.app.config.ConfigCodec
-import com.tiantong.spark.app.config.SparkConfig
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
-import com.tiantong.spark.app.provider.ConfigProvider
 
 object ConfigStore {
     private const val FILE_NAME = "spark_config.json"
+    private const val MISSING = -1L
 
-    private class Cached(
+    private data class Snapshot(
         val config: SparkConfig,
-        val stamp: Long,
-        val size: Long,
+        val modifiedAt: Long,
+        val byteSize: Long,
     )
 
-    private val cache = AtomicReference<Cached?>(null)
+    private val snapshot = AtomicReference<Snapshot?>(null)
 
     @Volatile
-    private var broken = false
+    private var corrupt = false
 
     @Volatile
     var brokenBackupPath: String? = null
@@ -27,39 +25,33 @@ object ConfigStore {
 
     @Synchronized
     fun load(context: Context): SparkConfig {
-        val file = File(context.filesDir, FILE_NAME)
-        val stamp = if (file.exists()) file.lastModified() else NO_FILE
-        val size = if (file.exists()) file.length() else NO_FILE
-        val cached = cache.get()
+        val file = configFile(context)
+        val exists = file.exists()
+        val modifiedAt = if (exists) file.lastModified() else MISSING
+        val byteSize = if (exists) file.length() else MISSING
 
-        if (cached != null && cached.stamp == stamp && cached.size == size && !broken) return cached.config
-
-        if (!file.exists()) {
-            broken = false
-            val fresh = SparkConfig()
-            cache.set(Cached(fresh, stamp, size))
-            return fresh
-        }
-
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
-        val decoded = text?.let { runCatching { ConfigCodec.decodeOrNull(it) }.getOrNull() }
-        if (decoded != null) {
-            broken = false
-            brokenBackupPath = null
-            cache.set(Cached(decoded, stamp, size))
-            return decoded
-        }
-
-        broken = true
-        if (brokenBackupPath == null) {
-            runCatching {
-                val backup = File(context.filesDir, "$FILE_NAME.broken-${System.currentTimeMillis()}")
-                file.copyTo(backup, overwrite = true)
-                brokenBackupPath = backup.absolutePath
+        snapshot.get()?.let { cached ->
+            if (!corrupt && cached.modifiedAt == modifiedAt && cached.byteSize == byteSize) {
+                return cached.config
             }
         }
-        cached?.let { return it.config }
-        return SparkConfig()
+
+        if (!exists) {
+            corrupt = false
+            return SparkConfig().also { snapshot.set(Snapshot(it, modifiedAt, byteSize)) }
+        }
+
+        val parsed = decodeFile(file)
+        if (parsed != null) {
+            corrupt = false
+            brokenBackupPath = null
+            snapshot.set(Snapshot(parsed, modifiedAt, byteSize))
+            return parsed
+        }
+
+        corrupt = true
+        quarantine(context, file)
+        return snapshot.get()?.config ?: SparkConfig()
     }
 
     @Synchronized
@@ -67,12 +59,11 @@ object ConfigStore {
         context: Context,
         config: SparkConfig,
     ) {
-        val file = File(context.filesDir, FILE_NAME)
-
+        val file = configFile(context)
         val temp = File(context.filesDir, "$FILE_NAME.tmp")
         temp.writeText(ConfigCodec.encode(config), Charsets.UTF_8)
-        if (!temp.renameTo(file)) {
 
+        if (!temp.renameTo(file)) {
             runCatching {
                 if (file.exists()) file.delete()
                 if (temp.renameTo(file)) return@runCatching
@@ -80,8 +71,9 @@ object ConfigStore {
             }.onFailure { throw it }
             temp.delete()
         }
-        broken = false
-        cache.set(Cached(config, file.lastModified(), file.length()))
+
+        corrupt = false
+        snapshot.set(Snapshot(config, file.lastModified(), file.length()))
     }
 
     @Synchronized
@@ -90,16 +82,28 @@ object ConfigStore {
         block: (SparkConfig) -> SparkConfig,
     ): SparkConfig {
         val base = load(context)
-        if (broken) {
+        if (corrupt) {
             throw IllegalStateException(
                 "配置文件损坏，已备份到 " + (brokenBackupPath ?: "spark_config.json.broken-*") +
                     "，为避免覆盖数据本次不保存",
             )
         }
-        val next = block(base)
-        save(context, next)
-        return next
+        return block(base).also { save(context, it) }
     }
 
-    private const val NO_FILE = -1L
+    private fun configFile(context: Context) = File(context.filesDir, FILE_NAME)
+
+    private fun decodeFile(file: File): SparkConfig? =
+        runCatching { file.readText(Charsets.UTF_8) }
+            .getOrNull()
+            ?.let { text -> runCatching { ConfigCodec.decodeOrNull(text) }.getOrNull() }
+
+    private fun quarantine(context: Context, file: File) {
+        if (brokenBackupPath != null) return
+        runCatching {
+            val backup = File(context.filesDir, "$FILE_NAME.broken-${System.currentTimeMillis()}")
+            file.copyTo(backup, overwrite = true)
+            brokenBackupPath = backup.absolutePath
+        }
+    }
 }
