@@ -91,7 +91,11 @@ object InteractBridge {
         val authorUid = runCatching { aweme.javaClass.getMethod("getAuthorUid").invoke(aweme) as? String }.getOrNull()
         val userDigged =
             runCatching {
-                val m = aweme.javaClass.methods.firstOrNull { it.name == "getUserDigged" || it.name == "isUserDigged" }
+                val m =
+                    aweme.javaClass.methods.firstOrNull {
+                        it.name == "getUserDigg" || it.name == "isUserDigg" ||
+                            it.name == "getUserDigged" || it.name == "isUserDigged"
+                    }
                 m?.invoke(aweme)
             }.getOrNull()
         return AwemeDetail(awemeType, authorUid, userDigged)
