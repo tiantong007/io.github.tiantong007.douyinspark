@@ -133,7 +133,7 @@ object NoticeBridge {
         return JSONObject()
             .put("ok", true)
             .put("type", type)
-            .put("total", root.optInt("total", out.length()))
+            .put("total", maxOf(root.optInt("total", 0), out.length()))
             .put("hasMore", root.optBoolean("has_more", false))
             .put("nextCursor", root.optLong("min_time", 0L))
             .put("items", out)
@@ -148,6 +148,11 @@ object NoticeBridge {
         }
         out.put("read", item.optBoolean("has_read", false))
         item.optString("nid").takeIf { it.isNotEmpty() }?.let { out.put("id", it) }
+        for (k in listOf("uid", "user_id", "from_uid")) {
+            if (out.has("uid")) break
+            item.optString(k).takeIf { it.isNotEmpty() }?.let { out.put("uid", it) }
+        }
+        item.optString("sec_uid").takeIf { it.isNotEmpty() }?.let { out.put("secUid", it) }
 
         val extra = JSONObject()
         for (key in item.keys()) {
@@ -161,13 +166,21 @@ object NoticeBridge {
                 }
 
                 for (who in listOf("author", "user")) {
-                    if (out.has("nickname")) break
                     val person = value.opt(who)
                     if (person is String && person.isNotEmpty()) {
-                        out.put("nickname", person)
+                        if (!out.has("nickname")) out.put("nickname", person)
                     } else if (person is JSONObject) {
-                        person.optString("nickname").takeIf { it.isNotEmpty() }?.let { out.put("nickname", it) }
+                        if (!out.has("nickname")) {
+                            person.optString("nickname").takeIf { it.isNotEmpty() }?.let { out.put("nickname", it) }
+                        }
+                        if (!out.has("uid")) {
+                            person.optString("uid").takeIf { it.isNotEmpty() }?.let { out.put("uid", it) }
+                        }
+                        if (!out.has("secUid")) {
+                            person.optString("sec_uid").takeIf { it.isNotEmpty() }?.let { out.put("secUid", it) }
+                        }
                     }
+                    if (out.has("nickname") && out.has("uid") && out.has("secUid")) break
                 }
                 value.optJSONObject("avatar_url")?.optJSONArray("url_list")?.let { urls ->
                     urls.optString(0).takeIf { it.isNotEmpty() }?.let { out.put("avatar", it) }

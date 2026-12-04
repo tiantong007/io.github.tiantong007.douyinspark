@@ -15,7 +15,8 @@ internal fun Server.registerInteractTools() {
         name = "diggAweme",
         description =
             "点赞或取消点赞一个作品。awemeId 取自作品详情或作品列表；" +
-                "action 取 like（点赞）或 unlike（取消）",
+                "action 取 like（点赞）或 unlike（取消）。" +
+                "返回的 alreadyDigged 表示点赞前是否已点过，可用于防重复点赞",
     ) { request ->
         val awemeId = request.requiredArg("awemeId")
         val action = request.requiredArg("action")

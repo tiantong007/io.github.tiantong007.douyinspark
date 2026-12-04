@@ -54,11 +54,31 @@ object ProfileBridge {
             if (full) {
                 ObjectDump.deep(user)
             } else {
-                ObjectDump.shallow(user)
+                standardize(ObjectDump.shallow(user))
             }
         json.put("ok", true)
         json.put("queriedId", queriedId)
         return json.toString()
+    }
+
+    private fun standardize(shallow: JSONObject): JSONObject {
+        val out = JSONObject()
+        out.put("uid", shallow.optString("uid"))
+        out.put("sec_uid", shallow.optString("sec_uid"))
+        out.put("nickname", shallow.optString("nickname"))
+        out.put("unique_id", shallow.optString("unique_id"))
+        out.put("gender", shallow.optInt("gender", 0))
+        out.put("follower_count", shallow.optLong("follower_count", 0))
+        out.put("following_count", shallow.optLong("following_count", 0))
+        out.put("total_favorited", shallow.optLong("total_favorited", 0))
+        out.put("aweme_count", shallow.optLong("aweme_count", 0))
+        out.put("favoriting_count", shallow.optLong("favoriting_count", 0))
+        out.put("ip_location", shallow.optString("ip_location"))
+        out.put("signature", shallow.optString("signature"))
+        for (k in shallow.keys()) {
+            if (!out.has(k)) out.put(k, shallow.get(k))
+        }
+        return out
     }
 
 }

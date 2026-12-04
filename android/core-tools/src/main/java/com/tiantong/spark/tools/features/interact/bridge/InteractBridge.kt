@@ -22,12 +22,14 @@ object InteractBridge {
     ): String {
         if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录，无法点赞")
         val method = InteractResolver.resolveDiggMethod() ?: return JsonOut.err("点赞方法定位失败（需更新特征）")
+        val alreadyDigged = if (like) resolveAlreadyDigged(awemeId) else false
         return try {
             SuspendInvoker.invoke(method, null, listOf(awemeId, if (like) DIGG_LIKE else DIGG_CANCEL))
             JSONObject()
                 .put("ok", true)
                 .put("awemeId", awemeId)
                 .put("digg", like)
+                .put("alreadyDigged", alreadyDigged)
                 .toString()
         } catch (t: Throwable) {
             JsonOut.err("点赞失败: ${causeOf(t)}")
@@ -87,13 +89,28 @@ object InteractBridge {
             runCatching { aweme.javaClass.getMethod("getAwemeType").invoke(aweme) as Int }.getOrNull()
                 ?: return null
         val authorUid = runCatching { aweme.javaClass.getMethod("getAuthorUid").invoke(aweme) as? String }.getOrNull()
-        return AwemeDetail(awemeType, authorUid)
+        val userDigged =
+            runCatching {
+                val m = aweme.javaClass.methods.firstOrNull { it.name == "getUserDigged" || it.name == "isUserDigged" }
+                m?.invoke(aweme)
+            }.getOrNull()
+        return AwemeDetail(awemeType, authorUid, userDigged)
     }
 
     private data class AwemeDetail(
         val awemeType: Int,
         val authorUid: String?,
+        val userDigged: Any? = null,
     )
+
+    private fun resolveAlreadyDigged(awemeId: String): Boolean {
+        val detail = resolveAwemeDetail(awemeId) ?: return false
+        return when (val v = detail.userDigged) {
+            is Boolean -> v
+            is Number -> v.toInt() != 0
+            else -> false
+        }
+    }
 
     private fun awaitSingle(single: Any): Any? {
         val latch = java.util.concurrent.CountDownLatch(1)
