@@ -95,7 +95,7 @@ object ImMsgBridge {
         return out.toString()
     }
 
-    private fun matchesMessage(
+    fun matchesMessage(
         json: JSONObject,
         msgTypes: List<Int>,
         sender: String,
@@ -107,7 +107,7 @@ object ImMsgBridge {
         return true
     }
 
-    private fun resolveMsgDao(): Any? {
+    fun resolveMsgDao(): Any? {
         val sdkClient = imSdkClient() ?: return null
 
         val context = clientContext(sdkClient) ?: return null
@@ -320,7 +320,7 @@ object ImMsgBridge {
     private const val IM_SERVICE_MANAGER = "com.ss.android.ugc.aweme.im.sdk.service.IMServiceManager"
     private const val CHAT_ROOM_SERVICE = "com.ss.android.ugc.aweme.im.internal.IChatRoomService"
 
-    private fun mimeFor(path: String): String =
+    fun mimeFor(path: String): String =
         when (path.substringAfterLast('.', "").lowercase()) {
             "png" -> "image/png"
             "gif" -> "image/gif"
@@ -333,20 +333,20 @@ object ImMsgBridge {
 
     private const val PROPERTY_KEY_PREFIX = "se:"
 
-    private fun resolveConversation(conversationId: String): Any? {
+    fun resolveConversation(conversationId: String): Any? {
         val apiClass = Class.forName(CONV_LIST_API, false, HostRuntime.requireClassLoader())
         val companion = apiClass.getDeclaredField("Companion").get(null)!!
         val inst = Reflect.getter(companion, "inst") ?: return null
         return Reflect.method(inst.javaClass, "getConversation", 1)?.invoke(inst, conversationId)
     }
 
-    private fun createMessageBuilder(): Any? {
+    fun createMessageBuilder(): Any? {
         val client = imSdkClient() ?: return null
         val beanService = Reflect.getter(client, "getBeanCreateService") ?: return null
         return Reflect.getter(beanService, "createMessageBuilder")
     }
 
-    private fun isTypingRequestClass(type: Class<*>): Boolean {
+    fun isTypingRequestClass(type: Class<*>): Boolean {
         if (runCatching { type.getDeclaredConstructor() }.isFailure) return false
         val fields = Reflect.fieldsOf(type).values
         val intCount = fields.count { it.type == Int::class.javaPrimitiveType }
@@ -359,7 +359,7 @@ object ImMsgBridge {
         return intCount == 4 && stringCount == 1 && otherCount == 1
     }
 
-    private fun messageUtils(): Any? =
+    fun messageUtils(): Any? =
         Class
             .forName(MULTI_INSTANCE_HELPER, false, HostRuntime.requireClassLoader())
             .methods
@@ -408,7 +408,7 @@ object ImMsgBridge {
         }
     }
 
-    private fun findMessageById(
+    fun findMessageById(
         conversationId: String,
         messageId: Long,
     ): Any? {
@@ -426,26 +426,26 @@ object ImMsgBridge {
         }.getOrNull()
     }
 
-    private fun imSdkClient(): Any? {
+    fun imSdkClient(): Any? {
         val sdkClass = Class.forName(SDK_MANAGER, false, HostRuntime.requireClassLoader())
         val instance = sdkClass.getDeclaredField("INSTANCE").get(null)!!
         return Reflect.getter(instance, "getImSdkClient")
     }
 
-    private fun clientContext(client: Any): Any? =
+    fun clientContext(client: Any): Any? =
         client.javaClass.methods
             .firstOrNull {
                 it.parameterCount == 0 && it.returnType.name == SDK_CONTEXT
             }?.invoke(client)
 
-    private fun isRecalledByExt(msg: Any): Boolean {
+    fun isRecalledByExt(msg: Any): Boolean {
         val extMap =
             (Reflect.getter(msg, "getExt") as? Map<*, *>)
                 ?.mapKeys { it.key?.toString() ?: "" } ?: return false
         return extMap["s:is_recalled"] == "true" || extMap["s:recalled"] == "true"
     }
 
-    private fun extractMessage(msg: Any): JSONObject {
+    fun extractMessage(msg: Any): JSONObject {
         val json = JSONObject()
         json.put("uuid", Reflect.getter(msg, "getUuid")?.toString() ?: "")
         (Reflect.getter(msg, "getMsgId") as? Number)?.let { json.put("msgId", it.toLong()) }
@@ -548,7 +548,7 @@ object ImMsgBridge {
     }
 
 
-    private fun latestSelfImageMsgId(conversationId: String): Pair<Long, JSONObject?> {
+    fun latestSelfImageMsgId(conversationId: String): Pair<Long, JSONObject?> {
         return runCatching {
             val list = JSONObject(getMessagesJson(conversationId, null, 20))
             val messages = list.optJSONArray("messages") ?: return@runCatching 0L to null

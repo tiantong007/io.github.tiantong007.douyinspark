@@ -40,6 +40,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core-spark"))
     // Xposed API 仅注入进程内可见，compileOnly 不进 APK
     compileOnly(libs.libxposed.api)
     implementation(libs.mcp.sdk.server)

@@ -8,6 +8,7 @@ import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.toolCall
 import com.tiantong.spark.tools.features.im.bridge.ImToolBridge
 import com.tiantong.spark.tools.features.im.bridge.ImEmojiBridge
+import com.tiantong.spark.host.im.ImMsgBridge
 import com.tiantong.spark.tools.features.im.bridge.ImMsgToolBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,7 @@ internal fun Server.registerImTools() {
         val sender = request.arguments.stringArg("sender") ?: ""
         val keyword = request.arguments.stringArg("keyword") ?: ""
         withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.getMessagesJson(conversationId, cursor, limit, msgTypes, sender, keyword) }
+            toolCall { ImMsgBridge.getMessagesJson(conversationId, cursor, limit, msgTypes, sender, keyword) }
         }
     }
 
@@ -51,7 +52,7 @@ internal fun Server.registerImTools() {
         val quoteMessageId = request.arguments.stringArg("quoteMessageId")?.toLongOrNull() ?: 0L
         val quoteNickname = request.arguments.stringArg("quoteNickname") ?: ""
         withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.sendTextJson(conversationId, text, quoteMessageId, quoteNickname) }
+            toolCall { ImMsgBridge.sendTextJson(conversationId, text, quoteMessageId, quoteNickname) }
         }
     }
 
