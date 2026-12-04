@@ -190,6 +190,8 @@ object UiListBridge {
             }
         }
         j.put("_type", raw.javaClass.simpleName)
+        runCatching { Reflect.field(raw, "timestamp") }.getOrNull()?.let { j.put("visitTime", it.toString()) }
+        runCatching { Reflect.field(raw, "isNewVisitor") }.getOrNull()?.let { j.put("isNewVisitor", it) }
         return j
     }
 
