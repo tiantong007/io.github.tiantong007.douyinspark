@@ -11,6 +11,7 @@ import com.tiantong.spark.tools.core.intArgOrNull
 import com.tiantong.spark.tools.core.intProp
 import com.tiantong.spark.tools.core.jsonArg
 import com.tiantong.spark.tools.core.objectProp
+import com.tiantong.spark.tools.core.requiredArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringArrayProp
 import com.tiantong.spark.tools.core.stringListArgOrNull
@@ -58,7 +59,7 @@ internal fun Server.registerDevtoolWatchTools() {
                 "thisOverride（可选，替换实例方法的 this，走 Chain.proceedWith）。" +
                 "对同一目标再次 watchMethod 会按同 id 原子替换（不摘再挂）。返回 watchId",
     ) { request ->
-        val clazz = request.arguments.stringArg("class") ?: return@addDouMcpTool errorResult("缺少 class 参数")
+        val clazz = request.requiredArg("class")
         val hasReturnOverride = request.arguments?.containsKey("returnOverride") == true
         withContext(Dispatchers.IO) {
             toolCall {
@@ -113,7 +114,7 @@ internal fun Server.registerDevtoolWatchTools() {
             "增量读取某个 hook 的调用记录（参数、返回值/异常、耗时、可选调用栈）。" +
                 "参数：watchId、cursor（上次返回的 nextCursor，首次传 0；增量读取）、limit（可选；不传返回全部未读记录）" + "。热方法可能累积很多记录，建议开 condition 或传 limit",
     ) { request ->
-        val watchId = request.arguments.stringArg("watchId") ?: return@addDouMcpTool errorResult("缺少 watchId 参数")
+        val watchId = request.requiredArg("watchId")
         withContext(Dispatchers.IO) {
             toolCall {
                 WatchBridge.traceLogJson(
@@ -142,8 +143,8 @@ internal fun Server.registerDevtoolWatchTools() {
                 "按 DexKit 的调用关系找出该方法的全部调用方并逐个反内联（A 内联了 B 时要反内联 A）。" +
                 "参数：class、method、paramTypes（可选，重载消歧）",
     ) { request ->
-        val clazz = request.arguments.stringArg("class") ?: return@addDouMcpTool errorResult("缺少 class 参数")
-        val method = request.arguments.stringArg("method") ?: return@addDouMcpTool errorResult("缺少 method 参数")
+        val clazz = request.requiredArg("class")
+        val method = request.requiredArg("method")
         withContext(Dispatchers.IO) {
             toolCall {
                 WatchBridge.deoptimizeJson(

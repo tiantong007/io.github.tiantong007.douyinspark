@@ -25,6 +25,7 @@ JAVA_HOME="D:/czj/xxrj/jdk21" PATH="D:/czj/xxrj/jdk21/bin:$PATH" ./gradlew.bat :
 ## 版本号
 
 - 已发布的版本不原地重发，要修就涨号。
+- **每次构建（不论是否发布）都必须先涨版本号**——同一个版本号绝不能对应两份不同的 APK。构建前先改版本、跑 precommit，再 build。
 - `versionCode = MAJOR*100000 + MINOR*1000 + PATCH`，`versionName = "vX.Y.Z"`。
 - 改版本要同步四处锚点：`README.md`、`android/core-spark/src/main/assets/docs/manual.md`、`docs/ui/index.html`、`docs/ui/index-b.html`。`tools/verify.py` 会查。
 

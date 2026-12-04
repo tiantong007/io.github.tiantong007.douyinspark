@@ -4,6 +4,12 @@ package com.tiantong.spark.tools.features.devtool.bridge
 
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.tools.core.ToolHostRuntime
+import com.tiantong.spark.tools.core.boolArg
+import com.tiantong.spark.tools.core.intArgOrNull
+import com.tiantong.spark.tools.core.nullableStringListArg
+import com.tiantong.spark.tools.core.numberListArg
+import com.tiantong.spark.tools.core.stringArg
+import com.tiantong.spark.tools.core.stringListArg
 import org.json.JSONArray
 import org.json.JSONObject
 import org.luckypray.dexkit.DexKitBridge
@@ -17,6 +23,170 @@ import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
+
+class DexClassQuery(
+        val name: String? = null,
+        val nameMatch: String? = null,
+        val pkg: String? = null,
+        val excludePkg: String? = null,
+        val superClass: String? = null,
+        val iface: String? = null,
+        val source: String? = null,
+        val annotation: String? = null,
+        val modifiers: Int? = null,
+        val modifiersExact: Boolean = false,
+        val accessFlags: Int? = null,
+        val accessFlagsExact: Boolean = false,
+        val fieldName: String? = null,
+        val fieldType: String? = null,
+        val methodName: String? = null,
+        val methodReturn: String? = null,
+        val methodParams: List<String?>? = emptyList(),
+        val usingStrings: List<String> = emptyList(),
+        val usingStringMatch: String? = null,
+        val excludeStrings: List<String> = emptyList(),
+        val methodCountMin: Int? = null,
+        val methodCountMax: Int? = null,
+        val fieldCountMin: Int? = null,
+        val fieldCountMax: Int? = null,
+        val interfaceCountMin: Int? = null,
+        val interfaceCountMax: Int? = null,
+        val first: Boolean = false,
+        val limit: Int? = null,
+) {
+    companion object {
+        fun from(a: Map<String, kotlinx.serialization.json.JsonElement>?): DexClassQuery = DexClassQuery(
+            name = a.stringArg("name"),
+            nameMatch = a.stringArg("nameMatch"),
+            pkg = a.stringArg("package"),
+            excludePkg = a.stringArg("excludePackage"),
+            superClass = a.stringArg("superClass"),
+            iface = a.stringArg("interface"),
+            source = a.stringArg("source"),
+            annotation = a.stringArg("annotation"),
+            modifiers = a.intArgOrNull("modifiers"),
+            modifiersExact = a.boolArg("modifiersExact", false),
+            accessFlags = a.intArgOrNull("accessFlags"),
+            accessFlagsExact = a.boolArg("accessFlagsExact", false),
+            fieldName = a.stringArg("fieldName"),
+            fieldType = a.stringArg("fieldType"),
+            methodName = a.stringArg("methodName"),
+            methodReturn = a.stringArg("methodReturn"),
+            methodParams = a.nullableStringListArg("methodParams"),
+            usingStrings = a.stringListArg("usingStrings"),
+            usingStringMatch = a.stringArg("usingStringMatch"),
+            excludeStrings = a.stringListArg("excludeStrings"),
+            methodCountMin = a.intArgOrNull("methodCountMin"),
+            methodCountMax = a.intArgOrNull("methodCountMax"),
+            fieldCountMin = a.intArgOrNull("fieldCountMin"),
+            fieldCountMax = a.intArgOrNull("fieldCountMax"),
+            interfaceCountMin = a.intArgOrNull("interfaceCountMin"),
+            interfaceCountMax = a.intArgOrNull("interfaceCountMax"),
+            first = a.boolArg("first", false),
+            limit = a.intArgOrNull("limit"),
+        )
+    }
+}
+
+class DexMethodQuery(
+        val name: String? = null,
+        val nameMatch: String? = null,
+        val clazz: String? = null,
+        val pkg: String? = null,
+        val excludePkg: String? = null,
+        val returnType: String? = null,
+        val paramTypes: List<String?>? = emptyList(),
+        val paramCount: Int? = null,
+        val protoShorty: String? = null,
+        val modifiers: Int? = null,
+        val modifiersExact: Boolean = false,
+        val accessFlags: Int? = null,
+        val accessFlagsExact: Boolean = false,
+        val annotation: String? = null,
+        val callerClass: String? = null,
+        val callerMethod: String? = null,
+        val invokeClass: String? = null,
+        val invokeMethod: String? = null,
+        val usingFieldName: String? = null,
+        val usingFieldType: String? = null,
+        val usingFieldUsage: String? = null,
+        val usingStrings: List<String> = emptyList(),
+        val usingStringMatch: String? = null,
+        val excludeStrings: List<String> = emptyList(),
+        val usingNumbers: List<Number> = emptyList(),
+        val opNames: List<String> = emptyList(),
+        val first: Boolean = false,
+        val limit: Int? = null,
+) {
+    companion object {
+        fun from(a: Map<String, kotlinx.serialization.json.JsonElement>?): DexMethodQuery = DexMethodQuery(
+            name = a.stringArg("name"),
+            nameMatch = a.stringArg("nameMatch"),
+            clazz = a.stringArg("class"),
+            pkg = a.stringArg("package"),
+            excludePkg = a.stringArg("excludePackage"),
+            returnType = a.stringArg("returnType"),
+            paramTypes = a.nullableStringListArg("paramTypes"),
+            paramCount = a.intArgOrNull("paramCount"),
+            protoShorty = a.stringArg("protoShorty"),
+            modifiers = a.intArgOrNull("modifiers"),
+            modifiersExact = a.boolArg("modifiersExact", false),
+            accessFlags = a.intArgOrNull("accessFlags"),
+            accessFlagsExact = a.boolArg("accessFlagsExact", false),
+            annotation = a.stringArg("annotation"),
+            callerClass = a.stringArg("callerClass"),
+            callerMethod = a.stringArg("callerMethod"),
+            invokeClass = a.stringArg("invokeClass"),
+            invokeMethod = a.stringArg("invokeMethod"),
+            usingFieldName = a.stringArg("usingFieldName"),
+            usingFieldType = a.stringArg("usingFieldType"),
+            usingFieldUsage = a.stringArg("usingFieldUsage"),
+            usingStrings = a.stringListArg("usingStrings"),
+            usingStringMatch = a.stringArg("usingStringMatch"),
+            excludeStrings = a.stringListArg("excludeStrings"),
+            usingNumbers = a.numberListArg("usingNumbers"),
+            opNames = a.stringListArg("opNames"),
+            first = a.boolArg("first", false),
+            limit = a.intArgOrNull("limit"),
+        )
+    }
+}
+
+class DexFieldQuery(
+        val name: String? = null,
+        val clazz: String? = null,
+        val type: String? = null,
+        val pkg: String? = null,
+        val excludePkg: String? = null,
+        val modifiers: Int? = null,
+        val modifiersExact: Boolean = false,
+        val accessFlags: Int? = null,
+        val accessFlagsExact: Boolean = false,
+        val annotation: String? = null,
+        val readByMethod: String? = null,
+        val writeByMethod: String? = null,
+        val first: Boolean = false,
+        val limit: Int? = null,
+) {
+    companion object {
+        fun from(a: Map<String, kotlinx.serialization.json.JsonElement>?): DexFieldQuery = DexFieldQuery(
+            name = a.stringArg("name"),
+            clazz = a.stringArg("class"),
+            type = a.stringArg("type"),
+            pkg = a.stringArg("package"),
+            excludePkg = a.stringArg("excludePackage"),
+            modifiers = a.intArgOrNull("modifiers"),
+            modifiersExact = a.boolArg("modifiersExact", false),
+            accessFlags = a.intArgOrNull("accessFlags"),
+            accessFlagsExact = a.boolArg("accessFlagsExact", false),
+            annotation = a.stringArg("annotation"),
+            readByMethod = a.stringArg("readByMethod"),
+            writeByMethod = a.stringArg("writeByMethod"),
+            first = a.boolArg("first", false),
+            limit = a.intArgOrNull("limit"),
+        )
+    }
+}
 
 object DexSearchBridge {
 
@@ -60,36 +230,36 @@ object DexSearchBridge {
             .toString()
     }
 
-    fun findClassesJson(
-        name: String?,
-        nameMatch: String?,
-        pkg: String?,
-        excludePkg: String?,
-        superClass: String?,
-        iface: String?,
-        source: String?,
-        annotation: String?,
-        modifiers: Int?,
-        modifiersExact: Boolean,
-        accessFlags: Int?,
-        accessFlagsExact: Boolean,
-        fieldName: String?,
-        fieldType: String?,
-        methodName: String?,
-        methodReturn: String?,
-        methodParams: List<String?>?,
-        usingStrings: List<String>,
-        usingStringMatch: String?,
-        excludeStrings: List<String>,
-        methodCountMin: Int?,
-        methodCountMax: Int?,
-        fieldCountMin: Int?,
-        fieldCountMax: Int?,
-        interfaceCountMin: Int?,
-        interfaceCountMax: Int?,
-        first: Boolean,
-        limit: Int?,
-    ): String {
+    fun findClassesJson(q: DexClassQuery): String {
+        val name = q.name
+        val nameMatch = q.nameMatch
+        val pkg = q.pkg
+        val excludePkg = q.excludePkg
+        val superClass = q.superClass
+        val iface = q.iface
+        val source = q.source
+        val annotation = q.annotation
+        val modifiers = q.modifiers
+        val modifiersExact = q.modifiersExact
+        val accessFlags = q.accessFlags
+        val accessFlagsExact = q.accessFlagsExact
+        val fieldName = q.fieldName
+        val fieldType = q.fieldType
+        val methodName = q.methodName
+        val methodReturn = q.methodReturn
+        val methodParams = q.methodParams
+        val usingStrings = q.usingStrings
+        val usingStringMatch = q.usingStringMatch
+        val excludeStrings = q.excludeStrings
+        val methodCountMin = q.methodCountMin
+        val methodCountMax = q.methodCountMax
+        val fieldCountMin = q.fieldCountMin
+        val fieldCountMax = q.fieldCountMax
+        val interfaceCountMin = q.interfaceCountMin
+        val interfaceCountMax = q.interfaceCountMax
+        val first = q.first
+        val limit = q.limit
+
         val bridge = requireBridge()
         requireNonZeroFlags(modifiers, accessFlags)
         val strings = requireAnchors(usingStrings)
@@ -156,36 +326,36 @@ object DexSearchBridge {
         return result(results.size, arr).put("first", first).toString()
     }
 
-    fun findMethodsJson(
-        name: String?,
-        nameMatch: String?,
-        clazz: String?,
-        pkg: String?,
-        excludePkg: String?,
-        returnType: String?,
-        paramTypes: List<String?>?,
-        paramCount: Int?,
-        protoShorty: String?,
-        modifiers: Int?,
-        modifiersExact: Boolean,
-        accessFlags: Int?,
-        accessFlagsExact: Boolean,
-        annotation: String?,
-        callerClass: String?,
-        callerMethod: String?,
-        invokeClass: String?,
-        invokeMethod: String?,
-        usingFieldName: String?,
-        usingFieldType: String?,
-        usingFieldUsage: String?,
-        usingStrings: List<String>,
-        usingStringMatch: String?,
-        excludeStrings: List<String>,
-        usingNumbers: List<Number>,
-        opNames: List<String>,
-        first: Boolean,
-        limit: Int?,
-    ): String {
+    fun findMethodsJson(q: DexMethodQuery): String {
+        val name = q.name
+        val nameMatch = q.nameMatch
+        val clazz = q.clazz
+        val pkg = q.pkg
+        val excludePkg = q.excludePkg
+        val returnType = q.returnType
+        val paramTypes = q.paramTypes
+        val paramCount = q.paramCount
+        val protoShorty = q.protoShorty
+        val modifiers = q.modifiers
+        val modifiersExact = q.modifiersExact
+        val accessFlags = q.accessFlags
+        val accessFlagsExact = q.accessFlagsExact
+        val annotation = q.annotation
+        val callerClass = q.callerClass
+        val callerMethod = q.callerMethod
+        val invokeClass = q.invokeClass
+        val invokeMethod = q.invokeMethod
+        val usingFieldName = q.usingFieldName
+        val usingFieldType = q.usingFieldType
+        val usingFieldUsage = q.usingFieldUsage
+        val usingStrings = q.usingStrings
+        val usingStringMatch = q.usingStringMatch
+        val excludeStrings = q.excludeStrings
+        val usingNumbers = q.usingNumbers
+        val opNames = q.opNames
+        val first = q.first
+        val limit = q.limit
+
         val bridge = requireBridge()
         requireNonZeroFlags(modifiers, accessFlags)
         val classData = clazz?.takeIf { it.isNotBlank() }?.let { requireClassData(bridge, it) }
@@ -260,22 +430,22 @@ object DexSearchBridge {
         return result(results.size, arr).put("first", first).toString()
     }
 
-    fun findFieldsJson(
-        name: String?,
-        clazz: String?,
-        type: String?,
-        pkg: String?,
-        excludePkg: String?,
-        modifiers: Int?,
-        modifiersExact: Boolean,
-        accessFlags: Int?,
-        accessFlagsExact: Boolean,
-        annotation: String?,
-        readByMethod: String?,
-        writeByMethod: String?,
-        first: Boolean,
-        limit: Int?,
-    ): String {
+    fun findFieldsJson(q: DexFieldQuery): String {
+        val name = q.name
+        val clazz = q.clazz
+        val type = q.type
+        val pkg = q.pkg
+        val excludePkg = q.excludePkg
+        val modifiers = q.modifiers
+        val modifiersExact = q.modifiersExact
+        val accessFlags = q.accessFlags
+        val accessFlagsExact = q.accessFlagsExact
+        val annotation = q.annotation
+        val readByMethod = q.readByMethod
+        val writeByMethod = q.writeByMethod
+        val first = q.first
+        val limit = q.limit
+
         val bridge = requireBridge()
         requireNonZeroFlags(modifiers, accessFlags)
         if (clazz.isNullOrBlank() && name.isNullOrBlank() && type.isNullOrBlank()) {

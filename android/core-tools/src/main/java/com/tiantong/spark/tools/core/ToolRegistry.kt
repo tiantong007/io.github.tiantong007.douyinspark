@@ -35,10 +35,17 @@ internal fun Server.addDouMcpTool(
     schema: ToolSchema? = null,
     handler: suspend (CallToolRequest) -> CallToolResult,
 ) {
-    ToolRegistry.register(name, handler)
+    val guarded: suspend (CallToolRequest) -> CallToolResult = { request ->
+        try {
+            handler(request)
+        } catch (e: MissingArgException) {
+            errorResult(e.message ?: "缺少参数")
+        }
+    }
+    ToolRegistry.register(name, guarded)
     if (schema != null) {
-        addTool(name, description, schema) { request -> handler(request) }
+        addTool(name, description, schema) { request -> guarded(request) }
     } else {
-        addTool(name, description) { request -> handler(request) }
+        addTool(name, description) { request -> guarded(request) }
     }
 }

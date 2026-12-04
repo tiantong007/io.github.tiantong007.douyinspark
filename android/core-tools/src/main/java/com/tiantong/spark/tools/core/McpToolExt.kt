@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.core
 
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.serialization.json.Json
@@ -66,6 +67,11 @@ internal fun errorResult(message: String): CallToolResult =
             .put("error", message)
             .toString(),
     )
+
+internal class MissingArgException(val argName: String) : IllegalArgumentException("缺少 $argName 参数")
+
+internal fun CallToolRequest.requiredArg(name: String): String =
+    arguments.stringArg(name) ?: throw MissingArgException(name)
 
 internal fun toolCall(block: () -> String): CallToolResult =
     runCatching(block).fold(

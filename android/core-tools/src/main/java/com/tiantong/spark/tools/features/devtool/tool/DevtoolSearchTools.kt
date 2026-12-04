@@ -12,11 +12,15 @@ import com.tiantong.spark.tools.core.nullableStringListArg
 import com.tiantong.spark.tools.core.numberArrayProp
 import com.tiantong.spark.tools.core.numberListArg
 import com.tiantong.spark.tools.core.objectProp
+import com.tiantong.spark.tools.core.requiredArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringArrayProp
 import com.tiantong.spark.tools.core.stringListArg
 import com.tiantong.spark.tools.core.stringProp
 import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.features.devtool.bridge.DexClassQuery
+import com.tiantong.spark.tools.features.devtool.bridge.DexFieldQuery
+import com.tiantong.spark.tools.features.devtool.bridge.DexMethodQuery
 import com.tiantong.spark.tools.features.devtool.bridge.DexSearchBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
@@ -103,36 +107,7 @@ internal fun Server.registerDevtoolSearchTools() {
         val args = request.arguments
         withContext(Dispatchers.IO) {
             toolCall {
-                DexSearchBridge.findClassesJson(
-                    name = args.stringArg("name"),
-                    nameMatch = args.stringArg("nameMatch"),
-                    pkg = args.stringArg("package"),
-                    excludePkg = args.stringArg("excludePackage"),
-                    superClass = args.stringArg("superClass"),
-                    iface = args.stringArg("interface"),
-                    source = args.stringArg("source"),
-                    annotation = args.stringArg("annotation"),
-                    modifiers = args.intArgOrNull("modifiers"),
-                    modifiersExact = args.boolArg("modifiersExact", false),
-                    accessFlags = args.intArgOrNull("accessFlags"),
-                    accessFlagsExact = args.boolArg("accessFlagsExact", false),
-                    fieldName = args.stringArg("fieldName"),
-                    fieldType = args.stringArg("fieldType"),
-                    methodName = args.stringArg("methodName"),
-                    methodReturn = args.stringArg("methodReturn"),
-                    methodParams = args.nullableStringListArg("methodParams"),
-                    usingStrings = args.stringListArg("usingStrings"),
-                    usingStringMatch = args.stringArg("usingStringMatch"),
-                    excludeStrings = args.stringListArg("excludeStrings"),
-                    methodCountMin = args.intArgOrNull("methodCountMin"),
-                    methodCountMax = args.intArgOrNull("methodCountMax"),
-                    fieldCountMin = args.intArgOrNull("fieldCountMin"),
-                    fieldCountMax = args.intArgOrNull("fieldCountMax"),
-                    interfaceCountMin = args.intArgOrNull("interfaceCountMin"),
-                    interfaceCountMax = args.intArgOrNull("interfaceCountMax"),
-                    first = args.boolArg("first", false),
-                    limit = args.intArgOrNull("limit"),
-                )
+                DexSearchBridge.findClassesJson(DexClassQuery.from(args))
             }
         }
     }
@@ -189,36 +164,7 @@ internal fun Server.registerDevtoolSearchTools() {
         val args = request.arguments
         withContext(Dispatchers.IO) {
             toolCall {
-                DexSearchBridge.findMethodsJson(
-                    name = args.stringArg("name"),
-                    nameMatch = args.stringArg("nameMatch"),
-                    clazz = args.stringArg("class"),
-                    pkg = args.stringArg("package"),
-                    excludePkg = args.stringArg("excludePackage"),
-                    returnType = args.stringArg("returnType"),
-                    paramTypes = args.nullableStringListArg("paramTypes"),
-                    paramCount = args.intArgOrNull("paramCount"),
-                    protoShorty = args.stringArg("protoShorty"),
-                    modifiers = args.intArgOrNull("modifiers"),
-                    modifiersExact = args.boolArg("modifiersExact", false),
-                    accessFlags = args.intArgOrNull("accessFlags"),
-                    accessFlagsExact = args.boolArg("accessFlagsExact", false),
-                    annotation = args.stringArg("annotation"),
-                    callerClass = args.stringArg("callerClass"),
-                    callerMethod = args.stringArg("callerMethod"),
-                    invokeClass = args.stringArg("invokeClass"),
-                    invokeMethod = args.stringArg("invokeMethod"),
-                    usingFieldName = args.stringArg("usingFieldName"),
-                    usingFieldType = args.stringArg("usingFieldType"),
-                    usingFieldUsage = args.stringArg("usingFieldUsage"),
-                    usingStrings = args.stringListArg("usingStrings"),
-                    usingStringMatch = args.stringArg("usingStringMatch"),
-                    excludeStrings = args.stringListArg("excludeStrings"),
-                    usingNumbers = args.numberListArg("usingNumbers"),
-                    opNames = args.stringListArg("opNames"),
-                    first = args.boolArg("first", false),
-                    limit = args.intArgOrNull("limit"),
-                )
+                DexSearchBridge.findMethodsJson(DexMethodQuery.from(args))
             }
         }
     }
@@ -236,22 +182,7 @@ internal fun Server.registerDevtoolSearchTools() {
         val args = request.arguments
         withContext(Dispatchers.IO) {
             toolCall {
-                DexSearchBridge.findFieldsJson(
-                    name = args.stringArg("name"),
-                    clazz = args.stringArg("class"),
-                    type = args.stringArg("type"),
-                    pkg = args.stringArg("package"),
-                    excludePkg = args.stringArg("excludePackage"),
-                    modifiers = args.intArgOrNull("modifiers"),
-                    modifiersExact = args.boolArg("modifiersExact", false),
-                    accessFlags = args.intArgOrNull("accessFlags"),
-                    accessFlagsExact = args.boolArg("accessFlagsExact", false),
-                    annotation = args.stringArg("annotation"),
-                    readByMethod = args.stringArg("readByMethod"),
-                    writeByMethod = args.stringArg("writeByMethod"),
-                    first = args.boolArg("first", false),
-                    limit = args.intArgOrNull("limit"),
-                )
+                DexSearchBridge.findFieldsJson(DexFieldQuery.from(args))
             }
         }
     }
@@ -329,8 +260,8 @@ internal fun Server.registerDevtoolSearchTools() {
             "找出静态调用某方法的方法（DexKit 调用关系）。参数：class、method、signature（可选，参数签名消歧）、" +
                 "limit（可选；不传返回全部结果）。输出调用者清单 + 目标方法信息",
     ) { request ->
-        val clazz = request.arguments.stringArg("class") ?: return@addDouMcpTool errorResult("缺少 class 参数")
-        val method = request.arguments.stringArg("method") ?: return@addDouMcpTool errorResult("缺少 method 参数")
+        val clazz = request.requiredArg("class")
+        val method = request.requiredArg("method")
         withContext(Dispatchers.IO) {
             toolCall {
                 DexSearchBridge.findCallersJson(
@@ -350,7 +281,7 @@ internal fun Server.registerDevtoolSearchTools() {
                 "参数：string（要搜的字符串）、stringMatch（StringMatchType 枚举名，默认 Contains；Equals 更快）、" +
                 "package（可选，限定包范围）、limit（可选；不传返回全部结果）",
     ) { request ->
-        val string = request.arguments.stringArg("string") ?: return@addDouMcpTool errorResult("缺少 string 参数")
+        val string = request.requiredArg("string")
         withContext(Dispatchers.IO) {
             toolCall {
                 DexSearchBridge.findStringUsageJson(
@@ -370,7 +301,7 @@ internal fun Server.registerDevtoolSearchTools() {
                 "参数：class（类名或描述符）、limit（可选，限制方法表条数；不传返回全部）。" +
                 "提醒：大类的字段/方法表可能非常长",
     ) { request ->
-        val clazz = request.arguments.stringArg("class") ?: return@addDouMcpTool errorResult("缺少 class 参数")
+        val clazz = request.requiredArg("class")
         withContext(Dispatchers.IO) {
             toolCall {
                 DexSearchBridge.dumpClassJson(

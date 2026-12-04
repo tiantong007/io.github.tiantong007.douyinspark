@@ -2,6 +2,7 @@ package com.tiantong.spark.tools.features.interact.tool
 
 import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.errorResult
+import com.tiantong.spark.tools.core.requiredArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.toolCall
 import com.tiantong.spark.tools.features.interact.bridge.InteractBridge
@@ -16,8 +17,8 @@ internal fun Server.registerInteractTools() {
             "点赞或取消点赞一个作品。awemeId 取自作品详情或作品列表；" +
                 "action 取 like（点赞）或 unlike（取消）",
     ) { request ->
-        val awemeId = request.arguments.stringArg("awemeId") ?: return@addDouMcpTool errorResult("缺少 awemeId 参数")
-        val action = request.arguments.stringArg("action") ?: return@addDouMcpTool errorResult("缺少 action 参数")
+        val awemeId = request.requiredArg("awemeId")
+        val action = request.requiredArg("action")
         val like =
             when (action) {
                 "like" -> true
@@ -35,8 +36,8 @@ internal fun Server.registerInteractTools() {
             "收藏或取消收藏一个作品。awemeId 取自作品详情或作品列表；" +
                 "action 取 collect（收藏）或 uncollect（取消）",
     ) { request ->
-        val awemeId = request.arguments.stringArg("awemeId") ?: return@addDouMcpTool errorResult("缺少 awemeId 参数")
-        val action = request.arguments.stringArg("action") ?: return@addDouMcpTool errorResult("缺少 action 参数")
+        val awemeId = request.requiredArg("awemeId")
+        val action = request.requiredArg("action")
         val collect =
             when (action) {
                 "collect" -> true
