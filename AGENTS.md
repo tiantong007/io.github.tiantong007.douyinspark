@@ -25,10 +25,28 @@ JAVA_HOME="D:/czj/xxrj/jdk21" PATH="D:/czj/xxrj/jdk21/bin:$PATH" ./gradlew.bat :
 ## 版本号
 
 - 三段语义：`PATCH`（第三位）只装修复；`MINOR`（第二位）装新功能，归零 PATCH；`MAJOR`（第一位）装不兼容的大改，归零后两位。跨级时低位一律归零。
-- `versionCode = MAJOR*100000 + MINOR*1000 + PATCH`，`versionName = "vMAJOR.MINOR.PATCH"`。同一功能的多轮调试只占一个 PATCH，验证定型后才涨。
-- **正式号只在发布时确定**：调试期间不动 `build.gradle.kts` 的版本行，用 `./build.ps1 -Flavor full -Dbg N` 出 `vX.Y.Z-dbg.N`，号段 `正式号*1000+N`，不占正式序列；`tools/publish.py` 会拒绝任何带 `-dbg` 或落在调试号段的构建。
-- 已发布版本不原地重发，要修就涨号；同一正式号绝不能对应两份不同 APK。
-- 改正式版本要同步四处锚点：`README.md`、`android/core-spark/src/main/assets/docs/manual.md`、`docs/ui/index.html`、`docs/ui/index-b.html`。`tools/verify.py` 会查（调试构建跳过此检查）。
+- `versionCode = MAJOR*100000 + MINOR*1000 + PATCH`，`versionName = "vMAJOR.MINOR.PATCH"`。
+- **一直涨 PATCH**：同一功能的多轮调试只占一个 PATCH——调试期不构建，代码定稿、要真机验证时才构建并涨一次号。
+- **一次构建 = 一个新号**：构建前先涨 `android/app/build.gradle.kts` 的 `sparkCode` / `sparkName`；已装机留存过的号绝不重发。
+- **PATCH 到 900 升 MINOR**：`PATCH` 只有三位，最大 999；涨到 900 时统一升 `MINOR`、`PATCH` 归零，避免撞墙。
+- 改版本要同步四处锚点：`README.md`、`android/core-spark/src/main/assets/docs/manual.md`、`docs/ui/index.html`、`docs/ui/index-b.html`。`tools/verify.py` 会查。
+
+## 构建纪律（何时才构建）
+
+只有三种情况才构建：
+
+1. 代码定稿、要真机验证行为；
+2. 验证失败、改完代码再验（号再涨 1）；
+3. 要发布。
+
+不许构建：探针阶段、只改日志、只想看效果、仅做编译检查（编译检查用 `./gradlew.bat :app:compileFullReleaseKotlin`，不打包）。
+
+## lite / full 何时构建
+
+- `lite` = 仅 `:core-spark`（续火花）；`full` = `:core-spark` + `:core-tools`（MCP 工具层）。
+- 日常研究工具阶段**只构建 full**，lite 不动。
+- 判断 lite 该不该重建：`python tools/need_lite.py`（读 `release/douyinspark.apk.build.json` 的 commit，比对 `git log <commit>..HEAD -- android/core-spark/src/main`）。`build.ps1 -Flavor full` 会自动跑一次并提示。
+- **发布前必须重建 lite**（xposed 镜像仓只收 lite）。
 
 ## 提交前
 

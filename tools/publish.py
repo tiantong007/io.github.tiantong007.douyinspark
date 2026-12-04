@@ -63,11 +63,6 @@ def read_version():
 
 def tag_name():
     code, name = read_version()
-    if "-dbg" in name or code >= 305015 * 1000:
-        raise SystemExit(
-            f"拒绝发布调试构建：{name}（{code}）。"
-            "把 build.gradle.kts 的 versionCode / versionName 改回正式号，再跑 verify --stage release。"
-        )
     return code, name, f"{code}-{name}"
 
 
