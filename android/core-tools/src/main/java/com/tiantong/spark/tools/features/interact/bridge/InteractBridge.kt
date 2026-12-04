@@ -9,8 +9,9 @@ import org.json.JSONObject
 import java.lang.reflect.InvocationTargetException
 
 object InteractBridge {
-    private const val DIGG_LIKE = 1
-    private const val DIGG_CANCEL = 0
+    private const val DIGG_LIKE = 0
+    private const val DIGG_CANCEL = 1
+    private val DIGG_STATE = Regex("\"is_digg\"\\s*:\\s*(\\d)")
     private const val COLLECT_ADD = 1
     private const val COLLECT_REMOVE = 0
 
@@ -24,16 +25,29 @@ object InteractBridge {
         val method = InteractResolver.resolveDiggMethod() ?: return JsonOut.err("点赞方法定位失败（需更新特征）")
         val alreadyDigged = if (like) resolveAlreadyDigged(awemeId) else false
         return try {
-            SuspendInvoker.invoke(method, null, listOf(awemeId, if (like) DIGG_LIKE else DIGG_CANCEL))
+            val raw = SuspendInvoker.invoke(method, null, listOf(awemeId, if (like) DIGG_LIKE else DIGG_CANCEL))
+            val rawText = raw?.toString().orEmpty()
+            val state = DIGG_STATE.find(rawText)?.groupValues?.get(1)?.toIntOrNull()
+            if (state != null && (state == 1) != like) {
+                return JsonOut.err("点赞未生效：服务端 is_digg=$state，期望 ${if (like) 1 else 0}")
+            }
+            val already: Any = state?.let { it == 1 } ?: alreadyDigged ?: JSONObject.NULL
             JSONObject()
                 .put("ok", true)
                 .put("awemeId", awemeId)
                 .put("digg", like)
-                .put("alreadyDigged", alreadyDigged ?: JSONObject.NULL)
+                .put("alreadyDigged", already)
+                .put("raw", describe(raw))
                 .toString()
         } catch (t: Throwable) {
             JsonOut.err("点赞失败: ${causeOf(t)}")
         }
+    }
+
+    private fun describe(v: Any?): String {
+        if (v == null) return "null"
+        val text = runCatching { v.toString() }.getOrNull() ?: "<toString 抛异常>"
+        return v.javaClass.name + " :: " + text.take(800)
     }
 
     fun collectAwemeJson(
