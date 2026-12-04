@@ -1,9 +1,11 @@
 package com.tiantong.spark.tools.features.account.bridge
 
+import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.core.JsonOut
 import com.tiantong.spark.tools.core.ApiPrefix
 import com.tiantong.spark.tools.core.ObjectDump
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Collections
 import java.util.LinkedHashMap
@@ -54,7 +56,7 @@ object ProfileBridge {
             if (full) {
                 ObjectDump.deep(user)
             } else {
-                standardize(ObjectDump.shallow(user))
+                standardize(ObjectDump.shallow(user)).put("identity_tags", identityTags(user))
             }
         json.put("ok", true)
         json.put("queriedId", queriedId)
@@ -92,6 +94,17 @@ object ProfileBridge {
         out.put("signature", str("signature"))
         for (k in shallow.keys()) {
             if (!out.has(k)) out.put(k, shallow.get(k))
+        }
+        return out
+    }
+
+    private fun identityTags(user: Any): JSONArray {
+        val out = JSONArray()
+        val list = Reflect.field(user, "identityTagList") as? List<*> ?: return out
+        for (item in list) {
+            if (item == null) continue
+            val name = Reflect.field(item, "b") as? String
+            if (!name.isNullOrEmpty()) out.put(name)
         }
         return out
     }

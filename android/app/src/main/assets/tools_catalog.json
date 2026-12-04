@@ -1,5 +1,5 @@
 {
-  "count": 74,
+  "count": 75,
   "groups": [
     {
       "key": "im",
@@ -55,6 +55,10 @@
       "key": "account",
       "label": "账号",
       "tools": [
+        {
+          "name": "getFollowing",
+          "desc": "获取指定账号的关注列表（分页）。userId 或 secUid 二选一（自己的 uid 可用 getUserAccounts 取）；count（可选，默认 20）、offset（可选，默认 0）。每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus"
+        },
         {
           "name": "getUserAccounts",
           "desc": "获取当前已登录的抖音账号列表（uid、是否当前账号）"

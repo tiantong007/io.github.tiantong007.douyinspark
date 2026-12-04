@@ -3,10 +3,12 @@ package com.tiantong.spark.tools.features.account.tool
 import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.errorResult
+import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.toolCall
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
+import com.tiantong.spark.tools.features.account.bridge.RelationListBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,6 +48,21 @@ internal fun Server.registerAccountTools() {
         val full = request.arguments.boolArg("full", false)
         withContext(Dispatchers.IO) {
             toolCall { ProfileBridge.getUserProfileJson(uidOrSecUid, full) }
+        }
+    }
+
+    addDouMcpTool(
+        name = "getFollowing",
+        description =
+            "获取指定账号的关注列表（分页）。userId 或 secUid 二选一（自己的 uid 可用 getUserAccounts 取）；" +
+                "count（可选，默认 20）、offset（可选，默认 0）。每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus",
+    ) { request ->
+        val userId = request.arguments.stringArg("userId") ?: ""
+        val secUid = request.arguments.stringArg("secUid") ?: ""
+        val count = request.arguments.intArg("count", 20)
+        val offset = request.arguments.intArg("offset", 0)
+        withContext(Dispatchers.IO) {
+            toolCall { RelationListBridge.listJson(userId, secUid, count, offset) }
         }
     }
 }
