@@ -24,5 +24,15 @@ Copyright 2024-2026 tiantong007
 原 doumcp 项目未提供 NOTICE 文件或具名版权行；本文件依据 Apache-2.0 第 4 条
 （保留来源与授权声明、标明修改之处）作出上述归属声明。
 
+本项目 v1.5.x 阶段的早期代码改编自 SparkFlame：
+
+  项目：SparkFlame（星火燎原）
+  仓库：https://github.com/WorldMargin/SparkFlame
+  授权：Apache License 2.0（https://www.apache.org/licenses/LICENSE-2.0）
+
+v1.5.x 阶段沿用了该项目的整体结构与部分实现；后续的调度层（app/alarm/*）与
+注入层已整体重写，其余文件亦按本项目的包名、模块划分与功能需要作出修改。
+上述改动之处以「重写」与「改编」分别标注于对应提交说明中。
+
 其余代码（模板 / Rhino、config/*、ui/*、script/* 等）为本项目原创，
 除非该文件头另有说明。
