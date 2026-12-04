@@ -5,12 +5,25 @@ import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.requiredArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.host.aweme.CurrentAwemeBridge
 import com.tiantong.spark.tools.features.interact.bridge.InteractBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal fun Server.registerInteractTools() {
+    addDouMcpTool(
+        name = "getCurrentAweme",
+        description =
+            "获取当前正在播放的作品详情，只在作品详情页打开时有效。" +
+                "返回 aid、desc、createTime、userDigg（1=已赞 0=未赞）、awemeType、shareUrl、" +
+                "statistics（点赞/评论/播放/分享数）、author（uid/secUid/nickname）",
+    ) { _ ->
+        withContext(Dispatchers.IO) {
+            toolCall { CurrentAwemeBridge.currentAwemeJson() }
+        }
+    }
+
     addDouMcpTool(
         name = "diggAweme",
         description =
