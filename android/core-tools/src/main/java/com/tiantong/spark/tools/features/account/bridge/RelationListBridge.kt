@@ -80,8 +80,11 @@ object RelationListBridge {
             .put("newFollowerCount", newFollowerList.size)
             .put("fansCount", pick(raw, "fansCount"))
             .put("realFansCount", pick(raw, "realFansCount"))
+            .put("total", pick(raw, "total"))
             .put("hasMore", pick(raw, "isHasMore", "hasMore"))
             .put("maxTime", pick(raw, "maxTime"))
+            .put("minTime", pick(raw, "minTime"))
+            .put("offset", pick(raw, "offset"))
             .put("users", usersJson(source.second))
             .toString()
     }

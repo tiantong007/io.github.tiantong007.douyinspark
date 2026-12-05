@@ -56,7 +56,11 @@ object CurrentAwemeBridge {
             val uid = Reflect.field(u, "uid")?.toString() ?: ""
             val secUid = Reflect.field(u, "secUid")?.toString() ?: ""
             val nickname = Reflect.field(u, "nickname")?.toString() ?: ""
-            out.put("author", JSONObject().put("uid", uid).put("secUid", secUid).put("nickname", nickname))
+            val author = JSONObject().put("uid", uid).put("secUid", secUid).put("nickname", nickname)
+            (Reflect.field(u, "followerCount") as? Number)?.let { author.put("followerCount", it.toLong()) }
+            (Reflect.field(u, "awemeCount") as? Number)?.let { author.put("awemeCount", it.toInt()) }
+            (Reflect.field(u, "totalFavorited") as? Number)?.let { author.put("totalFavorited", it.toLong()) }
+            out.put("author", author)
             out.put("uid", uid)
             out.put("secUid", secUid)
             out.put("nickname", nickname)
