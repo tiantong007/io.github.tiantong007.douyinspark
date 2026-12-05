@@ -82,7 +82,7 @@ python tools/publish.py publish --notes .tmp/release-notes.md
 - `origin` → `tiantong007/io.github.tiantong007.douyinspark`：全量代码。
 - `xposed` → `Xposed-Modules-Repo/io.github.tiantong007.douyinspark`：只有 `LICENSE` / `NOTICE` / `README.md` / `SOURCE_URL` / `SUMMARY` 五个文件，由 `tools/sync-mirror.py` 用 orphan 提交重建。
 
-<!-- BEGIN rules:hostapi v1 -->
+<!-- BEGIN rules:hostapi v2 -->
 ## 宿主接口纪律
 
 进程内直调宿主 API 时按此流水线执行，三段缺一不可。
@@ -104,5 +104,18 @@ python tools/publish.py publish --notes .tmp/release-notes.md
 **③ 确认后删掉防御性编程**
 键值已确认就不再兜底：不写候选字段轮询（`a ?: b ?: c`）、不写多类型分支试探、不写白名单、不写"取不到就给默认值"。失败就抛错并带诊断，让问题暴露，不静默降级。
 例外：跨宿主版本必须兼容时用**版本分支**（`if (hostVersionCode >= N)`），不用**挨个试**。
-<!-- END rules:hostapi -->
+
+**③-a 候选轮询的三种真相（写码前必须先分清）**
+看到一串候选键/候选字段，别急着删，也别急着留。先取证：把**每个调用方**的真实响应各 dump 一次，看顶层键。然后按三种情况处理：
+
+| 取证结果 | 真相 | 正确做法 |
+|---|---|---|
+| 各调用方键名**不同** | 一个解析器被多个接口复用，键名本就该按接口区分 | **由调用方传入键名**（参数化），删掉轮询 |
+| 各调用方键名**相同** | 候选里只有一个是真在用的，其余是历史试错残留 | 只留那一个，删掉其余 |
+| 某键**从未出现**过 | 死代码 | 直接删 |
+
+判据是"每个调用方各自的真实键"，不是"看起来都像"。取证后把结论写进决策记录，注明哪个接口对应哪个键、用什么手段看到的。
+
+反例（真实案例）：`NoticeBridge.formatResponse` 曾写成 `comment_list ?: notice_list_v2 ?: items`，三个候选看着像"同一响应的三种形态"。实测发现是**两个不同接口共用一个格式化函数**——`MineCommentResponse` 只给 `comment_list`，`NoticeResponse` 只给 `notice_list_v2`，`items` 从来不存在。正确修法是把键名做成参数由两个调用点分别传入，而不是留轮询、也不是删到只剩一个（那样会打死另一个功能）。
+<!-- END rules:hostapi v2 -->
 
