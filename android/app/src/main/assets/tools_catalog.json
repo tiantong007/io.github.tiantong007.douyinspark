@@ -1,5 +1,5 @@
 {
-  "count": 77,
+  "count": 80,
   "groups": [
     {
       "key": "im",
@@ -56,8 +56,16 @@
       "label": "账号",
       "tools": [
         {
+          "name": "getFollowers",
+          "desc": "获取粉丝列表（分页）。与 getFollowing 同一个宿主接口（/aweme/v1/user/follower/list），命名更准确。userId 或 secUid 二选一；count（默认20）、offset（默认0）；maxTime（可选，翻页游标，填上一页返回的 maxTime）"
+        },
+        {
           "name": "getFollowing",
-          "desc": "获取指定账号的关注列表（分页）。userId 或 secUid 二选一（自己的 uid 可用 getUserAccounts 取）；count（可选，默认 20）、offset（可选，默认 0）。每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus"
+          "desc": "获取粉丝列表（分页）。注意：抖音 FollowerApi.fetchFollowingList 实际请求的是 /aweme/v1/user/follower/list，本工具返回的是「粉丝」，与 getFollowers 等价。userId 或 secUid 二选一；count（默认20）、offset（默认0）；maxTime（可选，翻页游标，填上一页返回的 maxTime）。每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus"
+        },
+        {
+          "name": "getSelfProfile",
+          "desc": "获取当前登录账号自己的资料（昵称、粉丝、简介、age 等，无需传 uid）。full（可选，默认 false）为 true 时递归展开全部字段"
         },
         {
           "name": "getUserAccounts",
@@ -65,7 +73,11 @@
         },
         {
           "name": "getUserProfile",
-          "desc": "获取任意用户的资料（昵称、头像、粉丝数、简介等）。参数 uidOrSecUid 支持 uid 或 secUid（自动识别）；查当前登录账号详情也用它；full（可选，默认 false）为 true 时递归展开全部字段（含嵌套对象与数组）"
+          "desc": "获取任意用户的资料（昵称、头像、粉丝数、简介、age 等）。参数 uidOrSecUid 支持 uid 或 secUid（自动识别）；查当前登录账号详情也用它；full（可选，默认 false）为 true 时递归展开全部字段（含嵌套对象与数组）"
+        },
+        {
+          "name": "getUserProfileBatch",
+          "desc": "批量获取多个用户的资料。参数 uids：字符串数组（uid 或 secUid 均可）；full 可选默认 false。返回 { ok, count, profiles:[...] }，单项失败时该元素为 {ok:false,error}"
         },
         {
           "name": "getVisibleList",

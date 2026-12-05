@@ -60,4 +60,9 @@ object AccountToolBridge {
         return serviceClass.getDeclaredMethod("userService").invoke(null)
     }
 
+    fun getSelfProfileJson(full: Boolean = false): String {
+        val uid = getCurrentUserId() ?: return JsonOut.err("未取得当前登录用户 ID")
+        return ProfileBridge.getUserProfileJson(uid, full)
+    }
+
 }

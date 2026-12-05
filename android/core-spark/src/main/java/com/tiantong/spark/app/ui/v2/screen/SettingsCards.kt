@@ -67,6 +67,14 @@ internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
                 addView(ctx.divider())
                 addView(
                     ctx.settingRow(
+                        "", "测试唤醒", "立即跑一次，看现在能不能打开抖音", "测试",
+                        emoji = "🧪", enabled = autoOn && alarmOn, indent = 16,
+                        onClick = { testWake() },
+                    ),
+                )
+                addView(ctx.divider())
+                addView(
+                    ctx.settingRow(
                         "", "唤醒权限", alarmPermSummary(), "查看",
                         emoji = "🛡", enabled = autoOn && alarmOn, indent = 16,
                         onClick = { showAlarmPerm() },

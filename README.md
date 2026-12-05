@@ -2,19 +2,19 @@
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.5.31 (305031) -->
-**v3.5.31**（versionCode 305031）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.5.32 (305032) -->
+**v3.5.32**（versionCode 305032）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 一套代码出两个包：
 
 | 包 | 应用名 | 产物 | 内容 |
 |---|---|---|---|
 | **A 版（lite）** | 抖音续火花cc | [`release/douyinspark.apk`](release/douyinspark.apk) | 只续火花，干净、无工具层、无接口 |
-| **B 版（full / MCP 版）** | 抖音续火花cc·全功能 | [`release/douyinspark-full.apk`](release/douyinspark-full.apk) | 续火花 + 77 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
+| **B 版（full / MCP 版）** | 抖音续火花cc·全功能 | [`release/douyinspark-full.apk`](release/douyinspark-full.apk) | 续火花 + 80 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
 
 两包**同包名同签名，只能装一个**（互斥安装，覆盖不丢配置）。
 
-**只需要续火花，推荐装 A 版；需要 77 个工具、本机 HTTP 或 MCP 接口，装 B 版（MCP 版）。**
+**只需要续火花，推荐装 A 版；需要 80 个工具、本机 HTTP 或 MCP 接口，装 B 版（MCP 版）。**
 
 ## 界面原型
 
@@ -43,7 +43,7 @@
 
 ## B 版（MCP 版）额外能力
 
-- **77 个工具**：私信 11 / 账号 5 / 视频 6 / 搜索 2 / 评论 6 / 互动 3 / 发布 3 / 数据库 4 / 通知 2 / 系统 2 / 逆向调试 33。清单见 [docs/工具目录.md](docs/工具目录.md)。
+- **80 个工具**：私信 11 / 账号 8 / 视频 6 / 搜索 2 / 评论 6 / 互动 3 / 发布 3 / 数据库 4 / 通知 2 / 系统 2 / 逆向调试 33。清单见 [docs/工具目录.md](docs/工具目录.md)。
 - **本机 HTTP**：抖音进程内起 `127.0.0.1:19320`——`GET /api` 列表、`POST /api/{工具名}` 调用、`/mcp` 给 AI 客户端。
 - **App 内「工具台 / 调试」两页**：工具台按分组列出全部工具；调试页显示接口地址、宿主存活、快照数、工具数、curl 示例。
 - **AutoJs 只读接口**：ContentProvider `io.github.tiantong007.douyinspark.config`，见 [docs/接口契约.md](docs/接口契约.md)。
@@ -79,7 +79,7 @@ python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
 | 文档 | 内容 |
 |---|---|
 | [docs/接口契约.md](docs/接口契约.md) | Provider / REST / MCP / 工具清单 |
-| [docs/工具目录.md](docs/工具目录.md) | 77 个工具（自动生成） |
+| [docs/工具目录.md](docs/工具目录.md) | 80 个工具（自动生成） |
 | [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md) | 原生与网页原型如何保持一致 |
 | [docs/Git与文档管理.md](docs/Git与文档管理.md) | 哪些进仓库、哪些只留本地 |
 | [docs/ui/状态徽章规则.md](docs/ui/状态徽章规则.md) | 火花状态、徽章铁律、排序与续火花规则 |

@@ -163,15 +163,5 @@ internal fun SettingsScreen.showAlarmPerm() {
                 android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse(douyinPkg)),
                 passive = "去设置",
             )
-            body.addView(
-                ctx.settingRow(
-                    Tokens.Icon.REFRESH,
-                    "测试唤醒",
-                    "立即跑一次，看现在能不能打开抖音",
-                    "测试",
-                    glyphColor = Tokens.INK_DIM,
-                    onClick = { testWake() },
-                ),
-            )
         }
     }

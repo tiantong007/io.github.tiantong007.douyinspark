@@ -21,6 +21,7 @@ object RelationListBridge {
         p5: Int = 0,
         p6: Int = 0,
         p7: Int = 0,
+        maxTime: Long = 0L,
     ): String {
         if (userId.isEmpty() && secUid.isEmpty()) return JsonOut.err("userId 与 secUid 至少给一个")
         val cls =
@@ -33,7 +34,7 @@ object RelationListBridge {
 
         val raw =
             runCatching {
-                val fut = method.invoke(svc, userId, secUid, 0L, count, offset, p5, p6, p7)
+                val fut = method.invoke(svc, userId, secUid, maxTime, count, offset, p5, p6, p7)
                 (fut as? Future<*>)?.get(30, TimeUnit.SECONDS) ?: fut
             }.getOrElse { return JsonOut.err("调用失败: ${it.cause ?: it}") }
 

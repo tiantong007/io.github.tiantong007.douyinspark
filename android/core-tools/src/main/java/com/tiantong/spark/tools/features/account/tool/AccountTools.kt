@@ -5,6 +5,7 @@ import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
+import com.tiantong.spark.tools.core.stringListArgOrNull
 import com.tiantong.spark.tools.core.toolCall
 import com.tiantong.spark.tools.core.UiListBridge
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
@@ -13,6 +14,8 @@ import com.tiantong.spark.tools.features.account.bridge.RelationListBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal fun Server.registerAccountTools() {
     addDouMcpTool(
@@ -39,7 +42,7 @@ internal fun Server.registerAccountTools() {
     addDouMcpTool(
         name = "getUserProfile",
         description =
-            "获取任意用户的资料（昵称、头像、粉丝数、简介等）。" +
+            "获取任意用户的资料（昵称、头像、粉丝数、简介、age 等）。" +
                 "参数 uidOrSecUid 支持 uid 或 secUid（自动识别）；查当前登录账号详情也用它；" +
                 "full（可选，默认 false）为 true 时递归展开全部字段（含嵌套对象与数组）",
     ) { request ->
@@ -53,10 +56,45 @@ internal fun Server.registerAccountTools() {
     }
 
     addDouMcpTool(
+        name = "getSelfProfile",
+        description =
+            "获取当前登录账号自己的资料（昵称、粉丝、简介、age 等，无需传 uid）。" +
+                "full（可选，默认 false）为 true 时递归展开全部字段",
+    ) { request ->
+        val full = request.arguments.boolArg("full", false)
+        withContext(Dispatchers.IO) {
+            toolCall { AccountToolBridge.getSelfProfileJson(full) }
+        }
+    }
+
+    addDouMcpTool(
+        name = "getUserProfileBatch",
+        description =
+            "批量获取多个用户的资料。参数 uids：字符串数组（uid 或 secUid 均可）；" +
+                "full 可选默认 false。返回 { ok, count, profiles:[...] }，单项失败时该元素为 {ok:false,error}",
+    ) { request ->
+        val uids =
+            request.arguments.stringListArgOrNull("uids")
+                ?: return@addDouMcpTool errorResult("缺少 uids 参数（字符串数组）")
+        val full = request.arguments.boolArg("full", false)
+        withContext(Dispatchers.IO) {
+            toolCall {
+                val arr = JSONArray()
+                for (uid in uids) {
+                    if (uid.isBlank()) continue
+                    arr.put(JSONObject(ProfileBridge.getUserProfileJson(uid, full)))
+                }
+                JSONObject().put("ok", true).put("count", arr.length()).put("profiles", arr).toString()
+            }
+        }
+    }
+
+    addDouMcpTool(
         name = "getFollowing",
         description =
-            "获取指定账号的关注列表（分页）。userId 或 secUid 二选一（自己的 uid 可用 getUserAccounts 取）；" +
-                "count（可选，默认 20）、offset（可选，默认 0）。每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus",
+            "获取粉丝列表（分页）。注意：抖音 FollowerApi.fetchFollowingList 实际请求的是 /aweme/v1/user/follower/list，" +
+                "本工具返回的是「粉丝」，与 getFollowers 等价。userId 或 secUid 二选一；count（默认20）、offset（默认0）；" +
+                "maxTime（可选，翻页游标，填上一页返回的 maxTime）。每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus",
     ) { request ->
         val userId = request.arguments.stringArg("userId") ?: ""
         val secUid = request.arguments.stringArg("secUid") ?: ""
@@ -65,8 +103,27 @@ internal fun Server.registerAccountTools() {
         val p5 = request.arguments.intArg("p5", 0)
         val p6 = request.arguments.intArg("p6", 0)
         val p7 = request.arguments.intArg("p7", 0)
+        val maxTime = request.arguments.stringArg("maxTime")?.toLongOrNull()
+            ?: request.arguments.intArg("maxTime", 0).toLong()
         withContext(Dispatchers.IO) {
-            toolCall { RelationListBridge.listJson(userId, secUid, count, offset, p5, p6, p7) }
+            toolCall { RelationListBridge.listJson(userId, secUid, count, offset, p5, p6, p7, maxTime) }
+        }
+    }
+
+    addDouMcpTool(
+        name = "getFollowers",
+        description =
+            "获取粉丝列表（分页）。与 getFollowing 同一个宿主接口（/aweme/v1/user/follower/list），命名更准确。" +
+                "userId 或 secUid 二选一；count（默认20）、offset（默认0）；maxTime（可选，翻页游标，填上一页返回的 maxTime）",
+    ) { request ->
+        val userId = request.arguments.stringArg("userId") ?: ""
+        val secUid = request.arguments.stringArg("secUid") ?: ""
+        val count = request.arguments.intArg("count", 20)
+        val offset = request.arguments.intArg("offset", 0)
+        val maxTime = request.arguments.stringArg("maxTime")?.toLongOrNull()
+            ?: request.arguments.intArg("maxTime", 0).toLong()
+        withContext(Dispatchers.IO) {
+            toolCall { RelationListBridge.listJson(userId, secUid, count, offset, maxTime = maxTime) }
         }
     }
 

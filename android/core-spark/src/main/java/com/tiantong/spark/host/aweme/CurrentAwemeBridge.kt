@@ -3,10 +3,13 @@ package com.tiantong.spark.host.aweme
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
+import org.json.JSONArray
 import org.json.JSONObject
 
 object CurrentAwemeBridge {
     private const val CENTER = "com.ss.android.ugc.aweme.detail.arch.DetailFeedSingletonCenter"
+    private const val VIDEO_URL_MODEL = "com.ss.android.ugc.aweme.feed.model.VideoUrlModel"
+    private const val URL_MODEL = "com.ss.android.ugc.aweme.base.model.UrlModel"
 
     fun currentAwemeJson(): String {
         val aweme =
@@ -36,26 +39,19 @@ object CurrentAwemeBridge {
     private fun toJson(aweme: Any): String = summaryOf(aweme).toString()
 
     fun summaryOf(aweme: Any): JSONObject {
-        val out =
-            JSONObject()
-                .put("ok", true)
-                .put("aid", Reflect.field(aweme, "aid")?.toString() ?: "")
-                .put("awemeId", (Reflect.field(aweme, "awemeId") ?: Reflect.field(aweme, "aid"))?.toString() ?: "")
-                .put("desc", Reflect.field(aweme, "desc")?.toString() ?: "")
-                .put("createTime", (Reflect.field(aweme, "createTime") as? Number)?.toLong() ?: 0L)
-                .put("userDigg", (Reflect.field(aweme, "userDigg") as? Number)?.toInt() ?: 0)
-                .put("awemeType", (Reflect.field(aweme, "awemeType") as? Number)?.toInt() ?: 0)
-                .put("shareUrl", Reflect.field(aweme, "shareUrl")?.toString() ?: "")
-        (Reflect.field(aweme, "statistics") as? Any)?.let { st ->
-            out.put(
-                "statistics",
-                JSONObject()
-                    .put("diggCount", (Reflect.field(st, "diggCount") as? Number)?.toInt() ?: 0)
-                    .put("commentCount", (Reflect.field(st, "commentCount") as? Number)?.toInt() ?: 0)
-                    .put("playCount", (Reflect.field(st, "playCount") as? Number)?.toLong() ?: 0L)
-                    .put("shareCount", (Reflect.field(st, "shareCount") as? Number)?.toInt() ?: 0),
-            )
-        }
+        val out = JSONObject()
+        out.put("ok", true)
+        out.put("aid", Reflect.field(aweme, "aid")?.toString() ?: "")
+        out.put("awemeId", (Reflect.field(aweme, "awemeId") ?: Reflect.field(aweme, "aid"))?.toString() ?: "")
+        out.put("desc", Reflect.field(aweme, "desc")?.toString() ?: "")
+        out.put("createTime", (Reflect.field(aweme, "createTime") as? Number)?.toLong() ?: 0L)
+        out.put("awemeType", (Reflect.field(aweme, "awemeType") as? Number)?.toInt() ?: 0)
+        (Reflect.field(aweme, "userDigg") as? Number)?.let { out.put("userDigg", it.toInt()) }
+        (Reflect.field(aweme, "duration") as? Number)?.let { out.put("duration", it.toInt()) }
+        (Reflect.field(aweme, "isAd") as? Boolean)?.let { if (it) out.put("isAd", true) }
+        (Reflect.field(aweme, "shareUrl") as? String)?.takeIf { it.isNotEmpty() }?.let { out.put("shareUrl", it) }
+        (Reflect.field(aweme, "distance") as? String)?.takeIf { it.isNotEmpty() }?.let { out.put("distance", it) }
+
         (Reflect.field(aweme, "author") as? Any)?.let { u ->
             val uid = Reflect.field(u, "uid")?.toString() ?: ""
             val secUid = Reflect.field(u, "secUid")?.toString() ?: ""
@@ -65,12 +61,40 @@ object CurrentAwemeBridge {
             out.put("secUid", secUid)
             out.put("nickname", nickname)
         }
-        poiJson(aweme)?.let { out.put("poiInfo", it) }
+        (Reflect.field(aweme, "statistics") as? Any)?.let { st -> statisticsOf(st)?.let { out.put("statistics", it) } }
+        poiOf(aweme)?.let { out.put("poi", it) }
+        musicOf(aweme)?.let { out.put("music", it) }
+        textExtraOf(aweme)?.let { out.put("textExtra", it) }
+        mediaOf(aweme)?.let { out.put("video", it) }
+        imagesOf(aweme)?.let { out.put("images", it) }
         return out
     }
 
-    private fun poiJson(aweme: Any): JSONObject? {
-        val poi = Reflect.field(aweme, "poiInfo") ?: Reflect.field(aweme, "poiStruct") ?: return null
+    private fun statisticsOf(target: Any): JSONObject? {
+        val text = target.toString()
+        val s = text.indexOf('{')
+        val e = text.lastIndexOf('}')
+        if (s < 0 || e <= s) return null
+        val out = JSONObject()
+        for (seg in text.substring(s + 1, e).split(",")) {
+            val eq = seg.indexOf('=')
+            if (eq <= 0) continue
+            val key = seg.substring(0, eq).trim()
+            val raw = seg.substring(eq + 1).trim().trim('\'')
+            if (key.isEmpty() || raw.isEmpty() || raw == "null" || raw.contains('{')) continue
+            val lv = raw.toLongOrNull()
+            if (lv != null) out.put(key, lv) else out.put(key, raw)
+        }
+        return if (out.length() > 0) out else null
+    }
+
+    private fun poiOf(aweme: Any): JSONObject? {
+        val poi =
+            Reflect.field(aweme, "poiStruct")
+                ?: Reflect.field(aweme, "poiInfo")
+                ?: Reflect.field(aweme, "poiAnchorStruct")
+                ?: return null
+
         fun str(vararg names: String): String {
             for (n in names) {
                 val v = Reflect.field(poi, n)?.toString()
@@ -78,17 +102,109 @@ object CurrentAwemeBridge {
             }
             return ""
         }
+
         val name = str("poiName", "name")
-        val distance = str("distance", "distanceText")
-        val address = str("address")
-        val city = str("city", "cityName")
         val poiId = str("poiId", "id")
-        if (name.isEmpty() && distance.isEmpty() && address.isEmpty() && city.isEmpty() && poiId.isEmpty()) return null
-        return JSONObject()
-            .put("poiName", name)
-            .put("distance", distance)
-            .put("address", address)
-            .put("city", city)
-            .put("poiId", poiId)
+        val distance = str("distance")
+        val city = str("poiBusinessAreaName", "city", "cityName")
+        val area = str("poiOptionName")
+        val addressObj = Reflect.field(poi, "address")
+        val address = if (addressObj != null) (Reflect.field(addressObj, "address")?.toString() ?: addressObj.toString()) else str("address")
+        if (name.isEmpty() && distance.isEmpty() && city.isEmpty() && poiId.isEmpty() && address.isEmpty()) return null
+
+        return JSONObject().apply {
+            put("poiName", name)
+            put("poiId", poiId)
+            put("distance", distance)
+            put("city", city)
+            if (area.isNotEmpty()) put("area", area)
+            put("address", address)
+            (Reflect.field(poi, "poiLatitude") as? Number)?.let { put("latitude", it.toDouble()) }
+            (Reflect.field(poi, "poiLongitude") as? Number)?.let { put("longitude", it.toDouble()) }
+            (Reflect.field(poi, "poiType") as? Number)?.toInt()?.takeIf { it != 0 }?.let { put("poiType", it) }
+            (Reflect.field(poi, "poiRating") as? Number)?.toDouble()?.takeIf { it > 0 }?.let { put("rating", it) }
+        }
+    }
+
+    private fun musicOf(aweme: Any): JSONObject? {
+        val m = Reflect.field(aweme, "music") ?: return null
+        val j = JSONObject()
+        (Reflect.field(m, "id") as? Number)?.let { j.put("musicId", it.toLong()) }
+        (Reflect.field(m, "mid") as? String)?.takeIf { it.isNotEmpty() }?.let { j.put("mid", it) }
+        ((Reflect.field(m, "musicTitle") as? String)?.takeIf { it.isNotEmpty() }
+            ?: (Reflect.field(m, "musicName") as? String))?.let { j.put("title", it) }
+        (Reflect.field(m, "duration") as? Number)?.let { j.put("duration", it.toInt()) }
+        (Reflect.field(m, "isOriginalSound") as? Boolean)?.let { j.put("isOriginalSound", it) }
+        (Reflect.field(m, "authorName") as? String)?.takeIf { it.isNotEmpty() }?.let { j.put("authorName", it) }
+        (Reflect.field(m, "ownerNickName") as? String)?.takeIf { it.isNotEmpty() }?.let { j.put("ownerNickName", it) }
+        (Reflect.field(m, "playUrl") as? Any)?.let { u -> urlListOf(u)?.firstOrNull()?.let { j.put("playUrl", it) } }
+        (Reflect.field(m, "coverLarge") as? Any)?.let { u -> urlListOf(u)?.firstOrNull()?.let { j.put("cover", it) } }
+        (Reflect.field(m, "lrcUrl") as? String)?.takeIf { it.isNotEmpty() }?.let { j.put("lrcUrl", it) }
+        return if (j.length() > 0) j else null
+    }
+
+    private fun textExtraOf(aweme: Any): JSONArray? {
+        val list = Reflect.field(aweme, "textExtra") as? List<*> ?: return null
+        val arr = JSONArray()
+        for (item in list) {
+            item ?: continue
+            val tag = (Reflect.field(item, "hashTagName") as? String)?.takeIf { it.isNotEmpty() }
+                ?: (Reflect.field(item, "hashtagname") as? String)?.takeIf { it.isNotEmpty() }
+            val atUid = Reflect.field(item, "userId")?.toString()?.takeIf { it.isNotEmpty() }
+            if (tag == null && atUid == null) continue
+            val o = JSONObject()
+            (Reflect.field(item, "type") as? Number)?.toInt()?.let { o.put("type", it) }
+            tag?.let { o.put("hashtag", it) }
+            atUid?.let {
+                o.put("userId", it)
+                (Reflect.field(item, "secUid") as? String)?.takeIf { s -> s.isNotEmpty() }?.let { s -> o.put("secUid", s) }
+            }
+            arr.put(o)
+        }
+        return if (arr.length() > 0) arr else null
+    }
+
+    private fun mediaOf(aweme: Any): JSONObject? {
+        val video = Reflect.field(aweme, "video") ?: return null
+        val play = JSONArray()
+        val cover = JSONArray()
+        val seenPlay = HashSet<String>()
+        val seenCover = HashSet<String>()
+        var cur: Class<*>? = video.javaClass
+        while (cur != null && cur != Any::class.java) {
+            for (f in cur.declaredFields) {
+                if (java.lang.reflect.Modifier.isStatic(f.modifiers)) continue
+                val tn = f.type.name
+                val isPlay = tn == VIDEO_URL_MODEL
+                val isCover = tn == URL_MODEL
+                if (!isPlay && !isCover) continue
+                f.isAccessible = true
+                val holder = runCatching { f.get(video) }.getOrNull() ?: continue
+                val urls = urlListOf(holder) ?: continue
+                val target = if (isPlay) play else cover
+                val seen = if (isPlay) seenPlay else seenCover
+                for (u in urls) if (seen.add(u)) target.put(u)
+            }
+            cur = cur.superclass
+        }
+        val j = JSONObject()
+        if (play.length() > 0) j.put("playUrls", play)
+        if (cover.length() > 0) j.put("coverUrls", cover)
+        return if (j.length() > 0) j else null
+    }
+
+    private fun imagesOf(aweme: Any): JSONArray? {
+        val list = Reflect.field(aweme, "images") as? List<*> ?: return null
+        val arr = JSONArray()
+        for (img in list) {
+            img ?: continue
+            urlListOf(img)?.firstOrNull()?.let { arr.put(it) }
+        }
+        return if (arr.length() > 0) arr else null
+    }
+
+    private fun urlListOf(target: Any): List<String>? {
+        val list = Reflect.field(target, "urlList") as? List<*> ?: return null
+        return list.mapNotNull { it?.toString()?.takeIf { s -> s.isNotEmpty() } }.takeIf { it.isNotEmpty() }
     }
 }

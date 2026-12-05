@@ -1,17 +1,12 @@
 package com.tiantong.spark.tools.features.video.bridge
 
+import com.tiantong.spark.host.aweme.CurrentAwemeBridge
 import com.tiantong.spark.tools.core.JsonOut
-import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.video.resolver.VideoResolver
-import org.json.JSONArray
 import org.json.JSONObject
-import java.lang.reflect.Modifier
 
 object VideoBridge {
-    private const val VIDEO_URL_MODEL = "com.ss.android.ugc.aweme.feed.model.VideoUrlModel"
-    private const val URL_MODEL = "com.ss.android.ugc.aweme.base.model.UrlModel"
-
     fun getVideoDetailJson(
         awemeId: String,
         withAuthor: Boolean,
@@ -28,80 +23,15 @@ object VideoBridge {
                 ?: return JsonOut.err("视频不存在或已被删除")
 
         val json =
-            runCatching { extract(aweme) }
+            runCatching { CurrentAwemeBridge.summaryOf(aweme) }
                 .getOrElse { return JsonOut.err("视频数据解析失败: $it") }
 
+        json.optJSONObject("author")?.let { a ->
+            json.put("authorUid", a.optString("uid"))
+            json.put("authorSecUid", a.optString("secUid"))
+        }
         if (withAuthor) attachAuthor(json)
         return json.toString()
-    }
-
-    private fun extract(aweme: Any): JSONObject {
-        val json = JSONObject()
-        json.put("ok", true)
-        json.put("awemeId", Reflect.getter(aweme, "getAid")?.toString() ?: Reflect.field(aweme, "aid")?.toString() ?: "")
-        json.put("desc", Reflect.field(aweme, "desc")?.toString() ?: "")
-
-        Reflect.getter(aweme, "getAuthorUid")?.let { json.put("authorUid", it.toString()) }
-        Reflect.getter(aweme, "getSecAuthorUid")?.let { json.put("authorSecUid", it.toString()) }
-
-        Reflect.getter(aweme, "getStatistics")?.let { stats ->
-            json.put("statistics", parseModelToString(stats))
-        }
-
-        Reflect.getter(aweme, "getVideo")?.let { video ->
-            json.put("video", extractVideo(video))
-        }
-
-        Reflect.field(aweme, "images")?.let { images ->
-            val arr = JSONArray()
-            for (image in images as? List<*> ?: emptyList<Any>()) {
-                image ?: continue
-
-                (Reflect.field(image, "urlList") as? List<*>)?.firstOrNull()?.let { arr.put(it.toString()) }
-            }
-            if (arr.length() > 0) json.put("images", arr)
-        }
-        return json
-    }
-
-    private fun extractVideo(video: Any): JSONObject {
-        val playUrls = JSONArray()
-        val coverUrls = JSONArray()
-        val seenPlay = mutableSetOf<String>()
-        val seenCover = mutableSetOf<String>()
-
-        var current: Class<*>? = video.javaClass
-        while (current != null && current != Any::class.java) {
-            for (field in current.declaredFields) {
-                if (Modifier.isStatic(field.modifiers)) continue
-                val typeName = field.type.name
-                val isPlay = typeName == VIDEO_URL_MODEL
-                val isCover = typeName == URL_MODEL
-                if (!isPlay && !isCover) continue
-
-                field.isAccessible = true
-                val holder = runCatching { field.get(video) }.getOrNull() ?: continue
-                val urls = readUrlList(holder) ?: continue
-                val (target, seen) = if (isPlay) playUrls to seenPlay else coverUrls to seenCover
-                for (url in urls) {
-                    if (url.isNotEmpty() && seen.add(url)) target.put(url)
-                }
-            }
-            current = current.superclass
-        }
-
-        val json = JSONObject()
-        json.put("playUrls", playUrls)
-        json.put("coverUrls", coverUrls)
-        return json
-    }
-
-    private fun readUrlList(target: Any): List<String>? {
-        val value = Reflect.field(target, "urlList") as? List<*> ?: return null
-        return value
-            .mapNotNull { it?.toString() }
-            .filter { it.isNotEmpty() }
-            .takeIf { it.isNotEmpty() }
     }
 
     private fun attachAuthor(json: JSONObject) {
@@ -125,7 +55,7 @@ object VideoBridge {
             val eq = segment.indexOf('=')
             if (eq <= 0) continue
             val key = segment.substring(0, eq).trim()
-            val raw = segment.substring(eq + 1).trim().trim('\'')
+            val raw = segment.substring(eq + 1).trim().removeSurrounding("'")
             if (key.isEmpty() || key.contains('{') || raw.contains('{') || raw == "null") continue
             runCatching {
                 raw.toLongOrNull()?.let { json.put(key, it) } ?: json.put(key, raw)
@@ -133,5 +63,4 @@ object VideoBridge {
         }
         return json
     }
-
 }
