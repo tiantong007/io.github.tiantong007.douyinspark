@@ -60,3 +60,5 @@ __pycache__/
 
 # 构建记录（commit + sha256，随产物重新生成）
 /release/*.build.json
+
+.rules-backup/

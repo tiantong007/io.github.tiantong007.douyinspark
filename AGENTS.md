@@ -81,3 +81,28 @@ python tools/publish.py publish --notes .tmp/release-notes.md
 
 - `origin` → `tiantong007/io.github.tiantong007.douyinspark`：全量代码。
 - `xposed` → `Xposed-Modules-Repo/io.github.tiantong007.douyinspark`：只有 `LICENSE` / `NOTICE` / `README.md` / `SOURCE_URL` / `SUMMARY` 五个文件，由 `tools/sync-mirror.py` 用 orphan 提交重建。
+
+<!-- BEGIN rules:hostapi v1 -->
+## 宿主接口纪律
+
+进程内直调宿主 API 时按此流水线执行，三段缺一不可。
+
+**① 先确认，再写码（禁止猜）**
+宿主类名、方法名、字段名、参数语义、枚举值，一律按顺序取证，不得凭印象或"看起来像"下笔：
+1. 逆向：jadx / DexKit `dumpClass` / 方法注解（`@GET`、`@MethodParameters`）/ 模型 `toString`
+2. 运行时确认：真机调一次，看真实返回
+3. 临时 dump：前两步都拿不到才用，**用完即删**，不留在仓库
+
+确认结果写进决策记录，注明"从哪看到的"。
+
+**② 代码里不出现混淆名**
+混淆标识符（形如 `X.0WA8`、`Y.ALMoreS2125S0100000_35`、单字母类名）不得写进源码、注释、日志文案。定位改用稳定锚点，优先级：
+1. 签名锚点：参数类型列表 + 返回类型（混淆类名会变，签名极少变）
+2. 字符串锚点：接口路径、注解常量
+3. 字面量兜底：必须同时加 `hostVersionCode` 守卫，并在同一行写 `// obfuscated-ok: <为什么只能这样>`
+
+**③ 确认后删掉防御性编程**
+键值已确认就不再兜底：不写候选字段轮询（`a ?: b ?: c`）、不写多类型分支试探、不写白名单、不写"取不到就给默认值"。失败就抛错并带诊断，让问题暴露，不静默降级。
+例外：跨宿主版本必须兼容时用**版本分支**（`if (hostVersionCode >= N)`），不用**挨个试**。
+<!-- END rules:hostapi -->
+

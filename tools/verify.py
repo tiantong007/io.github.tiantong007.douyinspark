@@ -156,11 +156,19 @@ def check_consistency():
                 err(ln[6:].strip())
 
 
+def check_hostapi():
+    p = run([sys.executable, str(ROOT / "tools" / "check_hostapi.py")])
+    if p.returncode != 0:
+        for ln in (p.stdout or "").splitlines():
+            if ln.startswith("FAIL"):
+                err(ln[6:].strip())
+
+
 STAGE_CHECKS = {
     "prebuild": ("formula", "anchors", "bump"),
-    "precommit": ("formula", "anchors", "consistency"),
+    "precommit": ("formula", "anchors", "consistency", "hostapi"),
     "prepush": ("formula", "anchors", "bump"),
-    "ci": ("formula", "anchors", "consistency"),
+    "ci": ("formula", "anchors", "consistency", "hostapi"),
     "release": ("formula", "anchors", "bump", "build"),
 }
 
@@ -197,6 +205,8 @@ def main():
         check_bump(code, args.stage)
     if "consistency" in checks:
         check_consistency()
+    if "hostapi" in checks:
+        check_hostapi()
     if "build" in checks:
         check_build_meta(args.stage)
     check_ps1_encoding()
