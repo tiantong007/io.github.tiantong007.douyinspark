@@ -7,11 +7,13 @@ import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringListArgOrNull
 import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.video.bridge.FeedBridge
 import com.tiantong.spark.tools.features.video.bridge.UserAwemeBridge
 import com.tiantong.spark.tools.features.video.bridge.VideoBridge
 import com.tiantong.spark.tools.features.video.bridge.VideoDeleteBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,10 +40,30 @@ internal fun Server.registerVideoTools() {
         description =
             "读取推荐/信息流当前正在播放的那条作品（不进入详情页）。返回 awemeId、uid、secUid、作者、文案、" +
                 "统计数据、POI 地名/距离等。用法：先停在推荐流某条视频，再调用；" +
-                "供脚本按 awemeId 变化判定新视频、按作者/画像直接过滤",
-    ) { _ ->
+                "withAuthor（可选，默认 false）为 true 时用一次 profile 请求补全作者粉丝/作品/获赞数" +
+                "（信息流自带的 author 是精简对象，计数恒为 0）",
+    ) { request ->
+        val withAuthor = request.arguments.boolArg("withAuthor", false)
         withContext(Dispatchers.IO) {
-            toolCall { FeedBridge.currentJson() }
+            toolCall {
+                val base = FeedBridge.currentJson()
+                if (!withAuthor) {
+                    base
+                } else {
+                    val obj = JSONObject(base)
+                    val author = obj.optJSONObject("author")
+                    val uid = author?.optString("uid").orEmpty()
+                    if (author != null && uid.isNotEmpty()) {
+                        val p = runCatching { JSONObject(ProfileBridge.getUserProfileJson(uid, false)) }.getOrNull()
+                        if (p != null) {
+                            author.put("followerCount", p.optLong("follower_count", author.optLong("followerCount")))
+                            author.put("awemeCount", p.optInt("aweme_count", author.optInt("awemeCount")))
+                            author.put("totalFavorited", p.optLong("total_favorited", author.optLong("totalFavorited")))
+                        }
+                    }
+                    obj.toString()
+                }
+            }
         }
     }
 

@@ -126,7 +126,9 @@ internal fun Server.registerAccountTools() {
         name = "getFollowers",
         description =
             "获取粉丝列表（分页，接口 /aweme/v1/user/follower/list/）。" +
-                "userId 或 secUid 二选一；count（默认20）、offset（默认0）；maxTime（可选，翻页游标，填上一页返回的 maxTime）",
+                "userId 或 secUid 二选一；count（默认20，宿主固定返回 30 条/页）。" +
+                "翻页：把上一页返回的 minTime 当作 maxTime 传入（maxTime 为排他时间上界），直到 hasMore=false。" +
+                "offset 无效（宿主忽略），只用 maxTime 游标",
     ) { request ->
         val userId = request.arguments.stringArg("userId") ?: ""
         val secUid = request.arguments.stringArg("secUid") ?: ""
