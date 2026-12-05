@@ -1,5 +1,5 @@
 {
-  "count": 76,
+  "count": 77,
   "groups": [
     {
       "key": "im",
@@ -88,6 +88,10 @@
         {
           "name": "getAwemeDetail",
           "desc": "解析一个作品（视频/图文笔记）的完整数据：标题、类型、统计数据（播放/点赞/评论/分享/收藏）、发布时间、图集图片、视频地址等。参数 awemeId 为作品 ID；withAuthor（可选，默认 false）是否附带作者资料"
+        },
+        {
+          "name": "getFeedCurrent",
+          "desc": "读取推荐/信息流当前正在播放的那条作品（不进入详情页）。返回 awemeId、uid、secUid、作者、文案、统计数据、POI 地名/距离等。用法：先停在推荐流某条视频，再调用；供脚本按 awemeId 变化判定新视频、按作者/画像直接过滤"
         },
         {
           "name": "getUserAwemes",

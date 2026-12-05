@@ -7,6 +7,7 @@ import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringListArgOrNull
 import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.features.video.bridge.FeedBridge
 import com.tiantong.spark.tools.features.video.bridge.UserAwemeBridge
 import com.tiantong.spark.tools.features.video.bridge.VideoBridge
 import com.tiantong.spark.tools.features.video.bridge.VideoDeleteBridge
@@ -29,6 +30,18 @@ internal fun Server.registerVideoTools() {
 
         withContext(Dispatchers.IO) {
             toolCall { VideoBridge.getVideoDetailJson(awemeId, withAuthor) }
+        }
+    }
+
+    addDouMcpTool(
+        name = "getFeedCurrent",
+        description =
+            "读取推荐/信息流当前正在播放的那条作品（不进入详情页）。返回 awemeId、uid、secUid、作者、文案、" +
+                "统计数据、POI 地名/距离等。用法：先停在推荐流某条视频，再调用；" +
+                "供脚本按 awemeId 变化判定新视频、按作者/画像直接过滤",
+    ) { _ ->
+        withContext(Dispatchers.IO) {
+            toolCall { FeedBridge.currentJson() }
         }
     }
 

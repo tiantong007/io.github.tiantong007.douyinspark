@@ -56,11 +56,46 @@ object ProfileBridge {
             if (full) {
                 ObjectDump.deep(user)
             } else {
-                standardize(ObjectDump.shallow(user)).put("identity_tags", identityTags(user))
+                val tags = identityTags(user)
+                val st = standardize(ObjectDump.shallow(user)).put("identity_tags", tags)
+                ageOf(st, tags)?.let { st.put("age", it) }
+                st
             }
         json.put("ok", true)
         json.put("queriedId", queriedId)
         return json.toString()
+    }
+
+    private fun ageOf(shallow: JSONObject, tags: JSONArray): Int? {
+        for (n in listOf("userAge", "user_age", "age")) {
+            when (val v = shallow.opt(n)) {
+                is Number -> if (v.toInt() > 0) return v.toInt()
+                is String -> v.trim().toIntOrNull()?.takeIf { it > 0 }?.let { return it }
+            }
+        }
+        for (n in listOf("birthday", "birthdayStr")) {
+            val bd = shallow.optString(n)
+            if (bd.isNotBlank()) ageFromBirthday(bd)?.let { return it }
+        }
+        val re = Regex("(\\d{1,2})\\s*岁")
+        for (i in 0 until tags.length()) {
+            re.find(tags.optString(i))?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
+        }
+        return null
+    }
+
+    private fun ageFromBirthday(bd: String): Int? {
+        val m = Regex("(\\d{4})-(\\d{1,2})-(\\d{1,2})").find(bd) ?: return null
+        val y = m.groupValues[1].toIntOrNull() ?: return null
+        val mo = m.groupValues[2].toIntOrNull() ?: return null
+        val d = m.groupValues[3].toIntOrNull() ?: return null
+        if (y <= 1900) return null
+        val cal = java.util.Calendar.getInstance()
+        var age = cal.get(java.util.Calendar.YEAR) - y
+        val curM = cal.get(java.util.Calendar.MONTH) + 1
+        val curD = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        if (curM < mo || (curM == mo && curD < d)) age--
+        return age.takeIf { it in 0..120 }
     }
 
     private fun standardize(shallow: JSONObject): JSONObject {
@@ -108,5 +143,4 @@ object ProfileBridge {
         }
         return out
     }
-
 }

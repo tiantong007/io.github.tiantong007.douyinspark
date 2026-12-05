@@ -33,11 +33,14 @@ object CurrentAwemeBridge {
         return null
     }
 
-    private fun toJson(aweme: Any): String {
+    private fun toJson(aweme: Any): String = summaryOf(aweme).toString()
+
+    fun summaryOf(aweme: Any): JSONObject {
         val out =
             JSONObject()
                 .put("ok", true)
                 .put("aid", Reflect.field(aweme, "aid")?.toString() ?: "")
+                .put("awemeId", (Reflect.field(aweme, "awemeId") ?: Reflect.field(aweme, "aid"))?.toString() ?: "")
                 .put("desc", Reflect.field(aweme, "desc")?.toString() ?: "")
                 .put("createTime", (Reflect.field(aweme, "createTime") as? Number)?.toLong() ?: 0L)
                 .put("userDigg", (Reflect.field(aweme, "userDigg") as? Number)?.toInt() ?: 0)
@@ -54,14 +57,38 @@ object CurrentAwemeBridge {
             )
         }
         (Reflect.field(aweme, "author") as? Any)?.let { u ->
-            out.put(
-                "author",
-                JSONObject()
-                    .put("uid", Reflect.field(u, "uid")?.toString() ?: "")
-                    .put("secUid", Reflect.field(u, "secUid")?.toString() ?: "")
-                    .put("nickname", Reflect.field(u, "nickname")?.toString() ?: ""),
-            )
+            val uid = Reflect.field(u, "uid")?.toString() ?: ""
+            val secUid = Reflect.field(u, "secUid")?.toString() ?: ""
+            val nickname = Reflect.field(u, "nickname")?.toString() ?: ""
+            out.put("author", JSONObject().put("uid", uid).put("secUid", secUid).put("nickname", nickname))
+            out.put("uid", uid)
+            out.put("secUid", secUid)
+            out.put("nickname", nickname)
         }
-        return out.toString()
+        poiJson(aweme)?.let { out.put("poiInfo", it) }
+        return out
+    }
+
+    private fun poiJson(aweme: Any): JSONObject? {
+        val poi = Reflect.field(aweme, "poiInfo") ?: Reflect.field(aweme, "poiStruct") ?: return null
+        fun str(vararg names: String): String {
+            for (n in names) {
+                val v = Reflect.field(poi, n)?.toString()
+                if (!v.isNullOrEmpty()) return v
+            }
+            return ""
+        }
+        val name = str("poiName", "name")
+        val distance = str("distance", "distanceText")
+        val address = str("address")
+        val city = str("city", "cityName")
+        val poiId = str("poiId", "id")
+        if (name.isEmpty() && distance.isEmpty() && address.isEmpty() && city.isEmpty() && poiId.isEmpty()) return null
+        return JSONObject()
+            .put("poiName", name)
+            .put("distance", distance)
+            .put("address", address)
+            .put("city", city)
+            .put("poiId", poiId)
     }
 }
