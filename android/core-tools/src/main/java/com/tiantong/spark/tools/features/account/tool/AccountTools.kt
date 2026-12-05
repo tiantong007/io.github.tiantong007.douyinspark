@@ -92,28 +92,39 @@ internal fun Server.registerAccountTools() {
     addDouMcpTool(
         name = "getFollowing",
         description =
-            "获取粉丝列表（分页）。注意：抖音 FollowerApi.fetchFollowingList 实际请求的是 /aweme/v1/user/follower/list，" +
-                "本工具返回的是「粉丝」，与 getFollowers 等价。userId 或 secUid 二选一；count（默认20）、offset（默认0）；" +
-                "maxTime（可选，翻页游标，填上一页返回的 maxTime）。每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus",
+            "获取关注列表（分页，接口 /aweme/v1/user/following/list/）。" +
+                "userId 或 secUid 二选一；count 宿主固定返回 30 条（末页不足 30）；" +
+                "翻页：把上一页返回的 minTime 当作 maxTime 传入（maxTime 为排他时间上界），直到 hasMore=false。" +
+                "每项返回 uid、secUid、nickname、uniqueId、followStatus、followerStatus（0 未关注 / 2 已关注）",
     ) { request ->
         val userId = request.arguments.stringArg("userId") ?: ""
         val secUid = request.arguments.stringArg("secUid") ?: ""
         val count = request.arguments.intArg("count", 20)
         val offset = request.arguments.intArg("offset", 0)
-        val p5 = request.arguments.intArg("p5", 0)
-        val p6 = request.arguments.intArg("p6", 0)
-        val p7 = request.arguments.intArg("p7", 0)
         val maxTime = request.arguments.stringArg("maxTime")?.toLongOrNull()
             ?: request.arguments.intArg("maxTime", 0).toLong()
+        val minTime = request.arguments.stringArg("minTime")?.toLongOrNull()
+            ?: request.arguments.intArg("minTime", 0).toLong()
+        val filterType = request.arguments.intArg("relationFilterType", 0)
         withContext(Dispatchers.IO) {
-            toolCall { RelationListBridge.listJson(userId, secUid, count, offset, p5, p6, p7, maxTime) }
+            toolCall {
+                RelationListBridge.followingJson(
+                    userId,
+                    secUid,
+                    count,
+                    offset,
+                    maxTime,
+                    minTime,
+                    relationFilterType = filterType,
+                )
+            }
         }
     }
 
     addDouMcpTool(
         name = "getFollowers",
         description =
-            "获取粉丝列表（分页）。与 getFollowing 同一个宿主接口（/aweme/v1/user/follower/list），命名更准确。" +
+            "获取粉丝列表（分页，接口 /aweme/v1/user/follower/list/）。" +
                 "userId 或 secUid 二选一；count（默认20）、offset（默认0）；maxTime（可选，翻页游标，填上一页返回的 maxTime）",
     ) { request ->
         val userId = request.arguments.stringArg("userId") ?: ""
