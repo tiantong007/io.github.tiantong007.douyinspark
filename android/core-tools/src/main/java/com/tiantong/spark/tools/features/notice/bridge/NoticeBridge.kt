@@ -18,6 +18,8 @@ import java.util.concurrent.Future
 
 object NoticeBridge {
     private const val GSON_UTIL = "com.ss.android.ugc.aweme.utils.GsonUtil"
+    private const val SENT_COMMENT_ITEMS_KEY = "comment_list"
+    private const val NOTICE_ITEMS_KEY = "notice_list_v2"
 
     private val GROUP_TYPES =
         mapOf(
@@ -84,7 +86,7 @@ object NoticeBridge {
                 .getOrElse { return JsonOut.err("通知列表响应失败: ${unwrap(it)}") }
                 ?: return JsonOut.err("通知列表响应为空")
 
-        return formatResponse(response, type)
+        return formatResponse(response, type, NOTICE_ITEMS_KEY)
     }
 
     fun getSentCommentsJson(
@@ -106,12 +108,13 @@ object NoticeBridge {
                 .getOrElse { return JsonOut.err("发出的评论响应失败: ${unwrap(it)}") }
                 ?: return JsonOut.err("发出的评论响应为空")
 
-        return formatResponse(response, "sent_comment")
+        return formatResponse(response, "sent_comment", SENT_COMMENT_ITEMS_KEY)
     }
 
     private fun formatResponse(
         response: Any,
         type: String,
+        itemsKey: String,
     ): String {
         val text =
             runCatching { gsonToJson(response) }
@@ -123,7 +126,9 @@ object NoticeBridge {
         val status = root.optInt("status_code", -1)
         if (status != 0) return JsonOut.err("服务端返回错误 status_code=$status ${root.optString("status_msg")}")
 
-        val items = root.optJSONArray("comment_list") ?: root.optJSONArray("notice_list_v2") ?: root.optJSONArray("items") ?: JSONArray()
+        val items =
+            root.optJSONArray(itemsKey)
+                ?: return JsonOut.err("响应缺少数组字段 $itemsKey，实际顶层键：${root.keys().asSequence().joinToString(",")}")
         val out = JSONArray()
         for (i in 0 until items.length()) {
             val item = items.optJSONObject(i) ?: continue
