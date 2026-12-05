@@ -20,11 +20,10 @@
 
 - [**原版 A · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)
 - [**MCP 版 B · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)
-- 打不开 github.io 时用镜像：[**A**](https://raw.githack.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/index.html) ｜ [**B**](https://raw.githack.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/index-b.html)
 
 <p align="center">
-  <a href="https://raw.githack.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="380" alt="状态看板"></a>
-  <a href="https://raw.githack.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-settings.png" width="380" alt="设置页"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="380" alt="状态看板"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-settings.png" width="380" alt="设置页"></a>
 </p>
 
 <p align="center"><sub>左：状态看板 · 右：设置页（点击进入可点的网页原型）</sub></p>
