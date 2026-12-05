@@ -11,6 +11,7 @@ import com.tiantong.spark.tools.core.UiListBridge
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.account.bridge.RelationListBridge
+import com.tiantong.spark.tools.features.account.bridge.VisitorListBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -135,6 +136,25 @@ internal fun Server.registerAccountTools() {
             ?: request.arguments.intArg("maxTime", 0).toLong()
         withContext(Dispatchers.IO) {
             toolCall { RelationListBridge.listJson(userId, secUid, count, offset, maxTime = maxTime) }
+        }
+    }
+
+    addDouMcpTool(
+        name = "getVisitors",
+        description =
+            "获取“谁看过我”的主页访客列表（接口 /aweme/v1/visitor/list/new|history/，无需打开访客页）。" +
+                "只能返回已授权隐私的访客（服务端 filterText 说明）。" +
+                "cursor（可选，默认0，填上一页返回的 nextCursor 翻页）、count（默认20）、" +
+                "history（可选，false=新访客 /new/，true=历史访客 /history/）。" +
+                "每项返回 uid、secUid、nickname、uniqueId、signature、gender、followerCount、awemeCount、" +
+                "followStatus、followerStatus、ipLocation、avatar 等",
+    ) { request ->
+        val cursor = request.arguments.stringArg("cursor")?.toLongOrNull()
+            ?: request.arguments.intArg("cursor", 0).toLong()
+        val count = request.arguments.intArg("count", 20)
+        val history = request.arguments.boolArg("history", false)
+        withContext(Dispatchers.IO) {
+            toolCall { VisitorListBridge.visitorsJson(cursor, count, history) }
         }
     }
 

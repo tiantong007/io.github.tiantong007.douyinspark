@@ -1,5 +1,5 @@
 {
-  "count": 80,
+  "count": 81,
   "groups": [
     {
       "key": "im",
@@ -82,6 +82,10 @@
         {
           "name": "getVisibleList",
           "desc": "读取当前页面列表（粉丝列表、访客列表、信息流等）已加载的全部条目。用法：先在手机上打开目标页面，再调用本工具；返回 items 数组，每项含该实体可读字段（uid、secUid、nickname、remarkName、uniqueId、followStatus、followerStatus、identity_tags 等）。limit 可选，默认 200"
+        },
+        {
+          "name": "getVisitors",
+          "desc": "获取“谁看过我”的主页访客列表（接口 /aweme/v1/visitor/list/new|history/，无需打开访客页）。只能返回已授权隐私的访客（服务端 filterText 说明）。cursor（可选，默认0，填上一页返回的 nextCursor 翻页）、count（默认20）、history（可选，false=新访客 /new/，true=历史访客 /history/）。每项返回 uid、secUid、nickname、uniqueId、signature、gender、followerCount、awemeCount、followStatus、followerStatus、ipLocation、avatar 等"
         },
         {
           "name": "switchAccount",
