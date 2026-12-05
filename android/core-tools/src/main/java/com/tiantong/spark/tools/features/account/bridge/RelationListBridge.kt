@@ -16,9 +16,24 @@ object RelationListBridge {
     private const val FANS_API = "com.ss.android.ugc.aweme.following.api.FollowerApi"
     private const val FANS_FETCH = "fetchFollowingList"
 
-    private const val FOLLOWING_API = "X.0WA8"
-    private const val FOLLOWING_FETCH = "getFollowingList"
     private const val FOLLOWING_PATH = "/aweme/v1/user/following/list/"
+    private const val OBSERVABLE = "io.reactivex.Observable"
+    private val FOLLOWING_PARAMS =
+        arrayOf(
+            "java.lang.String",
+            "java.lang.String",
+            "long",
+            "long",
+            "int",
+            "int",
+            "int",
+            "int",
+            "int",
+            "int",
+            "int",
+            "int",
+            "int",
+        )
 
     fun listJson(
         userId: String,
@@ -126,35 +141,14 @@ object RelationListBridge {
     }
 
     private fun followingMethod(): Method? =
-        runCatching {
-            HostRuntime
-                .hostClass(FOLLOWING_API)
-                .methods
-                .firstOrNull { it.name == FOLLOWING_FETCH }
-        }.getOrNull() ?: DexKitSupport.resolveCached("following_list") { dexKit ->
+        DexKitSupport.resolveCached("following_list") { dexKit ->
             dexKit
-                .findClass {
-                    matcher { usingStrings(listOf(FOLLOWING_PATH), StringMatchType.Equals) }
-                }.findMethod {
+                .findMethod {
                     matcher {
-                        paramTypes(
-                            "java.lang.String",
-                            "java.lang.String",
-                            "long",
-                            "long",
-                            "int",
-                            "int",
-                            "int",
-                            "int",
-                            "int",
-                            "int",
-                            "int",
-                            "int",
-                            "int",
-                        )
-                        returnType = "io.reactivex.Observable"
+                        paramTypes(*FOLLOWING_PARAMS)
+                        returnType(OBSERVABLE, StringMatchType.Equals)
                     }
-                }.firstOrNull()
+                }.singleOrNull()
                 ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
 
