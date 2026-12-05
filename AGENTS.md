@@ -71,11 +71,14 @@ python tools/verify.py --stage precommit
 
 ```bash
 python tools/verify.py --stage release     # 含构建产物与 build.json 的 commit 校验
+git push origin main                        # 先把主干推上去，否则 tag 指向的提交不在 main 上
 git tag {code}-{name} && git push origin {tag}
 python tools/publish.py publish --notes .tmp/release-notes.md
 ```
 
 `build.json` 记录构建时的 HEAD，所以**先提交、再构建、再打 tag**。顺序反了 verify 会报「构建自 xxx，不是当前 HEAD」。
+
+只推 tag 不推 main 会让默认分支停在旧提交——别人 clone main 看到的是旧代码，只有翻到 tag 才是新版。`publish.py` 会校验 tag 的提交已在 `origin/main` 上，缺这步直接报错。
 
 ## 两个远程
 
