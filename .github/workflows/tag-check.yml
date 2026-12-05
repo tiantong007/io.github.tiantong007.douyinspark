@@ -27,8 +27,14 @@ jobs:
         id: v
         run: |
           GRADLE=android/app/build.gradle.kts
-          CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' $GRADLE | head -1)
-          NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' $GRADLE | head -1)
+          # 版本号真源是 sparkCode / sparkName；versionCode/versionName 只是引用它们的变量，
+          # 旧正则按数字/字符串直取会拿到空值（tag 比对必然误判）。两者兼容，优先 spark*。
+          CODE=$(grep -oP '(sparkCode|versionCode)\s*=\s*\K[0-9]+' $GRADLE | head -1 || true)
+          NAME=$(grep -oP '(sparkName|versionName)\s*=\s*"\K[^"]+' $GRADLE | head -1 || true)
+          if [ -z "$CODE" ] || [ -z "$NAME" ]; then
+            echo "::error::无法从 $GRADLE 读取版本号（CODE=$CODE NAME=$NAME）"
+            exit 1
+          fi
           echo "code=$CODE" >> $GITHUB_OUTPUT
           echo "name=$NAME" >> $GITHUB_OUTPUT
           echo "版本：$CODE / $NAME"
