@@ -97,6 +97,14 @@ def require_pushed(tag):
         raise SystemExit(f"tag {tag} 还没推到 origin")
 
 
+def require_main_contains_tag(tag):
+    run(["git", "fetch", "-q", "origin", "main"], check=False)
+    tagc = run(["git", "rev-list", "-n", "1", tag]).stdout.strip()
+    p = run(["git", "merge-base", "--is-ancestor", tagc, "refs/remotes/origin/main"], check=False)
+    if p.returncode != 0:
+        raise SystemExit(f"tag {tag}（{tagc[:7]}）不在 origin/main 上，先 git push origin main")
+
+
 def write_checksums(files):
     lines = [f"{sha256(RELEASE_DIR / f)}  {f}" for f in files]
     out = RELEASE_DIR / CHECKSUMS
@@ -159,6 +167,7 @@ def cmd_publish(args):
     require_clean_tree()
     require_local_tag(tag)
     require_pushed(tag)
+    require_main_contains_tag(tag)
 
     notes = Path(args.notes) if args.notes else ROOT / ".tmp" / "release-notes.md"
     if not notes.is_file():
