@@ -4,6 +4,7 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.boolArgOrNull
 import com.tiantong.spark.tools.core.intArg
+import com.tiantong.spark.tools.core.intArgOrNull
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.toolCall
 import com.tiantong.spark.tools.features.im.bridge.ImToolBridge
@@ -178,14 +179,20 @@ internal fun Server.registerImTools() {
         description =
             "获取当前账号的私信会话列表：会话ID、对方名字/头像/uid、未读数、最后消息、" +
                 "群聊/单聊标记；withSpark（可选，默认 false）为 true 时附带火花/小火人状态" +
-                "（火花天数、状态、是否需续、关系类型）。参数 limit（可选，默认 50）",
+                "（火花天数、状态、是否需续、关系类型）。sparkOnly（可选，默认 false）只返回有火花的会话；" +
+                "sparkState（可选，整数）按火花状态精确过滤：1=今日已续 2=今日未续（火已灰）3=重燃中 -1=未点亮。" +
+                "返回 total（全部会话数）、matched（过滤命中数）、returned（本次返回数）。参数 limit（可选，默认 50）",
     ) { request ->
         val limit = request.arguments.intArg("limit", 50)
         val withSpark = request.arguments.boolArg("withSpark", false)
         val keyword = request.arguments.stringArg("keyword") ?: ""
         val isGroup = request.arguments.boolArgOrNull("isGroup")
+        val sparkOnly = request.arguments.boolArg("sparkOnly", false)
+        val sparkState = request.arguments.intArgOrNull("sparkState")
         withContext(Dispatchers.IO) {
-            toolCall { ImToolBridge.getConversationsJson(limit, withSpark, keyword, isGroup) }
+            toolCall {
+                ImToolBridge.getConversationsJson(limit, withSpark, keyword, isGroup, sparkOnly, sparkState)
+            }
         }
     }
 }

@@ -34,10 +34,10 @@ object PublishReplayBridge {
                 return serverErrorJson(t)
             }
         val httpCode = (Reflect.invoke(response, "code") as? Number)?.toInt()
-        val body = Reflect.invoke(response, "body") ?: return JsonOut.err("发布无响应体（http=$httpCode）")
+        val body = Reflect.invoke(response, "body") ?: return verifyJson(response, httpCode, "发布无响应体")
 
         val statusField = Reflect.field(body, "status_code")
-        if (statusField == null) return JsonOut.err("发布响应缺少 status_code（可能未真正发布）")
+        if (statusField == null) return verifyJson(response, httpCode, "发布响应缺少 status_code")
         val statusCode = (statusField as? Number)?.toInt() ?: -1
         if (statusCode != 0) {
             val message = Reflect.field(body, "status_msg") as? String ?: ""
@@ -63,6 +63,42 @@ object PublishReplayBridge {
         return result.toString()
     }
 
-    private fun serverErrorJson(t: Throwable): String = JsonOut.err("发布失败：${ApiError.describe(t)}")
+    private fun verifyJson(
+        response: Any,
+        httpCode: Int?,
+        reason: String,
+    ): String {
+        val decision = headerOf(response, "x-tt-verify-passport-decision")
+        val out =
+            JSONObject()
+                .put("ok", false)
+                .put("error", if (decision.isNullOrBlank()) reason else "需要二次验证（$decision）")
+        httpCode?.let { out.put("http_code", it) }
+        out.put(
+            "verify",
+            if (decision.isNullOrBlank()) {
+                JSONObject().put("required", false)
+            } else {
+                JSONObject()
+                    .put("required", true)
+                    .put("decision", decision)
+                    .put("manual", true)
+            },
+        )
+        return out.toString()
+    }
+
+    private fun headerOf(response: Any, name: String): String? {
+        val headers = Reflect.invoke(response, "headers") ?: return null
+        return (Reflect.invoke(headers, "get", name) as? String)?.takeIf { it.isNotBlank() }
+    }
+
+    private fun serverErrorJson(t: Throwable): String {
+        val response = Reflect.invoke(t, "response")
+        if (response != null && !headerOf(response, "x-tt-verify-passport-decision").isNullOrBlank()) {
+            return verifyJson(response, null, "发布失败：${ApiError.describe(t)}")
+        }
+        return JsonOut.err("发布失败：${ApiError.describe(t)}")
+    }
 
 }

@@ -30,6 +30,8 @@ object ImToolBridge {
         withSpark: Boolean,
         keyword: String = "",
         isGroup: Boolean? = null,
+        sparkOnly: Boolean = false,
+        sparkState: Int? = null,
     ): String {
         if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
 
@@ -43,27 +45,45 @@ object ImToolBridge {
 
         val ownerUid = currentUid()
         val profileDeadline = System.currentTimeMillis() + PROFILE_BUDGET_MS
+        val wantSpark = withSpark || sparkOnly || sparkState != null
         val result = JSONArray()
+        var matched = 0
         for (conv in conversations) {
             conv ?: continue
-            if (result.length() >= limit) break
 
             if (isGroup != null) {
                 val convIsGroup = conversationIsGroup(conv) ?: continue
                 if (convIsGroup != isGroup) continue
             }
-            runCatching { extractConversation(conv, ownerUid, withSpark, profileDeadline) }
+            runCatching { extractConversation(conv, ownerUid, wantSpark, profileDeadline) }
                 .getOrNull()
                 ?.let { json ->
-                    if (matchesConversation(json, keyword, isGroup)) result.put(json)
+                    if (!matchesConversation(json, keyword, isGroup)) return@let
+                    if (!matchesSpark(json, sparkOnly, sparkState)) return@let
+                    matched++
+                    if (result.length() < limit) result.put(json)
                 }
         }
 
         return JSONObject()
             .put("ok", true)
             .put("total", conversations.size)
+            .put("matched", matched)
+            .put("returned", result.length())
             .put("conversations", result)
             .toString()
+    }
+
+    private fun matchesSpark(
+        json: JSONObject,
+        sparkOnly: Boolean,
+        sparkState: Int?,
+    ): Boolean {
+        if (!sparkOnly && sparkState == null) return true
+        val spark = json.optJSONObject("spark") ?: return false
+        if (sparkOnly && !spark.optBoolean("hasSpark")) return false
+        if (sparkState != null && spark.optInt("state", Int.MIN_VALUE) != sparkState) return false
+        return true
     }
 
     internal fun resolveConversationListModel(): Any? =
