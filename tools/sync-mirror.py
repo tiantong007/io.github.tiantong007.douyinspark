@@ -54,6 +54,7 @@ def mirror_readme() -> str:
     text = text.replace("](release/douyinspark-full.apk)", f"]({MIRROR}/releases)")
     text = text.replace("](docs/ui/preview.png)", f"]({RAW}docs/ui/preview.png)")
     text = re.sub(r"\]\((docs/[^)]+)\)", lambda m: f"]({SOURCE}/blob/main/{m.group(1)})", text)
+    text = re.sub(r'src="(docs/[^"]+)"', lambda m: f'src="{RAW}{m.group(1)}"', text)
 
     left = re.findall(r"\]\((?!https?://|#)[^)]*\)", text)
     stray = [x for x in left if x != "](LICENSE)"]
