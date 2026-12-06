@@ -21,7 +21,7 @@ CATALOG = os.path.join(ROOT, "android", "app", "src", "main", "assets", "tools_c
 OLD_ITEMS = """  const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
 ['settings','gear','设置',0]];"""
 NEW_ITEMS = """  const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
-['tools','server','工具台',TOOLS.reduce(function(a,g){return a+g.t.length;},0)],['debug','graph','调试',0],['settings','gear','设置',0]];"""
+['media','play','媒体明细',0],['tools','server','工具台',TOOLS.reduce(function(a,g){return a+g.t.length;},0)],['debug','graph','调试',0],['settings','gear','设置',0]];"""
 
 OLD_BR = """  if (S.page === 'home') h = home();
   else if (S.page === 'templates') h = templates();
@@ -29,6 +29,7 @@ OLD_BR = """  if (S.page === 'home') h = home();
   else if (S.page === 'docs') h = docsPage();"""
 NEW_BR = """  if (S.page === 'home') h = home();
   else if (S.page === 'templates') h = templates();
+  else if (S.page === 'media') h = mediaPage();
   else if (S.page === 'tools') h = toolsPage();
   else if (S.page === 'debug') h = debugPage();
   else if (S.page === 'settings') h = settings();
@@ -52,6 +53,34 @@ function toolsPage(){
           '</div>';
         }).join('') + '</div>';
     }).join('');
+}
+function mediaPage(){
+  var copyBtn = '<button style="font-size:12px;font-weight:650;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:5px 11px;cursor:pointer;flex:0 0 auto" onclick="toast(\'链接已复制（预览）\')">复制</button>';
+  function vrow(i,url){ return '<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)">'+
+      '<div style="width:24px;height:24px;flex:0 0 24px;border-radius:7px;background:var(--accent-soft);color:var(--accent);font-weight:750;font-size:13px;display:grid;place-items:center">'+i+'</div>'+
+      '<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">视频 '+i+' · mp4</div><div class="hint" style="word-break:break-all;white-space:normal;margin-top:2px">'+url+'</div></div>'+copyBtn+'</div>'; }
+  function coverBox(n){ return '<div style="flex:1;height:92px;border-radius:10px;background:#EDEFF3;display:grid;place-items:center;color:var(--dim);font-size:12px">图'+n+'</div>'; }
+  var chips = ['#校运会','#跳高','#英德中学'].map(function(t){return '<span class="badge info" style="margin:0 6px 6px 0">'+t+'</span>';}).join('') + '<span class="badge">@玉树临风</span>';
+  return '<div class="card"><div style="display:flex;gap:12px">'+
+      '<div style="width:84px;height:112px;flex:0 0 84px;border-radius:12px;background:linear-gradient(135deg,#2B2F3A,#1B1D24);display:grid;place-items:center;color:#fff;font-size:26px">'+IC.play+'</div>'+
+      '<div style="flex:1;min-width:0">'+
+        '<div style="font-size:15px;font-weight:750;line-height:1.35">感受青春。#校运会 #跳高 #英德中学</div>'+
+        '<div class="hint" style="margin-top:6px">@玉树临风</div>'+
+        '<div class="hint">2026-12-06 09:12</div>'+
+        '<div style="display:flex;gap:14px;margin-top:8px;font-size:12.5px;color:var(--ink)"><span>赞 48027</span><span>评 7455</span><span>转 205428</span></div>'+
+      '</div></div></div>'+
+    '<div class="sec"><span class="sublabel">视频地址 · playUrls（2）</span></div>'+
+    '<div class="card" style="padding:2px 14px">'+vrow(1,'https://v99-coldx.douyinvod.com/…/video/tos-cn-ve-15/…mp4')+vrow(2,'https://v99-coldx.douyinvod.com/…/video/tos-cn-ve-15/…mp4')+'</div>'+
+    '<div class="sec"><span class="sublabel">封面 · coverUrls（22 张）</span></div>'+
+    '<div class="card" style="padding:12px 14px"><div style="display:flex;gap:8px">'+coverBox(1)+coverBox(2)+coverBox(3)+coverBox(4)+'</div>'+
+      '<div class="hint" style="margin-top:8px">共 22 张，可复制首图 URL</div></div>'+
+    '<div class="sec"><span class="sublabel">音频 · music</span></div>'+
+    '<div class="card" style="padding:2px 14px"><div style="display:flex;align-items:center;gap:10px;padding:11px 0">'+
+      '<div style="width:24px;height:24px;flex:0 0 24px;border-radius:7px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center">'+IC.play+'</div>'+
+      '<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">原声 · @玉树临风 创作的原声</div><div class="hint">时长 205s · musicId 7708063513574509338</div></div>'+copyBtn+'</div></div>'+
+    '<div class="sec"><span class="sublabel">话题 / @人 · textExtra（4）</span></div>'+
+    '<div class="card" style="padding:12px 14px">'+chips+'</div>'+
+    '<div class="hint" style="margin:10px 4px 0">说明：复制=把 URL 写到剪贴板；下载（视频/音频）为后续可选。仅完成版（B）可用，数据取自 summaryOf 的 video/music/textExtra。</div>';
 }
 function debugPage(){
   return '<div class="card" style="background:linear-gradient(135deg,#12261C,#18251F);border:1px solid rgba(18,184,134,.25)">' +

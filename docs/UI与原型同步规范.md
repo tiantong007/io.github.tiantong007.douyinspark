@@ -8,7 +8,7 @@
 |---|---|---|
 | 颜色 / 圆角 / 字号 | `android/core-spark/src/main/java/com/tiantong/spark/app/ui/v2/theme/Tokens.kt` | `docs/ui/index.html` 顶部 CSS 变量 `:root` |
 | 火花状态与徽章文案 | `docs/ui/状态徽章规则.md` | 原生 `HomeScreen.statusTag()` + 原型 `row()/statusTag` |
-| 工具清单（73 个） | `android/app/src/main/assets/tools_catalog.json`（由 `tools/gen_tools_catalog.py` 从源码生成） | 原生 `ToolsScreen` + 原型 B 的工具台页（`tools/make-self-ui.py` 注入） |
+| 工具清单（81 个） | `android/app/src/main/assets/tools_catalog.json`（由 `tools/gen_tools_catalog.py` 从源码生成） | 原生 `ToolsScreen` + 原型 B 的工具台页（`tools/make-self-ui.py` 注入） |
 | 版本号 | `android/app/build.gradle.kts` | README / manual.md / index.html / index-b.html 的版本行 |
 
 ## 二、Tokens ↔ CSS 对应表
@@ -42,6 +42,9 @@
 | 使用文档 | ✅ | ✅ | `DocsScreen` |
 | **工具台** | ❌ | ✅ | `ToolsScreen`（仅 B 显示） |
 | **调试** | ❌ | ✅ | `DebugScreen`（仅 B 显示） |
+| **媒体明细** | ❌ | ✅ | `MediaScreen`（仅 B 显示） |
+
+> **B 版专属页**（工具台 / 调试 / 媒体明细）：只由 `tools/make-self-ui.py` 注入 `index-b.html`，`index.html`（原版 A）里**不得出现**。新增一个 B 版专属页时，只改生成器三处：`NEW_ITEMS`（导航项）、`NEW_BR`（render 分支）、`EXTRA_TMPL`（页面函数），**不去动 `index.html`**。这样 A 版永远干净、B 版才带这些页。判断依据：该页依赖 MCP 工具/宿主取数（普通用户没有）→ 归 B；只是展示静态信息 → 才进 A。
 
 原生侧开关：`Page.toolsVisible` = manifest `spark.bridge`（full=true / lite=false），在 `SparkActivity.onCreate` 设置，`Page.main` 据此过滤。
 
