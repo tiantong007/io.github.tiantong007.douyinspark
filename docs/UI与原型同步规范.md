@@ -43,8 +43,11 @@
 | **工具台** | ❌ | ✅ | `ToolsScreen`（仅 B 显示） |
 | **调试** | ❌ | ✅ | `DebugScreen`（仅 B 显示） |
 | **媒体明细** | ❌ | ✅ | `MediaScreen`（仅 B 显示） |
+| **数据导出** | ❌ | ✅ | `ExportScreen`（仅 B 显示，待接） |
+| **数据趋势** | ❌ | ✅ | `TrendsScreen`（仅 B 显示，待接） |
+| **批量筛选** | ❌ | ✅ | `FilterScreen`（仅 B 显示，待接） |
 
-> **B 版专属页**（工具台 / 调试 / 媒体明细）：只由 `tools/make-self-ui.py` 注入 `index-b.html`，`index.html`（原版 A）里**不得出现**。新增一个 B 版专属页时，只改生成器三处：`NEW_ITEMS`（导航项）、`NEW_BR`（render 分支）、`EXTRA_TMPL`（页面函数），**不去动 `index.html`**。这样 A 版永远干净、B 版才带这些页。判断依据：该页依赖 MCP 工具/宿主取数（普通用户没有）→ 归 B；只是展示静态信息 → 才进 A。
+> **B 版专属页**（工具台 / 调试 / 媒体明细 / 数据导出 / 数据趋势 / 批量筛选）：只由 `tools/make-self-ui.py` 注入 `index-b.html`，`index.html`（原版 A）里**不得出现**。新增一个 B 版专属页时，只改生成器三处：`NEW_ITEMS`（导航项）、`NEW_BR`（render 分支）、`EXTRA_TMPL`（页面函数），**不去动 `index.html`**。这样 A 版永远干净、B 版才带这些页。判断依据：该页依赖 MCP 工具/宿主取数（普通用户没有）→ 归 B；只是展示静态信息 → 才进 A。
 
 原生侧开关：`Page.toolsVisible` = manifest `spark.bridge`（full=true / lite=false），在 `SparkActivity.onCreate` 设置，`Page.main` 据此过滤。
 

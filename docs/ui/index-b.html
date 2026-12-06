@@ -1168,6 +1168,58 @@ function debugPage(){
     '<div class="script">12:13:04  getConversations   200  42ms' + '\n' +
       '12:13:02  sparkSnapshots     200  11ms</div>';
 }
+function exportPage(){
+  function row(g,name,desc,cnt){
+    return '<div class="iconrow" style="cursor:default">'+
+      '<span class="em" style="background:var(--accent-soft);color:var(--accent)">'+IC[g]+'</span>'+
+      '<div class="who" style="flex:1"><div class="n">'+name+' &nbsp;<span class="tag" style="background:#EEF2F7;color:#5B6068">'+cnt+'</span></div><div class="s">'+desc+'</div></div>'+
+      '<button style="font-size:12px;font-weight:650;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:6px 11px;cursor:pointer">导出 CSV</button>'+
+      '</div>';
+  }
+  return '<div class="card"><h3>'+IC.download+' 数据导出</h3><div class="hint">把抖音里看不到的、或零散的数据整成表格，一键导出 CSV / JSON，可直接拷到电脑。</div></div>'+
+    '<div class="sec"><span class="sublabel">可导出内容（样例数据）</span></div>'+
+    '<div class="card" style="padding:2px 14px">'+
+      row('link','关注名单','我关注的 65 人：昵称 / uid / 是否互关','65')+
+      row('link','粉丝名单','关注我的 139 人：昵称 / uid / 是否互关','139')+
+      row('check','互关名单','互相关注的 64 人（关注且在粉丝）','64')+
+      row('refresh','关系变动','新增关注 / 取关 / 新粉 / 掉粉（按天对比）','4 类')+
+      row('play','我的作品','我发布的 131 条：aid / 文案 / 赞评转','131')+
+      row('book','评论','作品评论：内容 / 作者 / 点赞','按作品')+
+    '</div>'+
+    '<div class="actions"><span class="badge info">CSV</span><span class="badge info">JSON</span><span class="badge">按时间范围</span><span class="badge">可传到电脑</span></div>'+
+    '<div class="hint" style="margin:10px 4px 0">导出为本地文件；是否自动传电脑另议。仅完成版（B）。</div>';
+}
+function trendsPage(){
+  var days=[['12-01',139],['12-02',141],['12-03',null],['12-04',148],['12-05',150],['12-06',153]];
+  var max=160;
+  var bars = days.map(function(d){
+    if(d[1]===null) return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px"><div style="font-size:11px;color:var(--dim)">—</div><div style="width:64%;height:120px;border:1.5px dashed var(--line);border-radius:8px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;color:var(--dim);font-size:10px">缺采</div><div class="hint" style="font-size:10px">'+d[0]+'</div></div>';
+    var hh=Math.round(d[1]/max*120);
+    return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px"><div style="font-size:11px;color:var(--ink);font-weight:600">'+d[1]+'</div><div style="width:64%;height:'+hh+'px;background:var(--accent);border-radius:8px 8px 0 0"></div><div class="hint" style="font-size:10px">'+d[0]+'</div></div>';
+  }).join('');
+  return '<div class="card"><h3>'+IC.graph+' 数据趋势</h3><div class="hint">粉丝 / 关注 / 获赞随时间的变化。缺采的那天明确标「缺采」，不画假跌。</div></div>'+
+    '<div class="segmented" style="margin:10px 0 12px"><span style="flex:1;text-align:center;padding:7px 0;border-radius:9px;background:#fff;font-weight:650;font-size:13px">7 天</span><span style="flex:1;text-align:center;padding:7px 0;color:var(--dim);font-size:13px">30 天</span><span style="flex:1;text-align:center;padding:7px 0;color:var(--dim);font-size:13px">90 天</span></div>'+
+    '<div class="sec"><span class="sublabel">粉丝数（示例）</span></div>'+
+    '<div class="card" style="padding:14px"><div style="display:flex;align-items:flex-end;gap:8px;height:170px">'+bars+'</div></div>'+
+    '<div class="hint" style="margin:10px 4px 0">说明：只有每天采集到快照才有数据点；漏采那天留空并标注，绝不把断档连成下跌。仅完成版（B）。</div>';
+}
+function filterPage(){
+  function cond(label){ return '<span class="badge info" style="margin:0 6px 8px 0;font-size:11.5px">'+label+'</span>'; }
+  function res(name,meta,tag){ return '<div class="row" style="cursor:default"><div style="width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:#EDEFF3;display:grid;place-items:center;color:var(--dim);font-weight:650">'+name.slice(0,1)+'</div><div class="who"><div class="n">'+name+'</div><div class="s">'+meta+'</div></div><span class="tag" style="background:var(--accent-soft);color:var(--accent)">'+tag+'</span></div>'; }
+  return '<div class="card"><h3>'+IC.search+' 批量筛选</h3><div class="hint">按条件从关注 / 粉丝里筛人，用于选人、回访、运营。筛选在本地算，不动账号。</div></div>'+
+    '<div class="sec"><span class="sublabel">筛选条件</span></div>'+
+    '<div class="card" style="padding:12px 14px">'+
+      cond('粉丝 ≥ 500')+cond('已互关')+cond('IP属地 福建')+cond('近7天有新作品')+cond('粉丝 ≥ 1000')+
+      '<div style="margin-top:6px"><span class="badge">＋ 加条件</span></div>'+
+    '</div>'+
+    '<div class="sec"><span class="sublabel">结果 · 命中 12 人</span></div>'+
+    '<div class="card" style="padding:0 14px">'+
+      res('小林同学','粉丝 1.2w · 互关 · 福建','互关')+
+      res('阿哲','粉丝 860 · 福建 · 昨日更新','达标')+
+      res('Momo','粉丝 640 · 互关','互关')+
+    '</div>'+
+    '<div class="actions"><button style="font-size:12px;font-weight:650;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:7px 13px;cursor:pointer">导出命中名单</button><span class="badge">仅本地</span></div>';
+}
 
 function render(){
   $('title').textContent = TITLES[S.page];
@@ -1175,6 +1227,9 @@ function render(){
   if (S.page === 'home') h = home();
   else if (S.page === 'templates') h = templates();
   else if (S.page === 'media') h = mediaPage();
+  else if (S.page === 'export') h = exportPage();
+  else if (S.page === 'trends') h = trendsPage();
+  else if (S.page === 'filter') h = filterPage();
   else if (S.page === 'tools') h = toolsPage();
   else if (S.page === 'debug') h = debugPage();
   else if (S.page === 'settings') h = settings();
@@ -1197,7 +1252,7 @@ window.addEventListener('load', function(){
 
 function renderDrawer(){
   const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
-['media','play','媒体明细',0],['tools','server','工具台',TOOLS.reduce(function(a,g){return a+g.t.length;},0)],['debug','graph','调试',0],['settings','gear','设置',0]];
+['media','play','媒体明细',0],['export','download','数据导出',0],['trends','graph','数据趋势',0],['filter','search','批量筛选',0],['tools','server','工具台',TOOLS.reduce(function(a,g){return a+g.t.length;},0)],['debug','graph','调试',0],['settings','gear','设置',0]];
   $('drawer').innerHTML =
     '<div class="head"><b>抖音续火花cc</b><span>v3.6.5（306005）· 装于 12-02 12:50</span></div>' +
     '<div class="dnav">' + items.map(it =>
