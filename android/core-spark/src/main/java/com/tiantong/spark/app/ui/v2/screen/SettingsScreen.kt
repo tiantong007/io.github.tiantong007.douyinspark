@@ -64,6 +64,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         addRenewCard(root)
         addRulesCard(root)
         addRetryCard(root)
+        addRelationCard(root)
         addFinishCard(root)
 
         root.addView(secHead("数据与工具"))

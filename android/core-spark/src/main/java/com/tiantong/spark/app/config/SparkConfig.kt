@@ -125,6 +125,8 @@ data class SparkConfig(
     val retryPending: Boolean = false,
 
     val retryDay: String = "",
+
+    val relationSnapshotEnabled: Boolean = false,
 ) {
     fun group(id: String?): TemplateGroup? = groups.firstOrNull { it.id == id }
 

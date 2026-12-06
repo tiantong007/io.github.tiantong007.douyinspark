@@ -16,6 +16,7 @@ import com.tiantong.spark.app.ui.v2.comp.settingRow
 import com.tiantong.spark.app.ui.v2.comp.text
 import com.tiantong.spark.app.ui.v2.comp.textAction
 import com.tiantong.spark.app.ui.v2.comp.toggleRow
+import com.tiantong.spark.app.ui.v2.nav.Page
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 
 internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
@@ -327,4 +328,26 @@ internal fun SettingsScreen.addFinishCard(root: LinearLayout) {
                 )
             },
         )
+}
+
+internal fun SettingsScreen.addRelationCard(root: LinearLayout) {
+    val config = shell.state.config
+    root.addView(secHead("关系变化", "每天后台采集一次关注 / 粉丝名单，与本机上一份快照对比，列出新增关注、取关、新粉、掉粉。需完整版（full 包）。"))
+    root.addView(
+        ctx.card(8).apply {
+            addView(
+                ctx.toggleRow("每日关系快照", "开启后每次打开抖音顺便采集一次，当天只采一次", config.relationSnapshotEnabled, emoji = "📊") { on ->
+                    shell.state.update { it.copy(relationSnapshotEnabled = on) }
+                    shell.rebuild()
+                },
+            )
+            addView(ctx.divider())
+            addView(
+                ctx.settingRow(
+                    "", "关系变化", "查看最近一次采集的新增关注 / 取关 / 新粉 / 掉粉", "查看",
+                    emoji = "📊", indent = 16, onClick = { shell.go(Page.RELATION) },
+                ),
+            )
+        },
+    )
 }

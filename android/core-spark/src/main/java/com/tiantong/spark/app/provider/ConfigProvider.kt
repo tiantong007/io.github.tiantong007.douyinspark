@@ -19,6 +19,8 @@ import com.tiantong.spark.app.config.ConfigStore
 import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.config.model.SparkKind
 import com.tiantong.spark.app.config.model.ConversationSnapshot
+import com.tiantong.spark.app.relation.RelationSnapshotCodec
+import com.tiantong.spark.app.relation.RelationSnapshotStore
 
 object ConfigContract {
 
@@ -96,6 +98,10 @@ object ConfigContract {
     const val METHOD_SPARK_CONVERSATION = "sparkConversation"
 
     const val METHOD_SPARK_TRACE = "sparkTrace"
+
+    const val METHOD_PUT_RELATION_SNAPSHOT = "putRelationSnapshot"
+
+    const val METHOD_READ_RELATION_SNAPSHOTS = "readRelationSnapshots"
 
     const val ACTION_WAKE = "com.tiantong.spark.action.WAKE"
 }
@@ -237,6 +243,23 @@ class ConfigProvider : ContentProvider() {
                 Bundle().apply {
                     putBoolean(ConfigContract.KEY_OK, true)
                     putString(ConfigContract.KEY_JSON, sparkTraceJson(config))
+                }
+            }
+
+            ConfigContract.METHOD_PUT_RELATION_SNAPSHOT -> {
+                val json = extras?.getString(ConfigContract.KEY_JSON)
+                val snap = json?.let { RelationSnapshotCodec.decode(it) }
+                if (snap == null) {
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
+                } else {
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, RelationSnapshotStore.save(context, snap)) }
+                }
+            }
+
+            ConfigContract.METHOD_READ_RELATION_SNAPSHOTS -> {
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putString(ConfigContract.KEY_JSON, RelationSnapshotCodec.encodeList(RelationSnapshotStore.load(context)))
                 }
             }
 

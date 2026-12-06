@@ -6,6 +6,11 @@ import io.github.libxposed.api.XposedModule
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
+import com.tiantong.spark.app.config.ConfigClient
+import com.tiantong.spark.app.relation.ProviderRelationBackend
+import com.tiantong.spark.app.relation.RelationCollector
+import com.tiantong.spark.app.relation.RelationSourceRegistry
+import com.tiantong.spark.tools.features.account.bridge.RelationSourceImpl
 import com.tiantong.spark.tools.features.devtool.bridge.ObjectHandles
 import com.tiantong.spark.tools.features.devtool.bridge.WatchBridge
 import java.util.concurrent.ExecutorService
@@ -113,12 +118,44 @@ object ToolsEntry {
             }
 
         HostRuntime.versionCode = versionCode
+        runCatching { RelationSourceImpl.register() }
+            .onFailure { ModLog.e("关系数据源注册失败", it) }
         post {
             runCatching { DexKitSupport.init(apkPath, moduleApkPath, versionCode) }
                 .onFailure { ModLog.e("DexKit 初始化失败", it) }
             runCatching { FeatureWarmup.warmUpIfNeeded() }
                 .onFailure { ModLog.e("适配预热失败", it) }
         }
+        collectRelationSnapshot(appContext)
         McpServerHost.start(ModulePrefs.getPort(appContext))
+    }
+
+    private fun collectRelationSnapshot(context: Context) {
+        if (HostRuntime.processName != context.packageName) return
+        Thread {
+            repeat(8) {
+                val done =
+                    runCatching {
+                        val out =
+                            if (ConfigClient.read(context)?.relationSnapshotEnabled == true) {
+                                RelationCollector.collectIfNeeded(
+                                    RelationSourceRegistry.source,
+                                    ProviderRelationBackend(context),
+                                )
+                            } else {
+                                return@Thread
+                            }
+                        out == null || out.ok
+                    }.getOrElse {
+                        ModLog.w("关系快照采集重试", it)
+                        false
+                    }
+                if (done) return@Thread
+                runCatching { Thread.sleep(15000L) }
+            }
+        }.apply {
+            isDaemon = true
+            name = "dyspark-relation"
+        }.start()
     }
 }
