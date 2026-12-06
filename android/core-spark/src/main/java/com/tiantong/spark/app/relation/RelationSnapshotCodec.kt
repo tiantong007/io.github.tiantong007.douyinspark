@@ -26,6 +26,7 @@ object RelationSnapshotCodec {
         JSONObject().apply {
             put("date", s.date)
             put("complete", s.complete)
+            put("collectedAt", s.collectedAt)
             put("following", users(s.following))
             put("followers", users(s.followers))
         }
@@ -56,6 +57,7 @@ object RelationSnapshotCodec {
             complete = o.optBoolean("complete"),
             following = parseUsers(o.optJSONArray("following")),
             followers = parseUsers(o.optJSONArray("followers")),
+            collectedAt = o.optString("collectedAt"),
         )
     }
 

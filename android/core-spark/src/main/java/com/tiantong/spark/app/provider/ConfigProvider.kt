@@ -103,6 +103,8 @@ object ConfigContract {
 
     const val METHOD_READ_RELATION_SNAPSHOTS = "readRelationSnapshots"
 
+    const val METHOD_CONSUME_RELATION_REQUEST = "consumeRelationRequest"
+
     const val ACTION_WAKE = "com.tiantong.spark.action.WAKE"
 }
 
@@ -260,6 +262,17 @@ class ConfigProvider : ContentProvider() {
                 Bundle().apply {
                     putBoolean(ConfigContract.KEY_OK, true)
                     putString(ConfigContract.KEY_JSON, RelationSnapshotCodec.encodeList(RelationSnapshotStore.load(context)))
+                }
+            }
+
+            ConfigContract.METHOD_CONSUME_RELATION_REQUEST -> {
+                val requested = ConfigStore.load(context).relationCollectRequested
+                if (requested) {
+                    ConfigStore.update(context) { it.copy(relationCollectRequested = false) }
+                }
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putInt(ConfigContract.KEY_WRITTEN, if (requested) 1 else 0)
                 }
             }
 

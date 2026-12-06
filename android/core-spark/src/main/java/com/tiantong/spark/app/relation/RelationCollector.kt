@@ -12,13 +12,15 @@ data class CollectionOutcome(
 
 object RelationCollector {
     private val DATE = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val STAMP = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
     fun collectIfNeeded(
         source: RelationSource?,
         backend: RelationSnapshotBackend,
+        force: Boolean = false,
     ): CollectionOutcome? {
         val today = DATE.format(Date())
-        if (backend.readAll().any { it.date == today && it.complete }) return null
+        if (!force && backend.readAll().any { it.date == today && it.complete }) return null
         return run(source, backend)
     }
 
@@ -40,7 +42,7 @@ object RelationCollector {
         }
 
         val today = DATE.format(Date())
-        val snapshot = RelationSnapshot(today, true, following.users, followers.users)
+        val snapshot = RelationSnapshot(today, true, following.users, followers.users, STAMP.format(Date()))
         val prev = backend.readAll().filter { it.date != today && it.complete }.maxByOrNull { it.date }
 
         if (!backend.write(snapshot)) {

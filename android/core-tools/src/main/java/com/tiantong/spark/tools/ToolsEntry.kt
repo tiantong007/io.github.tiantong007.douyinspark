@@ -30,6 +30,7 @@ object ToolsEntry {
 
     private val installed = AtomicBoolean(false)
     private val attached = AtomicBoolean(false)
+    private val collecting = AtomicBoolean(false)
 
     @Volatile
     private var executor: ExecutorService = newExecutor()
@@ -102,6 +103,36 @@ object ToolsEntry {
             }
             chain.proceed()
         }
+        hookHostResume(m)
+    }
+
+    private var resumeHookInstalled = false
+
+    private fun hookHostResume(m: XposedModule) {
+        if (resumeHookInstalled) return
+        resumeHookInstalled = true
+        runCatching {
+            val onResume = android.app.Activity::class.java.getDeclaredMethod("onResume")
+            m.hook(onResume).intercept { chain ->
+                chain.proceed()
+                appContext?.let { ctx -> onHostResumed(ctx) }
+            }
+        }.onFailure { ModLog.w("工具层：宿主 onResume 钩子安装失败", it) }
+    }
+
+    @Volatile
+    private var lastResumeCheckMs = 0L
+
+    private fun onHostResumed(context: Context) {
+        if (HostRuntime.processName != context.packageName) return
+        val now = System.currentTimeMillis()
+        if (now - lastResumeCheckMs < 3000L) return
+        lastResumeCheckMs = now
+        runCatching {
+            if (ConfigClient.read(context)?.relationCollectRequested == true) {
+                collectRelationSnapshot(context)
+            }
+        }.onFailure { ModLog.w("工具层：前台补采失败", it) }
     }
 
     @Suppress("DEPRECATION")
@@ -132,26 +163,32 @@ object ToolsEntry {
 
     private fun collectRelationSnapshot(context: Context) {
         if (HostRuntime.processName != context.packageName) return
+        if (!collecting.compareAndSet(false, true)) return
         Thread {
-            repeat(8) {
-                val done =
-                    runCatching {
-                        val out =
-                            if (ConfigClient.read(context)?.relationSnapshotEnabled == true) {
-                                RelationCollector.collectIfNeeded(
-                                    RelationSourceRegistry.source,
-                                    ProviderRelationBackend(context),
-                                )
-                            } else {
-                                return@Thread
-                            }
-                        out == null || out.ok
-                    }.getOrElse {
-                        ModLog.w("关系快照采集重试", it)
-                        false
+            try {
+                repeat(8) {
+                    val cfg = runCatching { ConfigClient.read(context) }.getOrNull()
+                    val force = cfg?.relationCollectRequested == true
+                    if (!force && cfg?.relationSnapshotEnabled != true) return@Thread
+                    val out =
+                        runCatching {
+                            RelationCollector.collectIfNeeded(
+                                RelationSourceRegistry.source,
+                                ProviderRelationBackend(context),
+                                force = force,
+                            )
+                        }.getOrElse {
+                            ModLog.w("关系快照采集重试", it)
+                            null
+                        }
+                    if (out == null || out.ok) {
+                        if (force) runCatching { ConfigClient.consumeRelationRequest(context) }
+                        return@Thread
                     }
-                if (done) return@Thread
-                runCatching { Thread.sleep(15000L) }
+                    runCatching { Thread.sleep(15000L) }
+                }
+            } finally {
+                collecting.set(false)
             }
         }.apply {
             isDaemon = true

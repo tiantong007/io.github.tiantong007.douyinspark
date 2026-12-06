@@ -14,6 +14,7 @@ data class RelationSnapshot(
     val complete: Boolean,
     val following: List<RelationUser>,
     val followers: List<RelationUser>,
+    val collectedAt: String = "",
 )
 
 data class RelationDiff(

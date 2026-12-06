@@ -106,6 +106,9 @@ object ConfigClient {
             putString(ConfigContract.KEY_JSON, json)
         }
 
+    fun consumeRelationRequest(context: Context): Boolean =
+        invokeCount(context, ConfigContract.METHOD_CONSUME_RELATION_REQUEST) {} > 0
+
     private inline fun invoke(
         context: Context,
         method: String,

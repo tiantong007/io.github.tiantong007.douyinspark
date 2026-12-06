@@ -46,6 +46,7 @@ object ConfigCodec {
     private const val KEY_RETRY_PENDING = "retryPending"
     private const val KEY_RETRY_DAY = "retryDay"
     private const val KEY_RELATION_SNAPSHOT = "relationSnapshotEnabled"
+    private const val KEY_RELATION_COLLECT_REQUEST = "relationCollectRequested"
     private const val KEY_MACROS = "macros"
     private const val KEY_FUNCTIONS = "functions"
         private const val KEY_SANDBOX = "sandbox"
@@ -210,6 +211,7 @@ object ConfigCodec {
             .put(KEY_RETRY_PENDING, config.retryPending)
             .put(KEY_RETRY_DAY, config.retryDay)
             .put(KEY_RELATION_SNAPSHOT, config.relationSnapshotEnabled)
+            .put(KEY_RELATION_COLLECT_REQUEST, config.relationCollectRequested)
             .toString()
     }
 
@@ -272,6 +274,7 @@ object ConfigCodec {
             retryPending = root.optBoolean(KEY_RETRY_PENDING, false),
             retryDay = root.optString(KEY_RETRY_DAY, ""),
             relationSnapshotEnabled = root.optBoolean(KEY_RELATION_SNAPSHOT, false),
+            relationCollectRequested = root.optBoolean(KEY_RELATION_COLLECT_REQUEST, false),
         )
     }
 
