@@ -348,6 +348,13 @@ internal fun SettingsScreen.addRelationCard(root: LinearLayout) {
                     emoji = "📊", indent = 16, onClick = { shell.go(Page.RELATION) },
                 ),
             )
+            addView(ctx.divider())
+            addView(
+                ctx.settingRow(
+                    "", "媒体明细", "查看/复制当前作品的视频、音频、封面链接，并管理采集记录", "查看",
+                    emoji = "🎬", indent = 16, onClick = { shell.go(Page.MEDIA) },
+                ),
+            )
         },
     )
 }
