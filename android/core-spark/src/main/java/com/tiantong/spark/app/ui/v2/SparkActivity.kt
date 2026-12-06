@@ -40,6 +40,9 @@ import com.tiantong.spark.app.ui.v2.screen.SettingsScreen
 import com.tiantong.spark.app.ui.v2.screen.TemplatesScreen
 import com.tiantong.spark.app.ui.v2.screen.ToolsScreen
 import com.tiantong.spark.app.ui.v2.screen.DebugScreen
+import com.tiantong.spark.app.ui.v2.screen.RelationScreen
+import com.tiantong.spark.app.relation.RelationDiffEngine
+import com.tiantong.spark.app.relation.RelationSnapshotStore
 import com.tiantong.spark.app.ui.v2.sheet.EditorSheet
 import com.tiantong.spark.app.ui.v2.state.AppState
 import com.tiantong.spark.app.ui.v2.theme.Tokens
@@ -348,8 +351,21 @@ class SparkActivity : Activity(), Shell {
     private fun countOf(page: Page): Int = when (page) {
         Page.HOME -> state.pending().size
         Page.TEMPLATES -> state.config.groups.size
+        Page.RELATION -> relationChangeCount()
         else -> 0
     }
+
+    private fun relationChangeCount(): Int =
+        runCatching {
+            val list = RelationSnapshotStore.load(this).filter { it.complete }.sortedBy { it.date }
+            if (list.size < 2) {
+                0
+            } else {
+                val diff = RelationDiffEngine.diff(list[list.size - 1], list[list.size - 2])
+                diff.newFollowing.size + diff.lostFollowing.size +
+                    diff.newFollowers.size + diff.lostFollowers.size
+            }
+        }.getOrDefault(0)
 
     private fun tintSystemBars(color: Int) {
         runCatching {
@@ -428,6 +444,7 @@ class SparkActivity : Activity(), Shell {
         Page.SETTINGS -> SettingsScreen(this)
         Page.TOOLS -> ToolsScreen(this)
         Page.DEBUG -> DebugScreen(this)
+        Page.RELATION -> RelationScreen(this)
         Page.DOCS -> DocsScreen(this)
     }
 

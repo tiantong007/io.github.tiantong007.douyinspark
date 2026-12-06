@@ -88,6 +88,24 @@ object ConfigClient {
             putString(ConfigContract.KEY_JSON, ConfigCodec.encodeSnapshots(snapshots).toString())
         }
 
+    fun readRelationSnapshots(context: Context): String? =
+        try {
+            context.contentResolver
+                .call(ConfigContract.URI, ConfigContract.METHOD_READ_RELATION_SNAPSHOTS, null, null)
+                ?.takeIf { it.getBoolean(ConfigContract.KEY_OK) }
+                ?.getString(ConfigContract.KEY_JSON)
+        } catch (t: Throwable) {
+            null
+        }
+
+    fun putRelationSnapshot(
+        context: Context,
+        json: String,
+    ): Boolean =
+        invoke(context, ConfigContract.METHOD_PUT_RELATION_SNAPSHOT, null) {
+            putString(ConfigContract.KEY_JSON, json)
+        }
+
     private inline fun invoke(
         context: Context,
         method: String,

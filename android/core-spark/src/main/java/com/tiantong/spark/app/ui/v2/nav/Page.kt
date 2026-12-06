@@ -10,6 +10,8 @@ enum class Page(val label: String, val glyph: String) {
     TOOLS("工具台", Tokens.Icon.SERVER),
     DEBUG("调试", Tokens.Icon.GRAPH),
 
+    RELATION("关系变化", Tokens.Icon.LINK),
+
     DOCS("使用文档", Tokens.Icon.BOOK),
     ;
 
