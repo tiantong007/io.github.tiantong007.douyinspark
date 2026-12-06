@@ -35,6 +35,8 @@ object ToolsEntry {
     private val installed = AtomicBoolean(false)
     private val attached = AtomicBoolean(false)
     private val collecting = AtomicBoolean(false)
+    private val SLIM_FIELDS =
+        listOf("aid", "awemeId", "desc", "createTime", "awemeType", "shareUrl", "duration", "author", "statistics", "video", "music", "textExtra", "images")
 
     @Volatile
     private var executor: ExecutorService = newExecutor()
@@ -175,12 +177,16 @@ object ToolsEntry {
         if (runCatching { ConfigClient.read(context)?.mediaCaptureRequested }.getOrNull() != true) return
         Thread {
             runCatching {
-                val raw = com.tiantong.spark.host.aweme.CurrentAwemeBridge.currentAwemeJson()
-                val obj = JSONObject(raw)
-                if (!obj.optBoolean("ok")) return@runCatching
-                val aid = obj.optString("aid")
+                val raw = currentAwemeForCapture()
+                val obj = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                if (obj == null || !obj.optBoolean("ok")) return@runCatching
+                val aid = obj.optString("aid").ifBlank { obj.optString("awemeId") }
                 val desc = obj.optString("desc")
                 val author = obj.optJSONObject("author")?.optString("nickname").orEmpty()
+                val slim = JSONObject()
+                for (k in SLIM_FIELDS) {
+                    if (obj.has(k)) slim.put(k, obj.get(k))
+                }
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
                 val record =
                     JSONObject().apply {
@@ -189,7 +195,7 @@ object ToolsEntry {
                         put("aid", aid)
                         put("desc", desc)
                         put("authorName", author)
-                        put("payload", raw)
+                        put("payload", slim.toString())
                     }
                 if (ConfigClient.putMediaRecord(context, record.toString())) {
                     ConfigClient.consumeMediaRequest(context)
@@ -199,6 +205,13 @@ object ToolsEntry {
             isDaemon = true
             name = "dyspark-media"
         }.start()
+    }
+
+    private fun currentAwemeForCapture(): String? {
+        runCatching { com.tiantong.spark.tools.features.video.bridge.FeedBridge.currentJson() }
+            .getOrNull()
+            ?.let { if (runCatching { JSONObject(it).optBoolean("ok") }.getOrDefault(false)) return it }
+        return com.tiantong.spark.host.aweme.CurrentAwemeBridge.currentAwemeJson()
     }
 
     private fun collectRelationSnapshot(context: Context) {
