@@ -47,6 +47,7 @@ object ConfigCodec {
     private const val KEY_RETRY_DAY = "retryDay"
     private const val KEY_RELATION_SNAPSHOT = "relationSnapshotEnabled"
     private const val KEY_RELATION_COLLECT_REQUEST = "relationCollectRequested"
+    private const val KEY_MEDIA_CAPTURE_REQUEST = "mediaCaptureRequested"
     private const val KEY_MACROS = "macros"
     private const val KEY_FUNCTIONS = "functions"
         private const val KEY_SANDBOX = "sandbox"
@@ -212,6 +213,7 @@ object ConfigCodec {
             .put(KEY_RETRY_DAY, config.retryDay)
             .put(KEY_RELATION_SNAPSHOT, config.relationSnapshotEnabled)
             .put(KEY_RELATION_COLLECT_REQUEST, config.relationCollectRequested)
+            .put(KEY_MEDIA_CAPTURE_REQUEST, config.mediaCaptureRequested)
             .toString()
     }
 
@@ -275,6 +277,7 @@ object ConfigCodec {
             retryDay = root.optString(KEY_RETRY_DAY, ""),
             relationSnapshotEnabled = root.optBoolean(KEY_RELATION_SNAPSHOT, false),
             relationCollectRequested = root.optBoolean(KEY_RELATION_COLLECT_REQUEST, false),
+            mediaCaptureRequested = root.optBoolean(KEY_MEDIA_CAPTURE_REQUEST, false),
         )
     }
 

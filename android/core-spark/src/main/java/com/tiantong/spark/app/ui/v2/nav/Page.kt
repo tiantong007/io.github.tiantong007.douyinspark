@@ -12,6 +12,8 @@ enum class Page(val label: String, val glyph: String) {
 
     RELATION("关系变化", Tokens.Icon.LINK),
 
+    MEDIA("媒体明细", Tokens.Icon.PLAY),
+
     DOCS("使用文档", Tokens.Icon.BOOK),
     ;
 

@@ -21,6 +21,8 @@ import com.tiantong.spark.app.config.model.SparkKind
 import com.tiantong.spark.app.config.model.ConversationSnapshot
 import com.tiantong.spark.app.relation.RelationSnapshotCodec
 import com.tiantong.spark.app.relation.RelationSnapshotStore
+import com.tiantong.spark.app.media.MediaRecordCodec
+import com.tiantong.spark.app.media.MediaRecordStore
 
 object ConfigContract {
 
@@ -104,6 +106,16 @@ object ConfigContract {
     const val METHOD_READ_RELATION_SNAPSHOTS = "readRelationSnapshots"
 
     const val METHOD_CONSUME_RELATION_REQUEST = "consumeRelationRequest"
+
+    const val METHOD_PUT_MEDIA_RECORD = "putMediaRecord"
+
+    const val METHOD_READ_MEDIA_RECORDS = "readMediaRecords"
+
+    const val METHOD_DELETE_MEDIA_RECORD = "deleteMediaRecord"
+
+    const val METHOD_CLEAR_MEDIA_RECORDS = "clearMediaRecords"
+
+    const val METHOD_CONSUME_MEDIA_REQUEST = "consumeMediaRequest"
 
     const val ACTION_WAKE = "com.tiantong.spark.action.WAKE"
 }
@@ -269,6 +281,43 @@ class ConfigProvider : ContentProvider() {
                 val requested = ConfigStore.load(context).relationCollectRequested
                 if (requested) {
                     ConfigStore.update(context) { it.copy(relationCollectRequested = false) }
+                }
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putInt(ConfigContract.KEY_WRITTEN, if (requested) 1 else 0)
+                }
+            }
+
+            ConfigContract.METHOD_PUT_MEDIA_RECORD -> {
+                val json = extras?.getString(ConfigContract.KEY_JSON)
+                val record = json?.let { MediaRecordCodec.decode(it) }
+                if (record == null) {
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
+                } else {
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, MediaRecordStore.add(context, record)) }
+                }
+            }
+
+            ConfigContract.METHOD_READ_MEDIA_RECORDS -> {
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putString(ConfigContract.KEY_JSON, MediaRecordCodec.encodeList(MediaRecordStore.load(context)))
+                }
+            }
+
+            ConfigContract.METHOD_DELETE_MEDIA_RECORD -> {
+                val id = extras?.getString(ConfigContract.KEY_JSON).orEmpty()
+                Bundle().apply { putBoolean(ConfigContract.KEY_OK, id.isNotBlank() && MediaRecordStore.delete(context, id)) }
+            }
+
+            ConfigContract.METHOD_CLEAR_MEDIA_RECORDS -> {
+                Bundle().apply { putBoolean(ConfigContract.KEY_OK, MediaRecordStore.clear(context)) }
+            }
+
+            ConfigContract.METHOD_CONSUME_MEDIA_REQUEST -> {
+                val requested = ConfigStore.load(context).mediaCaptureRequested
+                if (requested) {
+                    ConfigStore.update(context) { it.copy(mediaCaptureRequested = false) }
                 }
                 Bundle().apply {
                     putBoolean(ConfigContract.KEY_OK, true)

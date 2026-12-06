@@ -41,6 +41,8 @@ import com.tiantong.spark.app.ui.v2.screen.TemplatesScreen
 import com.tiantong.spark.app.ui.v2.screen.ToolsScreen
 import com.tiantong.spark.app.ui.v2.screen.DebugScreen
 import com.tiantong.spark.app.ui.v2.screen.RelationScreen
+import com.tiantong.spark.app.ui.v2.screen.MediaScreen
+import com.tiantong.spark.app.media.MediaRecordStore
 import com.tiantong.spark.app.relation.RelationDiffEngine
 import com.tiantong.spark.app.relation.RelationSnapshotStore
 import com.tiantong.spark.app.ui.v2.sheet.EditorSheet
@@ -352,6 +354,7 @@ class SparkActivity : Activity(), Shell {
         Page.HOME -> state.pending().size
         Page.TEMPLATES -> state.config.groups.size
         Page.RELATION -> relationChangeCount()
+        Page.MEDIA -> MediaRecordStore.load(this).size
         else -> 0
     }
 
@@ -445,6 +448,7 @@ class SparkActivity : Activity(), Shell {
         Page.TOOLS -> ToolsScreen(this)
         Page.DEBUG -> DebugScreen(this)
         Page.RELATION -> RelationScreen(this)
+        Page.MEDIA -> MediaScreen(this)
         Page.DOCS -> DocsScreen(this)
     }
 

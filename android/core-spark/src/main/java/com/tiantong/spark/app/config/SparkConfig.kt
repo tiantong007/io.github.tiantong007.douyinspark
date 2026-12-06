@@ -129,6 +129,8 @@ data class SparkConfig(
     val relationSnapshotEnabled: Boolean = false,
 
     val relationCollectRequested: Boolean = false,
+
+    val mediaCaptureRequested: Boolean = false,
 ) {
     fun group(id: String?): TemplateGroup? = groups.firstOrNull { it.id == id }
 

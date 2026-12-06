@@ -17,6 +17,10 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object ToolsEntry {
     @Volatile
@@ -129,8 +133,12 @@ object ToolsEntry {
         if (now - lastResumeCheckMs < 3000L) return
         lastResumeCheckMs = now
         runCatching {
-            if (ConfigClient.read(context)?.relationCollectRequested == true) {
+            val cfg = ConfigClient.read(context)
+            if (cfg?.relationCollectRequested == true) {
                 collectRelationSnapshot(context)
+            }
+            if (cfg?.mediaCaptureRequested == true) {
+                captureMedia(context)
             }
         }.onFailure { ModLog.w("工具层：前台补采失败", it) }
     }
@@ -158,7 +166,39 @@ object ToolsEntry {
                 .onFailure { ModLog.e("适配预热失败", it) }
         }
         collectRelationSnapshot(appContext)
+        captureMedia(appContext)
         McpServerHost.start(ModulePrefs.getPort(appContext))
+    }
+
+    private fun captureMedia(context: Context) {
+        if (HostRuntime.processName != context.packageName) return
+        if (runCatching { ConfigClient.read(context)?.mediaCaptureRequested }.getOrNull() != true) return
+        Thread {
+            runCatching {
+                val raw = com.tiantong.spark.host.aweme.CurrentAwemeBridge.currentAwemeJson()
+                val obj = JSONObject(raw)
+                if (!obj.optBoolean("ok")) return@runCatching
+                val aid = obj.optString("aid")
+                val desc = obj.optString("desc")
+                val author = obj.optJSONObject("author")?.optString("nickname").orEmpty()
+                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+                val record =
+                    JSONObject().apply {
+                        put("id", "$stamp#$aid")
+                        put("capturedAt", stamp)
+                        put("aid", aid)
+                        put("desc", desc)
+                        put("authorName", author)
+                        put("payload", raw)
+                    }
+                if (ConfigClient.putMediaRecord(context, record.toString())) {
+                    ConfigClient.consumeMediaRequest(context)
+                }
+            }.onFailure { ModLog.w("工具层：媒体采集失败", it) }
+        }.apply {
+            isDaemon = true
+            name = "dyspark-media"
+        }.start()
     }
 
     private fun collectRelationSnapshot(context: Context) {

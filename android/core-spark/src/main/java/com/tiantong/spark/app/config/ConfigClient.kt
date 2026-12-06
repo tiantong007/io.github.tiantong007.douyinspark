@@ -109,6 +109,42 @@ object ConfigClient {
     fun consumeRelationRequest(context: Context): Boolean =
         invokeCount(context, ConfigContract.METHOD_CONSUME_RELATION_REQUEST) {} > 0
 
+    fun putMediaRecord(
+        context: Context,
+        json: String,
+    ): Boolean =
+        invoke(context, ConfigContract.METHOD_PUT_MEDIA_RECORD, null) {
+            putString(ConfigContract.KEY_JSON, json)
+        }
+
+    fun readMediaRecords(context: Context): String? =
+        try {
+            context.contentResolver.call(
+                ConfigContract.URI,
+                ConfigContract.METHOD_READ_MEDIA_RECORDS,
+                null,
+                Bundle(),
+            )
+                ?.takeIf { it.getBoolean(ConfigContract.KEY_OK) }
+                ?.getString(ConfigContract.KEY_JSON)
+        } catch (t: Throwable) {
+            null
+        }
+
+    fun deleteMediaRecord(
+        context: Context,
+        id: String,
+    ): Boolean =
+        invoke(context, ConfigContract.METHOD_DELETE_MEDIA_RECORD, null) {
+            putString(ConfigContract.KEY_JSON, id)
+        }
+
+    fun clearMediaRecords(context: Context): Boolean =
+        invoke(context, ConfigContract.METHOD_CLEAR_MEDIA_RECORDS, null) {}
+
+    fun consumeMediaRequest(context: Context): Boolean =
+        invokeCount(context, ConfigContract.METHOD_CONSUME_MEDIA_REQUEST) {} > 0
+
     private inline fun invoke(
         context: Context,
         method: String,
