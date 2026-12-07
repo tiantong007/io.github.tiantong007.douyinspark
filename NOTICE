@@ -34,5 +34,21 @@ v1.5.x 阶段沿用了该项目的整体结构与部分实现；后续的调度�
 注入层已整体重写，其余文件亦按本项目的包名、模块划分与功能需要作出修改。
 上述改动之处以「重写」与「改编」分别标注于对应提交说明中。
 
-其余代码（模板 / Rhino、config/*、ui/*、script/* 等）为本项目原创，
-除非该文件头另有说明。
+以下 14 个文件在 v1.5.x 阶段改编自上述 SparkFlame 项目，并非本项目原创
+（相对 android/core-spark/src/main/java/）：
+  - com/tiantong/spark/app/script/SparkScriptEngine.kt
+  - com/tiantong/spark/host/im/ImBridge.kt
+  - com/tiantong/spark/app/ui/common/Markdown.kt
+  - com/tiantong/spark/app/script/PreviewData.kt
+  - com/tiantong/spark/app/config/ConfigClient.kt
+  - com/tiantong/spark/app/ui/common/AvatarLoader.kt
+  - com/tiantong/spark/app/config/ConfigStore.kt
+  - com/tiantong/spark/core/ApkFingerprint.kt
+  - com/tiantong/spark/host/im/AvatarCache.kt
+  - com/tiantong/spark/core/ContentFingerprint.kt
+  - com/tiantong/spark/app/config/BuiltinTemplates.kt
+  - com/tiantong/spark/app/script/TemplateVarPrelude.kt
+  - com/tiantong/spark/host/account/AccountBridge.kt
+  - com/tiantong/spark/app/provider/WakeReceiver.kt
+上述文件已重写部分逻辑并按本项目的包名、模块划分与功能需要调整，仍按 Apache License 2.0 分发。
+除上述 14 个文件与 doumcp 改编文件外，其余代码（模板 / Rhino 等）为本项目原创，除非该文件头另有说明。
