@@ -107,6 +107,9 @@ object DailyAlarm {
         val preloadAllowed = mode != "root"
         if (rootAllowed) {
             if (RootShell.hasRoot()) {
+                if (RootShell.foregroundPackage() != DOUYIN_PACKAGE) {
+                    runCatching { stopDouyin() }.onFailure { ModLog.w("冷启动前停止抖音失败：$it") }
+                }
                 RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let { return it }
                 lastLaunchError = "root 启动失败（抖音未安装或被系统拦截）"
             } else {

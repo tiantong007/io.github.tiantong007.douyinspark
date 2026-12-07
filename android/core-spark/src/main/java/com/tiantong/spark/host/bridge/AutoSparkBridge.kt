@@ -126,6 +126,8 @@ fun startDayWatcher(application: android.app.Application) {
     )
 }
 
+private var lastSnapshotFailMs = 0L
+
 private fun rescheduleWatcher() {
     val context = watcherContext ?: return
     watcherHandler.removeCallbacksAndMessages(null)
@@ -145,9 +147,10 @@ private fun watcherDelayMs(): Long {
     val lateWindow = 23 * 60 + 58
     val eveningStart = 23 * 60 + 30
     val earlyWindow = 5
+    val failedRecently = System.currentTimeMillis() - lastSnapshotFailMs < 5 * 60_000L
     return when {
 
-        minutes >= lateWindow || minutes < earlyWindow -> 5_000L
+        minutes >= lateWindow || minutes < earlyWindow -> if (failedRecently) 60_000L else 5_000L
 
         minutes >= eveningStart -> 60_000L
 
@@ -161,7 +164,7 @@ private fun autoRunIfDayChanged(context: Context) {
     if (!autoRunning.compareAndSet(false, true)) return
     try {
 
-        pushSnapshotToModule(context)
+        if (!pushSnapshotToModule(context)) lastSnapshotFailMs = System.currentTimeMillis()
         val summary = runRenew(context, respectEnabled = true)
         if (summary.optBoolean("ok")) {
             markRunDay(context, today)

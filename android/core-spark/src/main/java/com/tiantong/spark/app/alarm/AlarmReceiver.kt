@@ -8,6 +8,9 @@ import android.os.PowerManager
 import android.util.Log
 import com.tiantong.spark.app.config.ConfigStore
 import com.tiantong.spark.app.config.SparkConfig
+import com.tiantong.spark.app.config.ConfigClient
+import com.tiantong.spark.app.provider.ConfigContract
+import com.tiantong.spark.core.DouToastHelper
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -51,13 +54,21 @@ class AlarmReceiver : BroadcastReceiver() {
             if (config.muteDuringRun) VolumeGuard.restore(app)
             return
         }
+        nudgeHostAutoRun(app)
         watchAndClose(app, baseline, config, prevPkg, wasAwake, budgetMs)
+    }
+
+    private fun nudgeHostAutoRun(app: Context) {
+        runCatching {
+            app.sendBroadcast(Intent(ConfigContract.ACTION_AUTO_RUN).setPackage(DOUYIN))
+        }.onFailure { Log.w(TAG, "发送 AUTO_RUN 失败", it) }
     }
 
     private fun estimateBudgetMs(config: SparkConfig): Long {
         val candidates = config.snapshots.count { !it.isHidden && config.needsRenewal(it) }
             .coerceAtLeast(1)
-        return (candidates * PER_CONVERSATION_MS + STARTUP_ALLOWANCE_MS)
+        val total = config.snapshots.count { !it.isHidden }.coerceAtLeast(candidates)
+        return (total * PER_CONVERSATION_MS + STARTUP_ALLOWANCE_MS)
             .coerceIn(MIN_BUDGET_MS, MAX_BUDGET_MS)
     }
 
@@ -87,6 +98,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 var finished = false
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(POLL_INTERVAL_MS)
+                    nudgeHostAutoRun(app)
 
                     if (RootShell.modifiedAt(DAY_FILE) > baseline) {
                         Thread.sleep(SETTLE_MS)
@@ -96,6 +108,10 @@ class AlarmReceiver : BroadcastReceiver() {
                 }
                 if (!finished) {
                     Log.i(TAG, "等了 ${budgetMs / 1000} 秒没等到新一轮记账，仍然收尾")
+                    runCatching {
+                        ConfigClient.note(app, "闹钟：等了 ${budgetMs / 1000} 秒没等到记账（IM 可能未就绪）", System.currentTimeMillis())
+                    }
+                    DouToastHelper.show(app, "今天没续上：等了 ${budgetMs / 1000} 秒")
                 }
                 finishRun(app, config, prevPkg, wasAwake)
             },
