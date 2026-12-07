@@ -69,6 +69,7 @@ internal fun markRunDay(
     day: String,
 ) {
     runCatching { lastRunFile(context).writeText(day) }
+    runCatching { ConfigClient.markRunDay(context, day) }
 }
 
 internal fun shouldCheckNow(context: Context): Boolean {

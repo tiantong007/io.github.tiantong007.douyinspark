@@ -48,6 +48,8 @@ object ConfigCodec {
     private const val KEY_RELATION_SNAPSHOT = "relationSnapshotEnabled"
     private const val KEY_RELATION_COLLECT_REQUEST = "relationCollectRequested"
     private const val KEY_MEDIA_CAPTURE_REQUEST = "mediaCaptureRequested"
+    private const val KEY_LAST_AUTO_DAY = "lastAutoDay"
+    private const val KEY_LAST_AUTO_RUN_AT = "lastAutoRunAt"
     private const val KEY_MACROS = "macros"
     private const val KEY_FUNCTIONS = "functions"
         private const val KEY_SANDBOX = "sandbox"
@@ -214,6 +216,8 @@ object ConfigCodec {
             .put(KEY_RELATION_SNAPSHOT, config.relationSnapshotEnabled)
             .put(KEY_RELATION_COLLECT_REQUEST, config.relationCollectRequested)
             .put(KEY_MEDIA_CAPTURE_REQUEST, config.mediaCaptureRequested)
+            .put(KEY_LAST_AUTO_DAY, config.lastAutoDay)
+            .put(KEY_LAST_AUTO_RUN_AT, config.lastAutoRunAt)
             .toString()
     }
 
@@ -278,6 +282,8 @@ object ConfigCodec {
             relationSnapshotEnabled = root.optBoolean(KEY_RELATION_SNAPSHOT, false),
             relationCollectRequested = root.optBoolean(KEY_RELATION_COLLECT_REQUEST, false),
             mediaCaptureRequested = root.optBoolean(KEY_MEDIA_CAPTURE_REQUEST, false),
+            lastAutoDay = root.optString(KEY_LAST_AUTO_DAY, ""),
+            lastAutoRunAt = root.optLong(KEY_LAST_AUTO_RUN_AT, 0L),
         )
     }
 

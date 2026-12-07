@@ -47,6 +47,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val budgetMs = estimateBudgetMs(config)
         holdProcess(app, budgetMs)
         val baseline = RootShell.modifiedAt(DAY_FILE)
+        val startAt = System.currentTimeMillis()
         val method = DailyAlarm.launchDouyin(app)
         WakeLog.record(app, method, DailyAlarm.lastLaunchError.orEmpty())
         Log.i(TAG, "闹钟触发(isRetry=$isRetry)：拉起抖音 $method，基线 mtime=$baseline")
@@ -55,7 +56,7 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         nudgeHostAutoRun(app)
-        watchAndClose(app, baseline, config, prevPkg, wasAwake, budgetMs)
+        watchAndClose(app, baseline, startAt, config, prevPkg, wasAwake, budgetMs)
     }
 
     private fun nudgeHostAutoRun(app: Context) {
@@ -87,6 +88,7 @@ class AlarmReceiver : BroadcastReceiver() {
     private fun watchAndClose(
         app: Context,
         baseline: Long,
+        startAt: Long,
         config: SparkConfig,
         prevPkg: String?,
         wasAwake: Boolean,
@@ -96,11 +98,21 @@ class AlarmReceiver : BroadcastReceiver() {
             {
                 val deadline = System.currentTimeMillis() + budgetMs
                 var finished = false
+                var escalated = false
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(POLL_INTERVAL_MS)
                     nudgeHostAutoRun(app)
 
-                    if (RootShell.modifiedAt(DAY_FILE) > baseline) {
+                    if (!escalated && System.currentTimeMillis() > deadline - budgetMs + ESCALATE_MS) {
+                        escalated = true
+                        val cold = DailyAlarm.coldLaunch()
+                        Log.i(TAG, "静默拉起未生效，升级为冷启动：$cold")
+                        ConfigClient.note(app, "闹钟：静默拉起未生效，已升级冷启动（$cold）", System.currentTimeMillis())
+                        nudgeHostAutoRun(app)
+                    }
+
+                    val ranAt = runCatching { ConfigClient.read(app)?.lastAutoRunAt }.getOrNull() ?: 0L
+                    if (ranAt >= startAt || RootShell.modifiedAt(DAY_FILE) > baseline) {
                         Thread.sleep(SETTLE_MS)
                         finished = true
                         break
@@ -152,6 +164,8 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     private companion object {
+        const val ESCALATE_MS = 120_000L
+
         const val TAG = "SparkAlarm"
         const val DOUYIN = "com.ss.android.ugc.aweme"
         val DAY_FILE = RootShell.HOST_FILES_DIR + "/spark_last_auto_day"

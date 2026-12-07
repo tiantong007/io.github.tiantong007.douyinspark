@@ -107,6 +107,7 @@ object DailyAlarm {
         val preloadAllowed = mode != "root"
         if (rootAllowed) {
             if (RootShell.hasRoot()) {
+                if (tryPreload(context)) return LaunchMethod.PRELOAD
                 if (RootShell.foregroundPackage() != DOUYIN_PACKAGE) {
                     runCatching { stopDouyin() }.onFailure { ModLog.w("冷启动前停止抖音失败：$it") }
                 }
@@ -145,6 +146,14 @@ object DailyAlarm {
     }
 
     fun stopDouyin(): Boolean = RootShell.amKill(DOUYIN_PACKAGE)
+
+    fun coldLaunch(): LaunchMethod {
+        if (!RootShell.hasRoot()) return LaunchMethod.FAILED
+        if (RootShell.foregroundPackage() != DOUYIN_PACKAGE) {
+            runCatching { stopDouyin() }.onFailure { ModLog.w("升级冷启动前停止抖音失败：$it") }
+        }
+        return RootShell.monkeyLaunch(DOUYIN_PACKAGE) ?: LaunchMethod.FAILED
+    }
 
     enum class LaunchMethod {
         PRELOAD,

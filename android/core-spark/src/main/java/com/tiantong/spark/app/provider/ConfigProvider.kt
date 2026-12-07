@@ -117,6 +117,8 @@ object ConfigContract {
 
     const val METHOD_CONSUME_MEDIA_REQUEST = "consumeMediaRequest"
 
+    const val METHOD_MARK_RUN_DAY = "markRunDay"
+
     const val ACTION_WAKE = "com.tiantong.spark.action.WAKE"
 }
 
@@ -323,6 +325,15 @@ class ConfigProvider : ContentProvider() {
                     putBoolean(ConfigContract.KEY_OK, true)
                     putInt(ConfigContract.KEY_WRITTEN, if (requested) 1 else 0)
                 }
+            }
+
+            ConfigContract.METHOD_MARK_RUN_DAY -> {
+                val day = (extras?.getString(ConfigContract.KEY_JSON) ?: arg).orEmpty()
+                val at = extras?.getLong(ConfigContract.KEY_TIME) ?: System.currentTimeMillis()
+                val ok = day.isNotBlank() && runCatching {
+                    ConfigStore.update(context) { it.copy(lastAutoDay = day, lastAutoRunAt = at) }
+                }.isSuccess
+                Bundle().apply { putBoolean(ConfigContract.KEY_OK, ok) }
             }
 
             else -> Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }

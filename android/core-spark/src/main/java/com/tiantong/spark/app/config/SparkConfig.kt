@@ -131,6 +131,8 @@ data class SparkConfig(
     val relationCollectRequested: Boolean = false,
 
     val mediaCaptureRequested: Boolean = false,
+    val lastAutoDay: String = "",
+    val lastAutoRunAt: Long = 0L,
 ) {
     fun group(id: String?): TemplateGroup? = groups.firstOrNull { it.id == id }
 

@@ -145,6 +145,15 @@ object ConfigClient {
     fun consumeMediaRequest(context: Context): Boolean =
         invokeCount(context, ConfigContract.METHOD_CONSUME_MEDIA_REQUEST) {} > 0
 
+    fun markRunDay(
+        context: Context,
+        day: String,
+    ): Boolean =
+        invoke(context, ConfigContract.METHOD_MARK_RUN_DAY, null) {
+            putString(ConfigContract.KEY_JSON, day)
+            putLong(ConfigContract.KEY_TIME, System.currentTimeMillis())
+        }
+
     private inline fun invoke(
         context: Context,
         method: String,
