@@ -5,6 +5,7 @@ import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 object CurrentAwemeBridge {
     private const val CENTER = "com.ss.android.ugc.aweme.detail.arch.DetailFeedSingletonCenter"
@@ -92,6 +93,16 @@ object CurrentAwemeBridge {
         return if (out.length() > 0) out else null
     }
 
+    private fun parseDistanceMeters(raw: String): Int? {
+        val s = raw.trim().lowercase()
+        if (s.isEmpty()) return null
+        val m = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(km|公里|千米|m|米)?").find(s) ?: return null
+        val value = m.groupValues[1].toDoubleOrNull() ?: return null
+        val km = m.groupValues[2] in setOf("km", "公里", "千米")
+        val meters = if (km) value * 1000.0 else value
+        return meters.roundToInt().takeIf { it >= 0 }
+    }
+
     private fun poiOf(aweme: Any): JSONObject? {
         val poi =
             Reflect.field(aweme, "poiStruct")
@@ -120,6 +131,7 @@ object CurrentAwemeBridge {
             put("poiName", name)
             put("poiId", poiId)
             put("distance", distance)
+            parseDistanceMeters(distance)?.let { put("distanceMeters", it) }
             put("city", city)
             if (area.isNotEmpty()) put("area", area)
             put("address", address)
