@@ -109,8 +109,13 @@ fun installRefreshReceiver(context: Context) {
                     }
 
                     ConfigContract.ACTION_SEND_NOW -> {
-                        val targets = intent.getStringArrayListExtra(ConfigContract.EXTRA_TARGETS).orEmpty()
-                        Thread({ sendNowAndNotify(context, targets) }, "spark-send").apply { isDaemon = true }.start()
+                        val targets = intent.getStringArrayListExtra(ConfigContract.EXTRA_TARGETS)
+                            ?: intent.getStringArrayExtra(ConfigContract.EXTRA_TARGETS)?.toList()
+                        if (targets.isNullOrEmpty()) {
+                            HostTrace.add(context, "手动发送被拒：未指定目标（避免误触发全量）")
+                        } else {
+                            Thread({ sendNowAndNotify(context, targets) }, "spark-send").apply { isDaemon = true }.start()
+                        }
                     }
 
                     ConfigContract.ACTION_AUTO_RUN -> {
