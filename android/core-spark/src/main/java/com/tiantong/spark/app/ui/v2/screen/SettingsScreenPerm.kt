@@ -81,12 +81,11 @@ internal fun SettingsScreen.testWake() {
             }
             val extra = DailyAlarm.lastLaunchError.orEmpty()
             WakeLog.record(
-                ctx, method,
-                when {
-                    method == DailyAlarm.LaunchMethod.FAILED -> "手动测试：" + extra.ifBlank { "未知原因" }
-                    extra.isBlank() -> "手动测试"
-                    else -> "手动测试；" + extra
-                },
+                ctx,
+                method = method,
+                trigger = "手动测试",
+                path = DailyAlarm.lastLaunchPath,
+                detail = extra,
             )
             shell.activity.runOnUiThread { ctx.tip(text, true) }
         }.start()

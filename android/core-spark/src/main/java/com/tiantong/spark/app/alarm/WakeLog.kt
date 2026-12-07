@@ -8,20 +8,47 @@ object WakeLog {
     private const val MAX = 200
     private const val SEP = "|"
 
-    data class Entry(val at: Long, val method: DailyAlarm.LaunchMethod, val detail: String = "")
+    data class Entry(
+        val at: Long,
+        val method: DailyAlarm.LaunchMethod,
+        val trigger: String = "",
+        val path: String = "",
+        val detail: String = "",
+        val outcome: String = "",
+    )
 
     fun record(
         context: Context,
+        at: Long = System.currentTimeMillis(),
         method: DailyAlarm.LaunchMethod,
+        trigger: String,
+        path: String = "",
         detail: String = "",
     ) {
         runCatching {
             ConfigStore.update(context) { c ->
-                val clean = detail.replace("|", "/").replace("\n", " ").take(300)
-                val line = System.currentTimeMillis().toString() + SEP + method.name +
-                    if (clean.isBlank()) "" else SEP + clean
+                val line = at.toString() + SEP + method.name + SEP + clean(trigger) + SEP +
+                    clean(path) + SEP + clean(detail) + SEP
                 val lines = (c.wakeLog.split('\n').filter { it.isNotBlank() } + line).takeLast(MAX)
                 c.copy(wakeLog = lines.joinToString("\n"))
+            }
+        }
+    }
+
+    fun finish(context: Context, at: Long, outcome: String) {
+        runCatching {
+            ConfigStore.update(context) { c ->
+                val lines = c.wakeLog.split('\n').filter { it.isNotBlank() }
+                val hit = lines.indexOfLast { it.split(SEP).firstOrNull() == at.toString() }
+                if (hit < 0) {
+                    c
+                } else {
+                    val parts = lines[hit].split(SEP)
+                    val rebuilt = (parts + List(6 - parts.size) { "" }).take(6).toMutableList()
+                    rebuilt[5] = clean(outcome)
+                    val next = lines.toMutableList().also { it[hit] = rebuilt.joinToString(SEP) }
+                    c.copy(wakeLog = next.joinToString("\n"))
+                }
             }
         }
     }
@@ -32,6 +59,12 @@ object WakeLog {
             val at = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val name = parts.getOrNull(1) ?: return@mapNotNull null
             val method = DailyAlarm.LaunchMethod.values().firstOrNull { it.name == name } ?: return@mapNotNull null
-            Entry(at, method, parts.getOrNull(2).orEmpty())
+            if (parts.size >= 6) {
+                Entry(at, method, parts[2], parts[3], parts[4], parts[5])
+            } else {
+                Entry(at, method, "", "", parts.getOrNull(2).orEmpty(), "")
+            }
         }
+
+    private fun clean(raw: String): String = raw.replace(SEP, "/").replace("\n", " ").take(120)
 }

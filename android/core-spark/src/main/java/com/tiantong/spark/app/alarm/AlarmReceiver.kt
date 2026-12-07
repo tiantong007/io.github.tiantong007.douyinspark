@@ -49,9 +49,17 @@ class AlarmReceiver : BroadcastReceiver() {
         val baseline = RootShell.modifiedAt(DAY_FILE)
         val startAt = System.currentTimeMillis()
         val method = DailyAlarm.launchDouyin(app)
-        WakeLog.record(app, method, DailyAlarm.lastLaunchError.orEmpty())
-        Log.i(TAG, "闹钟触发(isRetry=$isRetry)：拉起抖音 $method，基线 mtime=$baseline")
+        WakeLog.record(
+            app,
+            at = startAt,
+            method = method,
+            trigger = if (isRetry) "重试闹钟" else "定时闹钟",
+            path = DailyAlarm.lastLaunchPath,
+            detail = DailyAlarm.lastLaunchError.orEmpty(),
+        )
+        Log.i(TAG, "闹钟触发(isRetry=$isRetry)：拉起抖音 $method（${DailyAlarm.lastLaunchPath}），基线 mtime=$baseline")
         if (method == DailyAlarm.LaunchMethod.FAILED) {
+            WakeLog.finish(app, startAt, "启动失败，未进入等待")
             if (config.muteDuringRun) VolumeGuard.restore(app)
             return
         }
@@ -106,8 +114,15 @@ class AlarmReceiver : BroadcastReceiver() {
                     if (!escalated && System.currentTimeMillis() > deadline - budgetMs + ESCALATE_MS) {
                         escalated = true
                         val cold = DailyAlarm.coldLaunch()
-                        Log.i(TAG, "静默拉起未生效，升级为冷启动：$cold")
+                        Log.i(TAG, "静默拉起未生效，升级为冷启动：$cold（${DailyAlarm.lastLaunchPath}）")
                         ConfigClient.note(app, "闹钟：静默拉起未生效，已升级冷启动（$cold）", System.currentTimeMillis())
+                        WakeLog.record(
+                            app,
+                            method = cold,
+                            trigger = "静默超时升级",
+                            path = DailyAlarm.lastLaunchPath,
+                            detail = "预载 120 秒未记账，改为冷启动",
+                        )
                         nudgeHostAutoRun(app)
                     }
 
@@ -115,11 +130,14 @@ class AlarmReceiver : BroadcastReceiver() {
                     if (ranAt >= startAt || RootShell.modifiedAt(DAY_FILE) > baseline) {
                         Thread.sleep(SETTLE_MS)
                         finished = true
+                        val used = (System.currentTimeMillis() - startAt) / 1000
+                        WakeLog.finish(app, startAt, "完成：${used} 秒内记账" + if (escalated) "（含升级冷启动）" else "")
                         break
                     }
                 }
                 if (!finished) {
                     Log.i(TAG, "等了 ${budgetMs / 1000} 秒没等到新一轮记账，仍然收尾")
+                    WakeLog.finish(app, startAt, "超时：等了 ${budgetMs / 1000} 秒没记账" + if (escalated) "（已升级冷启动）" else "")
                     runCatching {
                         ConfigClient.note(app, "闹钟：等了 ${budgetMs / 1000} 秒没等到记账（IM 可能未就绪）", System.currentTimeMillis())
                     }

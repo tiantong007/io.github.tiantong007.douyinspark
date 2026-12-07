@@ -92,6 +92,7 @@ object DailyAlarm {
 
     @Volatile
     var lastLaunchError: String? = null
+    var lastLaunchPath: String = ""
         private set
 
     @Volatile
@@ -99,6 +100,7 @@ object DailyAlarm {
 
     fun launchDouyin(context: Context): LaunchMethod {
         lastLaunchError = null
+        lastLaunchPath = ""
         val mode =
             runCatching { ConfigStore.load(context).launchMode }
                 .onFailure { ModLog.w("读取 launchMode 失败，按 auto 处理：$it") }
@@ -107,19 +109,33 @@ object DailyAlarm {
         val preloadAllowed = mode != "root"
         if (rootAllowed) {
             if (RootShell.hasRoot()) {
-                if (tryPreload(context)) return LaunchMethod.PRELOAD
-                if (RootShell.foregroundPackage() != DOUYIN_PACKAGE) {
+                if (tryPreload(context)) {
+                    lastLaunchPath = "root·provider 静默预载（不拉界面）"
+                    return LaunchMethod.PRELOAD
+                }
+                val wasForeground = RootShell.foregroundPackage() == DOUYIN_PACKAGE
+                if (!wasForeground) {
                     runCatching { stopDouyin() }.onFailure { ModLog.w("冷启动前停止抖音失败：$it") }
                 }
-                RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let { return it }
+                RootShell.monkeyLaunch(DOUYIN_PACKAGE)?.let {
+                    lastLaunchPath = "root·monkey 冷启动（拉界面" + (if (wasForeground) "，未杀进程" else "，先杀旧进程") + "）"
+                    return it
+                }
                 lastLaunchError = "root 启动失败（抖音未安装或被系统拦截）"
             } else {
                 lastLaunchError = "root 未授权"
             }
-            if (!preloadAllowed) return LaunchMethod.FAILED
+            if (!preloadAllowed) {
+                lastLaunchPath = "root 通道失败，未回退"
+                return LaunchMethod.FAILED
+            }
             lastLaunchError += "，回退免 root"
         }
-        if (preloadAllowed && tryPreload(context)) return LaunchMethod.PRELOAD
+        if (preloadAllowed && tryPreload(context)) {
+            lastLaunchPath = "免root·provider 预载（不拉界面）"
+            return LaunchMethod.PRELOAD
+        }
+        lastLaunchPath = "全部通道失败"
         lastLaunchError = listOfNotNull(
             lastLaunchError ?: if (mode == "preload") "仅免 root" else null,
             lastPreloadError,
@@ -148,11 +164,22 @@ object DailyAlarm {
     fun stopDouyin(): Boolean = RootShell.amKill(DOUYIN_PACKAGE)
 
     fun coldLaunch(): LaunchMethod {
-        if (!RootShell.hasRoot()) return LaunchMethod.FAILED
-        if (RootShell.foregroundPackage() != DOUYIN_PACKAGE) {
+        lastLaunchPath = ""
+        if (!RootShell.hasRoot()) {
+            lastLaunchPath = "升级失败：root 未授权"
+            return LaunchMethod.FAILED
+        }
+        val wasForeground = RootShell.foregroundPackage() == DOUYIN_PACKAGE
+        if (!wasForeground) {
             runCatching { stopDouyin() }.onFailure { ModLog.w("升级冷启动前停止抖音失败：$it") }
         }
-        return RootShell.monkeyLaunch(DOUYIN_PACKAGE) ?: LaunchMethod.FAILED
+        val method = RootShell.monkeyLaunch(DOUYIN_PACKAGE)
+        lastLaunchPath = if (method == null) {
+            "升级冷启动失败"
+        } else {
+            "root·monkey 冷启动（拉界面" + (if (wasForeground) "，未杀进程" else "，先杀旧进程") + "）"
+        }
+        return method ?: LaunchMethod.FAILED
     }
 
     enum class LaunchMethod {

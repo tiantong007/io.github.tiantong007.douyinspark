@@ -44,16 +44,20 @@ internal fun SettingsScreen.wakeSummary(): String {
 
 internal fun SettingsScreen.showWakeLog() {
         val entries = WakeLog.entries(shell.state.config).asReversed()
-        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
         val body = if (entries.isEmpty()) {
             "还没有唤醒记录。"
         } else {
-            entries.joinToString("\n") { e ->
-                fmt.format(java.util.Date(e.at)) + "  " + when (e.method) {
-                    DailyAlarm.LaunchMethod.MONKEY -> "root·拉起界面"
-                    DailyAlarm.LaunchMethod.PRELOAD -> "免root·拉起后台"
-                    DailyAlarm.LaunchMethod.FAILED -> "失败"
-                } + if (e.detail.isNotBlank()) " · ${e.detail}" else ""
+            entries.joinToString("\n\n") { e ->
+                val head = fmt.format(java.util.Date(e.at)) + "  " + when (e.method) {
+                    DailyAlarm.LaunchMethod.MONKEY -> "MONKEY"
+                    DailyAlarm.LaunchMethod.PRELOAD -> "PRELOAD"
+                    DailyAlarm.LaunchMethod.FAILED -> "FAILED"
+                } + if (e.trigger.isNotBlank()) " · ${e.trigger}" else ""
+                val path = if (e.path.isNotBlank()) "\n  路径：${e.path}" else ""
+                val out = if (e.outcome.isNotBlank()) "\n  结果：${e.outcome}" else ""
+                val bad = if (e.detail.isNotBlank()) "\n  备注：${e.detail}" else ""
+                head + path + out + bad
             }
         }
         com.tiantong.spark.app.ui.v2.comp.Sheet.open(shell.activity, "唤醒日志") { b ->
@@ -64,7 +68,9 @@ internal fun SettingsScreen.showWakeLog() {
             )
             b.addView(
                 ctx.text(
-                    "说明：定时唤醒通过 root 拉起抖音界面。重装本应用后 KernelSU/Magisk 的授权会被撤销，需要重新授予。",
+                    "说明：每行依次是 时间 / 启动方式 / 触发来源 / 实际路径 / 收尾结果。" +
+                        "PRELOAD=只起进程不拉界面，MONKEY=root 拉起界面。" +
+                        "重装本应用后 KernelSU/Magisk 的授权会被撤销，需要重新授予。",
                     11f, Tokens.INK_FAINT,
                 ),
                 ctx.lp(MATCH, WRAP, top = 10),
