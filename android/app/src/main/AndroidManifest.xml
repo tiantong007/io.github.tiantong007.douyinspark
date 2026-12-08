@@ -6,7 +6,7 @@
      （配置在 App 私有目录，跨进程走 ConfigProvider）。
 
      单档产品，applicationId 由 `android/app/build.gradle.kts` 的 defaultConfig 决定，
-     provider 的 authority 用 ${applicationId}.config 展开，保证同机可共存。
+     provider 的 authority 用 ${applicationId}.config 展开；A/B 两版同包名同签名，互斥安装。
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 

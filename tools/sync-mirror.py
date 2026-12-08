@@ -15,6 +15,7 @@
 """
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -33,11 +34,20 @@ MIRROR = "https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspa
 SOURCE = "https://github.com/tiantong007/io.github.tiantong007.douyinspark"
 RAW = "https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/"
 
-SUMMARY_TEXT = "抖音自动续火花（单功能最终版）：只续火花、零联网；需要 81 个抖音工具与本机接口请下载 Full 版。"
+def tool_count() -> int:
+    catalog = ROOT / "android/app/src/main/assets/tools_catalog.json"
+    return json.loads(catalog.read_text(encoding="utf-8"))["count"]
+
+
+SUMMARY_TEXT = (
+    "抖音自动续火花（仅续火花的稳定版，功能不再扩充，正确性修复仍会更新）："
+    "只续火花、不申请 INTERNET 权限、不自建服务；"
+    f"需要 {tool_count()} 个模块工具与本机接口请下载 Full 版。"
+)
 
 MIRROR_LITE_NOTICE = (
-    "> **关于本版本**：LSPosed 仓库分发的这个包是 **A 版（lite，仅续火花）**，暂定为续火花单功能的最终版，不再增加功能。"
-    "需要 81 个抖音工具、本机 REST/MCP 接口等更多功能，请到[作者主仓 Releases]("
+    "> **关于本版本**：LSPosed 仓库分发的这个包是 **A 版（lite，仅续火花）**，仅续火花的稳定版，功能不再扩充，正确性修复仍会更新。"
+    f"需要 {tool_count()} 个模块工具、本机 REST/MCP 接口等更多功能，请到[作者主仓 Releases]("
     + SOURCE
     + "/releases)下载 **B 版（full / MCP 版）**。两包同包名同签名，互斥安装。\n"
 )
@@ -59,6 +69,8 @@ def mirror_readme() -> str:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     text = text.replace("](release/douyinspark.apk)", f"]({MIRROR}/releases)")
     text = text.replace("](release/douyinspark-full.apk)", f"]({SOURCE}/releases)")
+    text = text.replace("[`release/douyinspark.apk`]", "[A 版 lite 下载（LSPosed 仓库 Releases）]")
+    text = text.replace("[`release/douyinspark-full.apk`]", "[B 版 full 下载（作者主仓 Releases）]")
     text = text.replace("](docs/ui/preview.png)", f"]({RAW}docs/ui/preview.png)")
     text = re.sub(r"\]\((docs/[^)]+)\)", lambda m: f"]({SOURCE}/blob/main/{m.group(1)})", text)
     text = re.sub(r'src="(docs/[^"]+)"', lambda m: f'src="{RAW}{m.group(1)}"', text)
@@ -68,7 +80,7 @@ def mirror_readme() -> str:
     if stray:
         raise SystemExit(f"README 仍有镜像里不存在的相对链接：{stray}")
     lines = text.split("\n", 1)
-    return lines[0] + "\n\n" + MIRROR_LITE_NOTICE + "\n" + (lines[1] if len(lines) > 1 else "")
+    return lines[0] + "\n\n" + MIRROR_LITE_NOTICE + (lines[1] if len(lines) > 1 else "")
 
 
 def summary() -> str:

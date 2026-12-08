@@ -173,6 +173,18 @@ def check_tools_catalog():
         err("tools_catalog.json 已过期，请重跑 tools/gen_tools_catalog.py")
 
 
+def check_tool_count_text():
+    asset = ROOT / "android/app/src/main/assets/tools_catalog.json"
+    if not asset.exists():
+        return
+    count = json.loads(asset.read_text(encoding="utf-8"))["count"]
+    readme = ROOT / "README.md"
+    if readme.exists():
+        for m in re.findall(r"(\d+)\s*个(?:抖音)?工具", readme.read_text(encoding="utf-8")):
+            if int(m) != count:
+                err(f"README.md 工具数 {m} 与 tools_catalog.json count={count} 不一致")
+
+
 # ── 7. 原型 A/B 同步 ─────────────────────────────────────────────
 def check_prototypes():
     a = ROOT / "docs/ui/index.html"
@@ -198,6 +210,7 @@ def main():
     lint_comments()
     check_identity()
     check_tools_catalog()
+    check_tool_count_text()
     check_prototypes()
 
     for w in warns:

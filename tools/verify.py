@@ -164,11 +164,17 @@ def check_hostapi():
                 err(ln[6:].strip())
 
 
+def check_mirror():
+    p = run([sys.executable, str(ROOT / "tools" / "sync-mirror.py"), "--dry-run"])
+    if p.returncode != 0:
+        err("sync-mirror.py --dry-run 失败：" + (p.stderr or p.stdout or "").strip())
+
+
 STAGE_CHECKS = {
     "prebuild": ("formula", "anchors", "bump"),
-    "precommit": ("formula", "anchors", "consistency", "hostapi"),
+    "precommit": ("formula", "anchors", "consistency", "hostapi", "mirror"),
     "prepush": ("formula", "anchors", "bump"),
-    "ci": ("formula", "anchors", "consistency", "hostapi"),
+    "ci": ("formula", "anchors", "consistency", "hostapi", "mirror"),
     "release": ("formula", "anchors", "bump", "build"),
 }
 
@@ -207,6 +213,8 @@ def main():
         check_consistency()
     if "hostapi" in checks:
         check_hostapi()
+    if "mirror" in checks:
+        check_mirror()
     if "build" in checks:
         check_build_meta(args.stage)
     check_ps1_encoding()
