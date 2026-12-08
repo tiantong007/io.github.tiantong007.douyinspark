@@ -7,15 +7,11 @@ import java.util.concurrent.atomic.AtomicReference
 
 object ConfigStore {
     private const val FILE_NAME = "spark_config.json"
-    private const val MISSING = -1L
+    private const val ABSENT = -1L
 
-    private data class Snapshot(
-        val config: SparkConfig,
-        val modifiedAt: Long,
-        val byteSize: Long,
-    )
+    private data class Cached(val config: SparkConfig, val modifiedAt: Long, val size: Long)
 
-    private val snapshot = AtomicReference<Snapshot?>(null)
+    private val cache = AtomicReference<Cached?>(null)
 
     @Volatile
     private var corrupt = false
@@ -27,39 +23,34 @@ object ConfigStore {
     @Synchronized
     fun load(context: Context): SparkConfig {
         val file = configFile(context)
-        val exists = file.exists()
-        val modifiedAt = if (exists) file.lastModified() else MISSING
-        val byteSize = if (exists) file.length() else MISSING
+        val present = file.exists()
+        val modifiedAt = if (present) file.lastModified() else ABSENT
+        val size = if (present) file.length() else ABSENT
 
-        snapshot.get()?.let { cached ->
-            if (!corrupt && cached.modifiedAt == modifiedAt && cached.byteSize == byteSize) {
-                return cached.config
-            }
+        cache.get()?.let { c ->
+            if (!corrupt && c.modifiedAt == modifiedAt && c.size == size) return c.config
         }
 
-        if (!exists) {
+        if (!present) {
             corrupt = false
-            return SparkConfig().also { snapshot.set(Snapshot(it, modifiedAt, byteSize)) }
+            return SparkConfig().also { cache.set(Cached(it, modifiedAt, size)) }
         }
 
-        val parsed = decodeFile(file)
+        val parsed = readFile(file)
         if (parsed != null) {
             corrupt = false
             brokenBackupPath = null
-            snapshot.set(Snapshot(parsed, modifiedAt, byteSize))
+            cache.set(Cached(parsed, modifiedAt, size))
             return parsed
         }
 
         corrupt = true
-        quarantine(context, file)
-        return snapshot.get()?.config ?: SparkConfig()
+        backUpBroken(context, file)
+        return cache.get()?.config ?: SparkConfig()
     }
 
     @Synchronized
-    fun save(
-        context: Context,
-        config: SparkConfig,
-    ) {
+    fun save(context: Context, config: SparkConfig) {
         val file = configFile(context)
         val temp = File(context.filesDir, "$FILE_NAME.tmp")
         temp.writeText(ConfigCodec.encode(config), Charsets.UTF_8)
@@ -74,14 +65,11 @@ object ConfigStore {
         }
 
         corrupt = false
-        snapshot.set(Snapshot(config, file.lastModified(), file.length()))
+        cache.set(Cached(config, file.lastModified(), file.length()))
     }
 
     @Synchronized
-    fun update(
-        context: Context,
-        block: (SparkConfig) -> SparkConfig,
-    ): SparkConfig {
+    fun update(context: Context, block: (SparkConfig) -> SparkConfig): SparkConfig {
         val base = load(context)
         if (corrupt) {
             throw IllegalStateException(
@@ -94,7 +82,7 @@ object ConfigStore {
 
     private fun configFile(context: Context) = File(context.filesDir, FILE_NAME)
 
-    private fun decodeFile(file: File): SparkConfig? =
+    private fun readFile(file: File): SparkConfig? =
         runCatching { file.readText(Charsets.UTF_8) }
             .onFailure { ModLog.w("读取配置文件失败：$it") }
             .getOrNull()
@@ -104,13 +92,12 @@ object ConfigStore {
                     .getOrNull()
             }
 
-    private fun quarantine(context: Context, file: File) {
+    private fun backUpBroken(context: Context, file: File) {
         if (brokenBackupPath != null) return
         runCatching {
             val backup = File(context.filesDir, "$FILE_NAME.broken-${System.currentTimeMillis()}")
             file.copyTo(backup, overwrite = true)
             brokenBackupPath = backup.absolutePath
-        }
-            .onFailure { ModLog.e("备份损坏配置失败：$it") }
+        }.onFailure { ModLog.e("备份损坏配置失败：$it") }
     }
 }

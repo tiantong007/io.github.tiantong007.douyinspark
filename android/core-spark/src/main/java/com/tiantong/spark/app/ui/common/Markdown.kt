@@ -19,17 +19,17 @@ object Markdown {
             i = when {
                 text.startsWith(FENCE) -> {
                     paragraph.flush(html)
-                    emitFence(lines, i, html)
+                    fence(lines, i, html)
                 }
 
-                text.startsWith("|") && isSeparator(lines.getOrElse(i + 1) { "" }) -> {
+                text.startsWith("|") && separatorLine(lines.getOrElse(i + 1) { "" }) -> {
                     paragraph.flush(html)
-                    emitTable(lines, i, html)
+                    table(lines, i, html)
                 }
 
                 HEADING.matches(text) -> {
                     paragraph.flush(html)
-                    emitHeading(text, html)
+                    heading(text, html)
                     i + 1
                 }
 
@@ -41,17 +41,17 @@ object Markdown {
 
                 text.startsWith(">") -> {
                     paragraph.flush(html)
-                    emitQuote(lines, i, html)
+                    quote(lines, i, html)
                 }
 
                 BULLET.matches(text) -> {
                     paragraph.flush(html)
-                    emitList(lines, i, html, BULLET, unordered = true)
+                    list(lines, i, html, BULLET, true)
                 }
 
                 ORDERED.matches(text) -> {
                     paragraph.flush(html)
-                    emitList(lines, i, html, ORDERED, unordered = false)
+                    list(lines, i, html, ORDERED, false)
                 }
 
                 text.isEmpty() -> {
@@ -69,11 +69,7 @@ object Markdown {
         return html.toString()
     }
 
-    private fun emitFence(
-        lines: List<String>,
-        start: Int,
-        html: StringBuilder,
-    ): Int {
+    private fun fence(lines: List<String>, start: Int, html: StringBuilder): Int {
         val language = lines[start].trim().removePrefix(FENCE).trim()
         val body = StringBuilder()
         var i = start + 1
@@ -82,18 +78,12 @@ object Markdown {
             i++
         }
         html.append("<pre><code")
-        if (language.isNotEmpty()) {
-            html.append(" class=\"language-").append(escape(language)).append('"')
-        }
+        if (language.isNotEmpty()) html.append(" class=\"language-").append(escape(language)).append('"')
         html.append('>').append(escape(body.toString())).append("</code></pre>\n")
         return if (i < lines.size) i + 1 else i
     }
 
-    private fun emitTable(
-        lines: List<String>,
-        start: Int,
-        html: StringBuilder,
-    ): Int {
+    private fun table(lines: List<String>, start: Int, html: StringBuilder): Int {
         val header = cells(lines[start].trim())
         val rows = ArrayList<List<String>>()
         var i = start + 2
@@ -102,32 +92,25 @@ object Markdown {
             i++
         }
         html.append("<table><thead><tr>")
-        header.forEach { cell -> html.append("<th>").append(inline(cell)).append("</th>") }
+        header.forEach { html.append("<th>").append(inline(it)).append("</th>") }
         html.append("</tr></thead><tbody>")
         rows.forEach { row ->
             html.append("<tr>")
-            row.forEach { cell -> html.append("<td>").append(inline(cell)).append("</td>") }
+            row.forEach { html.append("<td>").append(inline(it)).append("</td>") }
             html.append("</tr>")
         }
         html.append("</tbody></table>\n")
         return i
     }
 
-    private fun emitHeading(
-        text: String,
-        html: StringBuilder,
-    ) {
+    private fun heading(text: String, html: StringBuilder) {
         val level = text.takeWhile { it == '#' }.length
         html.append("<h").append(level).append('>')
             .append(inline(text.drop(level).trim()))
             .append("</h").append(level).append(">\n")
     }
 
-    private fun emitQuote(
-        lines: List<String>,
-        start: Int,
-        html: StringBuilder,
-    ): Int {
+    private fun quote(lines: List<String>, start: Int, html: StringBuilder): Int {
         val parts = ArrayList<String>()
         var i = start
         while (i < lines.size && lines[i].trim().startsWith(">")) {
@@ -138,13 +121,7 @@ object Markdown {
         return i
     }
 
-    private fun emitList(
-        lines: List<String>,
-        start: Int,
-        html: StringBuilder,
-        pattern: Regex,
-        unordered: Boolean,
-    ): Int {
+    private fun list(lines: List<String>, start: Int, html: StringBuilder, pattern: Regex, unordered: Boolean): Int {
         html.append(if (unordered) "<ul>" else "<ol>")
         var i = start
         while (i < lines.size && pattern.matches(lines[i].trim())) {
@@ -157,10 +134,10 @@ object Markdown {
         return i
     }
 
-    private fun isSeparator(line: String): Boolean {
+    private fun separatorLine(line: String): Boolean {
         val text = line.trim()
         if (!text.startsWith("|")) return false
-        return cells(text).all { cell -> cell.isNotEmpty() && cell.all { it == '-' || it == ':' } }
+        return cells(text).all { cell -> cell.isNotEmpty() && cell.all { c -> c == '-' || c == ':' } }
     }
 
     private fun cells(row: String): List<String> = row.trim().trim('|').split('|').map { it.trim() }

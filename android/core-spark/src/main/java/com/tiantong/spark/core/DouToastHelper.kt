@@ -9,40 +9,34 @@ import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
 
 object DouToastHelper {
-    private const val TOAST_UTILS_CLASS = "com.aweme.im.platform.utils.ToastUtils"
+    private const val HOST_TOAST = "com.aweme.im.platform.utils.ToastUtils"
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val uiThread = Handler(Looper.getMainLooper())
 
-    private val toastMethodCache = ConcurrentHashMap<ClassLoader, Method?>()
+    private val resolved = ConcurrentHashMap<ClassLoader, Method?>()
 
     fun show(
         context: Context,
         message: String,
     ) {
-        mainHandler.post {
-            val appContext = context.applicationContext
-            val method = toastMethodCache.computeIfAbsent(appContext.classLoader) { resolve(it) }
-            if (method != null) {
-                runCatching {
-                    method.invoke(null, appContext, message)
-                    return@post
-                }
+        val app = context.applicationContext
+        uiThread.post {
+            val hostToast = resolved.getOrPut(app.classLoader) { pick(app.classLoader) }
+            val shownByHost = hostToast?.let { method ->
+                runCatching { method.invoke(null, app, message) }.isSuccess
+            } ?: false
+            if (!shownByHost) {
+                runCatching { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
             }
-            runCatching { Toast.makeText(appContext, message, Toast.LENGTH_LONG).show() }
         }
     }
 
-    private fun resolve(classLoader: ClassLoader): Method? =
+    private fun pick(loader: ClassLoader): Method? =
         runCatching {
-            classLoader
-                .loadClass(TOAST_UTILS_CLASS)
-                .declaredMethods
-                .firstOrNull {
-                    Modifier.isStatic(it.modifiers) &&
-                        it.parameterTypes.size == 2 &&
-                        it.parameterTypes[0] == Context::class.java &&
-                        it.parameterTypes[1] == String::class.java &&
-                        it.returnType == Void.TYPE
-                }?.apply { isAccessible = true }
+            loader.loadClass(HOST_TOAST).declaredMethods.firstOrNull { candidate ->
+                Modifier.isStatic(candidate.modifiers) &&
+                    candidate.parameterTypes.contentEquals(arrayOf(Context::class.java, String::class.java)) &&
+                    candidate.returnType == Void.TYPE
+            }?.also { it.isAccessible = true }
         }.getOrNull()
 }

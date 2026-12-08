@@ -152,12 +152,12 @@ object ImToolBridge {
         mapToJson(Reflect.getter(conv, "getLocalExt"))?.let { json.put("localExt", it) }
 
         if (withSpark) {
-            extractSpark(conv)?.let { json.put("spark", it) }
+            extractSparkInfo(conv)?.let { json.put("spark", it) }
         }
         return json
     }
 
-    private fun extractSpark(conv: Any): JSONObject? {
+    private fun extractSparkInfo(conv: Any): JSONObject? {
         val coreInfo = Reflect.getter(conv, "getCoreInfo") ?: return null
         val ext = Reflect.getter(coreInfo, "getExt") as? Map<*, *> ?: return null
 

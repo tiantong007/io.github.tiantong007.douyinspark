@@ -18,9 +18,9 @@ import java.util.concurrent.TimeUnit
 
 object ImBridge {
     private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
-    private const val SPARK_EXT_KEY = "a:consecutive_chat_data"
-    private val PET_EXT_KEYS =
-        listOf(
+    private const val SPARK_KEY = "a:consecutive_chat_data"
+    private val PET_KEYS =
+        arrayOf(
             "a:pet_elf_avatar",
             "a:pet_elf_parenting",
             "a:pet_v2_closeness",
@@ -37,35 +37,33 @@ object ImBridge {
         val selfUid = AccountBridge.getCurrentUserId()
         if (selfUid.isNullOrBlank()) return Json.err("未登录")
 
-        val feed =
-            conversationFeed()
-                ?: return Json.err("会话列表模型获取失败（IM 未初始化或链路变动）")
-        val conversations =
+        val feed = sdkFeed() ?: return Json.err("会话列表模型获取失败（IM 未初始化或链路变动）")
+        val list =
             Reflect.getter(feed, "getAllConversationSync") as? List<*>
                 ?: return Json.err("会话列表读取失败")
 
         val profiles =
-            if (resolveUsers) PeerProfiles.warmFor(conversations, selfUid, limit, isGroup) else PeerProfiles.none()
+            if (resolveUsers) UserProfiles.warm(list, selfUid, limit, isGroup) else UserProfiles.empty()
 
-        val reader = ConversationReader(selfUid, withSpark, profiles, resolveUsers)
+        val mapper = ConversationMapper(selfUid, withSpark, profiles, resolveUsers)
         val rows = JSONArray()
-        for (conv in conversations) {
+        for (conv in list) {
             if (conv == null) continue
             if (rows.length() >= limit) break
-            val group = groupFlag(conv) ?: continue
+            val group = detectGroup(conv) ?: continue
             if (isGroup != null && group != isGroup) continue
-            val row = runCatching { reader.render(conv) }.getOrNull() ?: continue
-            if (keep(row, keyword, isGroup)) rows.put(row)
+            val row = runCatching { mapper.map(conv) }.getOrNull() ?: continue
+            if (matches(row, keyword, isGroup)) rows.put(row)
         }
 
         return JSONObject()
             .put("ok", true)
-            .put("total", conversations.size)
+            .put("total", list.size)
             .put("conversations", rows)
             .toString()
     }
 
-    private fun conversationFeed(): Any? =
+    private fun sdkFeed(): Any? =
         runCatching {
             val sdk = Class.forName(SDK_MANAGER, false, HostRuntime.requireClassLoader())
             val instance = sdk.getDeclaredField("INSTANCE").get(null)!!
@@ -74,13 +72,13 @@ object ImBridge {
             Reflect.getter(service, "getConversationListModel")
         }.getOrNull()
 
-    private fun groupFlag(conv: Any): Boolean? =
+    private fun detectGroup(conv: Any): Boolean? =
         runCatching {
-            val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
-            (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
+            val kind = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
+            (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (kind == 2)
         }.getOrNull()
 
-    private fun keep(
+    private fun matches(
         row: JSONObject,
         keyword: String,
         isGroup: Boolean?,
@@ -96,15 +94,15 @@ object ImBridge {
         return haystack.contains(keyword, ignoreCase = true)
     }
 
-    private fun membersOf(conv: Any): List<String> =
+    private fun memberIds(conv: Any): List<String> =
         (Reflect.getter(conv, "getMemberIds") as? List<*>)
             ?.mapNotNull { it?.toString() }
             .orEmpty()
 
-    private fun counterpart(memberIds: List<String>, selfUid: String?): String =
-        memberIds.firstOrNull { it != selfUid && it.isNotBlank() && it != "0" } ?: ""
+    private fun peerAmong(members: List<String>, selfUid: String?): String =
+        members.firstOrNull { it != selfUid && it.isNotBlank() && it != "0" } ?: ""
 
-    private fun longOf(
+    private fun asLong(
         target: Any,
         getter: String,
     ): Long =
@@ -114,7 +112,7 @@ object ImBridge {
             else -> 0L
         }
 
-    private fun asJsonMap(raw: Any?): JSONObject? {
+    private fun mapToJson(raw: Any?): JSONObject? {
         val map = raw as? Map<*, *> ?: return null
         val json = JSONObject()
         for ((k, v) in map) {
@@ -124,41 +122,41 @@ object ImBridge {
         return json.takeIf { it.length() > 0 }
     }
 
-    private class ConversationReader(
+    private class ConversationMapper(
         private val selfUid: String?,
         private val withSpark: Boolean,
-        private val profiles: Map<String, PeerProfiles.Profile?>,
+        private val profiles: Map<String, UserProfiles.Profile?>,
         private val lookupUser: Boolean,
     ) {
-        fun render(conv: Any): JSONObject {
+        fun map(conv: Any): JSONObject {
             val json = JSONObject()
             json.put("conversationId", Reflect.getter(conv, "getConversationId")?.toString() ?: "")
-            json.put("conversationShortId", longOf(conv, "getConversationShortId"))
-            val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
-            json.put("conversationType", type)
-            val group = (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
+            json.put("conversationShortId", asLong(conv, "getConversationShortId"))
+            val kind = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
+            json.put("conversationType", kind)
+            val group = (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (kind == 2)
             json.put("isGroup", group)
 
             if (!group) {
-                val ids = membersOf(conv)
-                val peer = counterpart(ids, selfUid)
+                val ids = memberIds(conv)
+                val peer = peerAmong(ids, selfUid)
                 json.put("peerUid", peer)
                 if (peer.isEmpty() && ids.isNotEmpty() && ids.all { it == selfUid }) {
                     json.put("name", "我自己")
                 }
             }
 
-            readName(conv, json)
-            if (!group && lookupUser) readProfile(json)
-            readFlags(conv, json)
-            readTail(conv, json)
-            asJsonMap(Reflect.getter(conv, "getExt"))?.let { json.put("ext", it) }
-            asJsonMap(Reflect.getter(conv, "getLocalExt"))?.let { json.put("localExt", it) }
-            if (withSpark) readSpark(conv)?.let { json.put("spark", it) }
+            fillName(conv, json)
+            if (!group && lookupUser) fillProfile(json)
+            fillCounters(conv, json)
+            fillPreview(conv, json)
+            mapToJson(Reflect.getter(conv, "getExt"))?.let { json.put("ext", it) }
+            mapToJson(Reflect.getter(conv, "getLocalExt"))?.let { json.put("localExt", it) }
+            if (withSpark) buildSpark(conv)?.let { json.put("spark", it) }
             return json
         }
 
-        private fun readName(conv: Any, json: JSONObject) {
+        private fun fillName(conv: Any, json: JSONObject) {
             val core = Reflect.getter(conv, "getCoreInfo") ?: return
             (Reflect.getter(core, "getName") as? String)?.takeIf { it.isNotEmpty() }?.let { json.put("name", it) }
             if (!json.has("peerAvatar")) {
@@ -166,21 +164,21 @@ object ImBridge {
             }
         }
 
-        private fun readProfile(json: JSONObject) {
+        private fun fillProfile(json: JSONObject) {
             val peer = json.optString("peerUid").takeIf { it.isNotBlank() } ?: return
-            val profile = (if (profiles.containsKey(peer)) profiles[peer] else PeerProfiles.resolve(peer)) ?: return
+            val profile = (if (profiles.containsKey(peer)) profiles[peer] else UserProfiles.lookup(peer)) ?: return
             if (profile.nickname.isNotBlank()) json.put("name", profile.nickname)
             if (profile.remark.isNotBlank()) json.put("remarkName", profile.remark)
             if (profile.avatar.isNotBlank()) json.put("peerAvatar", profile.avatar)
         }
 
-        private fun readFlags(conv: Any, json: JSONObject) {
+        private fun fillCounters(conv: Any, json: JSONObject) {
             (Reflect.getter(conv, "getUnreadCount") as? Number)?.let { json.put("unreadCount", it.toInt()) }
             (Reflect.getter(conv, "getMuted") as? Boolean)?.let { json.put("muted", it) }
             (Reflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
         }
 
-        private fun readTail(conv: Any, json: JSONObject) {
+        private fun fillPreview(conv: Any, json: JSONObject) {
             (Reflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
                 json.put("lastMessageTime", Time.fmt(it.toLong() / 1000))
             }
@@ -190,11 +188,11 @@ object ImBridge {
             }
         }
 
-        private fun readSpark(conv: Any): JSONObject? {
+        private fun buildSpark(conv: Any): JSONObject? {
             val core = Reflect.getter(conv, "getCoreInfo") ?: return null
             val ext = Reflect.getter(core, "getExt") as? Map<*, *> ?: return null
-            val hasPet = PET_EXT_KEYS.any { ext[it]?.toString()?.isNotBlank() == true }
-            val raw = ext[SPARK_EXT_KEY]?.toString()
+            val hasPet = PET_KEYS.any { ext[it]?.toString()?.isNotBlank() == true }
+            val raw = ext[SPARK_KEY]?.toString()
             if (raw.isNullOrBlank()) {
                 return if (!hasPet) null else JSONObject().put("hasSpark", false).put("petElf", true)
             }
@@ -206,7 +204,7 @@ object ImBridge {
 
             val nowSec = System.currentTimeMillis() / 1000
             val expireTime = root.optLong("expire_time")
-            val segment = root.optJSONArray("flame_infos")?.let { activeSegment(it, nowSec) }
+            val segment = root.optJSONArray("flame_infos")?.let { pickSegment(it, nowSec) }
             if (segment == null) {
                 out.put("hasSpark", false)
                 out.put("state", -1)
@@ -239,17 +237,19 @@ object ImBridge {
             return out
         }
 
-        private fun activeSegment(segments: JSONArray, nowSec: Long): JSONObject? {
-            for (i in 0 until segments.length()) {
-                val segment = segments.optJSONObject(i) ?: continue
-                if (segment.optLong("start") <= nowSec && nowSec < segment.optLong("end")) return segment
+        private fun pickSegment(segments: JSONArray, nowSec: Long): JSONObject? {
+            var i = 0
+            while (i < segments.length()) {
+                val seg = segments.optJSONObject(i)
+                if (seg != null && seg.optLong("start") <= nowSec && nowSec < seg.optLong("end")) return seg
+                i++
             }
             return null
         }
     }
 }
 
-private object PeerProfiles {
+private object UserProfiles {
     private const val REPO = "com.ss.android.ugc.aweme.im.sdk.core.IMUserRepository"
     private const val IM_USER = "com.ss.android.ugc.aweme.im.service.model.IMUser"
     private const val FUNCTION1 = "kotlin.jvm.functions.Function1"
@@ -259,7 +259,7 @@ private object PeerProfiles {
     private const val LOOKUP_TIMEOUT_MS = 6_000L
     private const val CACHE_CAP = 128
     private val AVATAR_GETTERS =
-        listOf("getDisplayAvatar", "getAvatarThumb", "getAvatar", "getAvatarPreview", "getLocalAvatar")
+        arrayOf("getDisplayAvatar", "getAvatarThumb", "getAvatar", "getAvatarPreview", "getLocalAvatar")
 
     class Profile(
         val nickname: String,
@@ -279,7 +279,7 @@ private object PeerProfiles {
             },
         )
 
-    private class Wiring(
+    private class Chain(
         val repositories: List<Any>,
         val fetchers: List<Method>,
         val requestType: Class<*>,
@@ -289,14 +289,14 @@ private object PeerProfiles {
     )
 
     @Volatile
-    private var wiring: Wiring? = null
+    private var chain: Chain? = null
 
     @Volatile
-    private var disabled = false
+    private var off = false
 
-    fun none(): Map<String, Profile?> = emptyMap()
+    fun empty(): Map<String, Profile?> = emptyMap()
 
-    fun warmFor(
+    fun warm(
         conversations: List<*>,
         selfUid: String?,
         limit: Int,
@@ -310,8 +310,8 @@ private object PeerProfiles {
             if (counted >= limit) break
             val group =
                 runCatching {
-                    val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
-                    (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
+                    val kind = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
+                    (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (kind == 2)
                 }.getOrNull() ?: continue
             if (group) continue
             if (isGroup != null && group != isGroup) continue
@@ -321,15 +321,15 @@ private object PeerProfiles {
             if (!peer.isNullOrEmpty()) peers.add(peer)
             counted++
         }
-        return if (peers.isEmpty()) emptyMap() else prefetch(peers)
+        return if (peers.isEmpty()) emptyMap() else preload(peers)
     }
 
-    fun resolve(uid: String): Profile? {
+    fun lookup(uid: String): Profile? {
         if (uid.isBlank()) return null
         cache[uid]?.let { return it }
-        val w = wiring() ?: return null
-        for (field in w.uidFields) {
-            val found = fetch(w, uid, field)
+        val link = chain() ?: return null
+        for (field in link.uidFields) {
+            val found = queryOnce(link, uid, field)
             if (found != null) {
                 cache[uid] = found
                 return found
@@ -338,11 +338,11 @@ private object PeerProfiles {
         return null
     }
 
-    fun prefetch(uids: Collection<String>): Map<String, Profile?> {
+    fun preload(uids: Collection<String>): Map<String, Profile?> {
         if (uids.isEmpty()) return emptyMap()
         val result = LinkedHashMap<String, Profile?>(uids.size)
         try {
-            val futures = uids.map { uid -> uid to pool.submit<Profile?> { resolve(uid) } }
+            val futures = uids.map { uid -> uid to pool.submit<Profile?> { lookup(uid) } }
             for ((uid, future) in futures) {
                 result[uid] = runCatching { future.get(LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
             }
@@ -352,29 +352,29 @@ private object PeerProfiles {
         return result
     }
 
-    private fun fetch(
-        w: Wiring,
+    private fun queryOnce(
+        link: Chain,
         uid: String,
         uidField: Field,
     ): Profile? {
-        for (fetcher in w.fetchers) {
-            for (repository in w.repositories) {
+        for (fetcher in link.fetchers) {
+            for (repository in link.repositories) {
                 val request =
                     runCatching {
-                        w.requestType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+                        link.requestType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
                     }.getOrNull() ?: continue
                 runCatching { uidField.set(request, uid) }
-                w.sceneField?.let { scene ->
+                link.sceneField?.let { scene ->
                     scene.type.enumConstants?.firstOrNull { (it as Enum<*>).name == SCENE }?.let {
                         runCatching { scene.set(request, it) }
                     }
                 }
-                val user = invokeFetcher(fetcher, repository, request) ?: continue
-                val gotUid = w.uidReader?.let { runCatching { it.invoke(user) as? String }.getOrNull() }
+                val user = callFetcher(fetcher, repository, request) ?: continue
+                val gotUid = link.uidReader?.let { runCatching { it.invoke(user) as? String }.getOrNull() }
                 if (!gotUid.isNullOrBlank() && gotUid != uid) continue
                 val nickname = Reflect.getter(user, "getNickname") as? String ?: ""
                 val remark = Reflect.getter(user, "getRemarkName") as? String ?: ""
-                val avatar = avatarOf(user)
+                val avatar = pictureOf(user)
                 if (nickname.isBlank() && remark.isBlank() && avatar.isBlank()) continue
                 return Profile(nickname, remark, avatar)
             }
@@ -382,7 +382,7 @@ private object PeerProfiles {
         return null
     }
 
-    private fun invokeFetcher(
+    private fun callFetcher(
         fetcher: Method,
         repository: Any,
         request: Any,
@@ -404,11 +404,11 @@ private object PeerProfiles {
         return slot[0]
     }
 
-    private fun avatarOf(user: Any): String {
+    private fun pictureOf(user: Any): String {
         for (name in AVATAR_GETTERS) {
             val value = Reflect.getter(user, name) ?: continue
             if (value is String) {
-                firstUrl(value).takeIf { it.isNotEmpty() }?.let { return it }
+                extractUrl(value).takeIf { it.isNotEmpty() }?.let { return it }
                 continue
             }
             val urls =
@@ -419,29 +419,29 @@ private object PeerProfiles {
         return ""
     }
 
-    private fun firstUrl(raw: String?): String {
+    private fun extractUrl(raw: String?): String {
         if (raw.isNullOrBlank() || raw == "null") return ""
         if (raw.startsWith("http")) return raw
         return Regex("""https?://[^"'\\s,\\]}]+""").find(raw)?.value.orEmpty()
     }
 
-    private fun wiring(): Wiring? {
-        wiring?.let { return it }
-        if (disabled) return null
+    private fun chain(): Chain? {
+        chain?.let { return it }
+        if (off) return null
         synchronized(this) {
-            wiring?.let { return it }
-            if (disabled) return null
-            val built = runCatching { build() }.getOrNull()
+            chain?.let { return it }
+            if (off) return null
+            val built = runCatching { construct() }.getOrNull()
             if (built == null) {
-                disabled = true
+                off = true
                 return null
             }
-            wiring = built
+            chain = built
             return built
         }
     }
 
-    private fun build(): Wiring {
+    private fun construct(): Chain {
         val classLoader = HostRuntime.requireClassLoader()
         val repoClass = Class.forName(REPO, false, classLoader)
         val repositories =
@@ -469,7 +469,7 @@ private object PeerProfiles {
                 field.type.isEnum && field.type.enumConstants?.any { (it as Enum<*>).name == SCENE } == true
             }
 
-        return Wiring(
+        return Chain(
             repositories = repositories,
             fetchers = fetchers,
             requestType = requestType,

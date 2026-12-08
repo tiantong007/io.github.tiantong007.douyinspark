@@ -10,54 +10,56 @@ import java.net.URL
 import java.security.MessageDigest
 
 object AvatarCache {
+    private const val CACHE_SUBDIR = "tc_effect/aweme/720x720/aweme-avatar"
+    private const val FLUSH_THRESHOLD = 200 * 1024
+    private const val MAX_BYTES = 512 * 1024
+    private const val TIMEOUT_MS = 8_000
+    private const val UA = "Mozilla/5.0 (Linux; Android 14)"
 
-    private const val DOUYIN_AVATAR_DIR = "tc_effect/aweme/720x720/aweme-avatar"
+    fun sync(context: Context, items: Collection<Pair<String, String>>): Int {
+        val cacheDir = runCatching {
+            File(context.applicationInfo.dataDir, "files/$CACHE_SUBDIR")
+        }.getOrNull()?.takeIf { it.isDirectory }
 
-    private const val BATCH_BYTES = 200 * 1024
+        val batch = UploadBatch(context)
+        for ((uid, url) in items) {
+            if (uid.isBlank() || url.isBlank()) continue
+            val image = loadCached(cacheDir, url) ?: fetch(url) ?: continue
+            batch.add(slotKey(uid), image, url)
+            if (batch.pendingBytes >= FLUSH_THRESHOLD) batch.flush()
+        }
+        batch.flush()
 
-    private const val MAX_IMAGE_BYTES = 512 * 1024
+        val pushed = batch.pushed
+        if (pushed > 0) ModLog.i("头像同步 $pushed 张（按 uid 对应）")
+        return pushed
+    }
 
-    private const val CONNECT_TIMEOUT_MS = 8_000
-    private const val READ_TIMEOUT_MS = 8_000
-    private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14)"
-
-    fun sync(
-        context: Context,
-        items: Collection<Pair<String, String>>,
-    ): Int {
-        val source = runCatching { File(context.applicationInfo.dataDir, "files/$DOUYIN_AVATAR_DIR") }
-            .getOrNull()
-            ?.takeIf { it.isDirectory }
-
+    private class UploadBatch(private val context: Context) {
         var pushed = 0
-        var keys = Bundle()
-        var sources = Bundle()
-        var pending = 0
+            private set
+        var pendingBytes = 0
+            private set
+
+        private var keys = Bundle()
+        private var sources = Bundle()
+
+        fun add(slot: String, image: ByteArray, url: String) {
+            keys.putByteArray(slot, image)
+            sources.putString(slot, url)
+            pendingBytes += image.size
+        }
 
         fun flush() {
             if (keys.keySet().isEmpty()) return
             pushed += ConfigClient.putAvatars(context, keys, sources).coerceAtLeast(0)
             keys = Bundle()
             sources = Bundle()
-            pending = 0
+            pendingBytes = 0
         }
-
-        for ((uid, url) in items) {
-            if (uid.isBlank() || url.isBlank()) continue
-            val image = readCached(source, url) ?: download(url) ?: continue
-            val slot = keyOf(uid)
-            keys.putByteArray(slot, image)
-            sources.putString(slot, url)
-            pending += image.size
-            if (pending >= BATCH_BYTES) flush()
-        }
-        flush()
-
-        if (pushed > 0) ModLog.i("头像同步 $pushed 张（按 uid 对应）")
-        return pushed
     }
 
-    private fun readCached(dir: File?, url: String): ByteArray? {
+    private fun loadCached(dir: File?, url: String): ByteArray? {
         if (dir == null) return null
         val base = url.trim().substringAfterLast('/').substringBefore('?')
         if (base.isBlank()) return null
@@ -66,20 +68,20 @@ object AvatarCache {
         if (!file.isFile) return null
         return runCatching { file.readBytes() }
             .getOrNull()
-            ?.takeIf { it.isNotEmpty() && it.size <= MAX_IMAGE_BYTES }
+            ?.takeIf { it.isNotEmpty() && it.size <= MAX_BYTES }
     }
 
-    private fun download(url: String): ByteArray? {
+    private fun fetch(url: String): ByteArray? {
         var conn: HttpURLConnection? = null
         return try {
             conn = URL(url).openConnection() as HttpURLConnection
-            conn.connectTimeout = CONNECT_TIMEOUT_MS
-            conn.readTimeout = READ_TIMEOUT_MS
-            conn.setRequestProperty("User-Agent", USER_AGENT)
+            conn.connectTimeout = TIMEOUT_MS
+            conn.readTimeout = TIMEOUT_MS
+            conn.setRequestProperty("User-Agent", UA)
             conn.instanceFollowRedirects = true
             if (conn.responseCode !in 200..299) return null
             val bytes = conn.inputStream.use { it.readBytes() }
-            bytes.takeIf { it.isNotEmpty() && it.size <= MAX_IMAGE_BYTES }
+            bytes.takeIf { it.isNotEmpty() && it.size <= MAX_BYTES }
         } catch (t: Throwable) {
             null
         } finally {
@@ -87,8 +89,7 @@ object AvatarCache {
         }
     }
 
-    private fun keyOf(uid: String): String {
-        val digest = MessageDigest.getInstance("MD5").digest(uid.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
-    }
+    private fun slotKey(uid: String): String =
+        MessageDigest.getInstance("MD5").digest(uid.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 }

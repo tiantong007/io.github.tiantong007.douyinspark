@@ -34,6 +34,8 @@ v1.5.x 阶段沿用了该项目的整体结构与部分实现；后续的调度�
 注入层已整体重写，其余文件亦按本项目的包名、模块划分与功能需要作出修改。
 上述改动之处以「重写」与「改编」分别标注于对应提交说明中。
 
+2026-12-08：上述文件现已全部独立重写，署名仅保留作来源声明。
+
 以下 14 个文件在 v1.5.x 阶段改编自上述 SparkFlame 项目，并非本项目原创
 （相对 android/core-spark/src/main/java/）：
   - com/tiantong/spark/app/script/SparkScriptEngine.kt

@@ -111,7 +111,7 @@ object McpServerHost {
     private fun ensureWatchdog(port: Int) {
         synchronized(this) {
             if (watchdog?.isAlive == true) return
-            val thread = Thread({ watchdogLoop(port) }, "doumcp-watchdog")
+            val thread = Thread({ watchdogLoop(port) }, "douyinspark-watchdog")
             thread.isDaemon = true
 
             watchdog = thread
@@ -235,7 +235,7 @@ object McpServerHost {
 
         val server =
             Server(
-                serverInfo = Implementation(name = "doumcp", version = "1.1"),
+                serverInfo = Implementation(name = "douyinspark", version = "1.1"),
                 options =
                     ServerOptions(
                         capabilities =

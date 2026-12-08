@@ -306,7 +306,7 @@ data class SparkConfig(
             }
         }
 
-    private val SANDBOX_OWNER_CALL: String = "__sandboxOwner(\""
+    private val SANDBOX_OWNER_CALL: String = "__rtChooseOwner(\""
 
     private val MACRO_OWNER_PREFIX: String = "macro:"
 
@@ -379,6 +379,6 @@ data class SparkConfig(
             return merged.values.toList()
         }
 
-        private const val RESULT_NORMALIZE = "__sparkSyncResult();"
+        private const val RESULT_NORMALIZE = "__rtSyncResult();"
     }
 }

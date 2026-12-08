@@ -447,7 +447,7 @@ object RuntimeBridge {
         if (!dir.exists() && !dir.mkdirs()) {
             throw IllegalStateException("输出目录不可写: ${dir.absolutePath}（/sdcard 受存储权限限制，可改 path 参数）")
         }
-        val file = File(dir, "doumcp-heap-${System.currentTimeMillis()}.hprof")
+        val file = File(dir, "douyinspark-heap-${System.currentTimeMillis()}.hprof")
         android.os.Debug.dumpHprofData(file.absolutePath)
         return JSONObject()
             .put("ok", true)

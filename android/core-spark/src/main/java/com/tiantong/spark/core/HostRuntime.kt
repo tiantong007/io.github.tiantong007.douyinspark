@@ -19,11 +19,11 @@ object HostRuntime {
     @Volatile
     var versionCode: Long = 0L
 
-    fun requireContext(): Context = context ?: throw IllegalStateException("宿主上下文未捕获")
+    fun requireContext(): Context = checkNotNull(context) { "宿主 Context 尚未注入" }
 
-    fun requireClassLoader(): ClassLoader = classLoader ?: throw IllegalStateException("宿主 ClassLoader 未捕获")
+    fun requireClassLoader(): ClassLoader = checkNotNull(classLoader) { "宿主 ClassLoader 尚未注入" }
 
-    fun requireModule(): XposedInterface = module ?: throw IllegalStateException("Xposed 模块实例未绑定")
+    fun requireModule(): XposedInterface = checkNotNull(module) { "模块实例尚未绑定" }
 
     fun hostClass(name: String): Class<*> = Class.forName(name, false, requireClassLoader())
 }

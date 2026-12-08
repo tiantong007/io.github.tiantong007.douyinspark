@@ -4,21 +4,24 @@ import com.tiantong.spark.app.config.model.TemplateVar
 
 object TemplateVarPrelude {
     fun of(variables: List<TemplateVar>): String {
-        if (variables.isEmpty()) return ""
-        val sb = StringBuilder()
-        sb.append("ctx.template = ctx.template || {};").append('\n')
-        sb.append("ctx.template.vars = ctx.template.vars || {};").append('\n')
-        for (v in variables) {
-            if (v.name.isBlank()) continue
-            val key = v.name.replace("\\", "\\\\").replace("\"", "\\\"")
-            if (v.expr.isBlank()) {
-                sb.append("ctx.template.vars[\"").append(key).append("\"] = null;").append('\n')
-            } else {
-                sb.append("try { ctx.template.vars[\"").append(key).append("\"] = (function(){ return (").append('\n')
-                sb.append(v.expr)
-                sb.append('\n').append("); })(); } catch (e) { ctx.template.vars[\"").append(key).append("\"] = null; }").append('\n')
+        val active = variables.filter { it.name.isNotBlank() }
+        if (active.isEmpty()) return ""
+        return buildString {
+            appendLine("ctx.template = ctx.template || {};")
+            appendLine("ctx.template.vars = ctx.template.vars || {};")
+            for (v in active) {
+                val key = escape(v.name)
+                if (v.expr.isBlank()) {
+                    appendLine("ctx.template.vars[\"$key\"] = null;")
+                } else {
+                    appendLine("try { ctx.template.vars[\"$key\"] = (function(){ return (")
+                    appendLine(v.expr)
+                    appendLine("); })(); } catch (e) { ctx.template.vars[\"$key\"] = null; }")
+                }
             }
         }
-        return sb.toString()
     }
+
+    private fun escape(raw: String): String =
+        raw.replace("\\", "\\\\").replace("\"", "\\\"")
 }

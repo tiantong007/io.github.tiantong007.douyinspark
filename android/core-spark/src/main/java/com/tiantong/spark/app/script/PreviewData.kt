@@ -11,10 +11,7 @@ import java.util.Locale
 object PreviewData {
     private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
-    fun env(
-        config: SparkConfig,
-        conversationId: String?,
-    ): SparkScriptEngine.SandboxEnv {
+    fun env(config: SparkConfig, conversationId: String?): SparkScriptEngine.SandboxEnv {
         val today = dayFormat.format(Date())
         val selectedIds = config.selectedIds()
         val conversations = JSONArray()
@@ -24,44 +21,34 @@ object PreviewData {
         var parentName = ""
 
         if (!conversationId.isNullOrBlank()) {
-            conversations.put(conversationJson(config, conversationId, today, selectedIds))
+            conversations.put(buildConversation(config, conversationId, today, selectedIds))
             templateName = config.conversationLabel(conversationId)
             parentId = config.conversation(conversationId)?.inheritFrom.orEmpty()
             parentName = config.templateName(parentId).orEmpty()
         }
 
-        val info =
-            JSONObject()
-                .put("conversations", indexById(conversations))
-                .put("templates", templateTable(config))
-                .put("macros", macroTable(config))
+        val info = JSONObject()
+            .put("conversations", keyedById(conversations))
+            .put("templates", templateTable(config))
+            .put("macros", macroTable(config))
 
-        val templateInfo =
-            JSONObject()
-                .put("template", JSONObject().put("id", conversationId.orEmpty()).put("name", templateName))
-                .put(
-                    "parent",
-                    JSONObject().put("id", parentId).put("name", parentName).put("childs", JSONArray()),
-                )
+        val templateInfo = JSONObject()
+            .put("template", JSONObject().put("id", conversationId.orEmpty()).put("name", templateName))
+            .put("parent", JSONObject().put("id", parentId).put("name", parentName).put("childs", JSONArray()))
 
         return SparkScriptEngine.SandboxEnv(
             data = config.sandbox.groupBy { it.owner },
             conversations = conversations.toString(),
             mountTargets = "[]",
             templateInfo = templateInfo.toString(),
-            macroNames = macroNameMap(config),
+            macroNames = macroNames(config),
             info = info.toString(),
             emojis = emojiPreview(),
             preview = true,
         )
     }
 
-    private fun conversationJson(
-        config: SparkConfig,
-        id: String,
-        today: String,
-        selectedIds: Set<String>,
-    ): JSONObject {
+    private fun buildConversation(config: SparkConfig, id: String, today: String, selectedIds: Set<String>): JSONObject {
         val snapshot = config.snapshots.firstOrNull { it.conversationId == id }
         val selected = id in selectedIds
         val sentToday = config.sentDays[id] == today
@@ -85,12 +72,7 @@ object PreviewData {
             .put("willSend", true)
     }
 
-    private fun autoCandidate(
-        config: SparkConfig,
-        id: String,
-        isGroup: Boolean,
-        selected: Boolean,
-    ): Boolean =
+    private fun autoCandidate(config: SparkConfig, id: String, isGroup: Boolean, selected: Boolean): Boolean =
         when {
             id in config.forcedSkip -> false
             isGroup -> id in config.forcedRenew
@@ -105,16 +87,12 @@ object PreviewData {
         return array.toString()
     }
 
-    private fun indexById(list: JSONArray): JSONObject {
+    private fun keyedById(list: JSONArray): JSONObject {
         val table = JSONObject()
-        var i = 0
-        while (i < list.length()) {
-            val item = list.optJSONObject(i)
-            if (item != null) {
-                val key = item.optString("id")
-                if (key.isNotEmpty()) table.put(key, item)
-            }
-            i++
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val key = item.optString("id")
+            if (key.isNotEmpty()) table.put(key, item)
         }
         return table
     }
@@ -166,7 +144,7 @@ object PreviewData {
         return table
     }
 
-    private fun macroNameMap(config: SparkConfig): String {
+    private fun macroNames(config: SparkConfig): String {
         val map = JSONObject()
         config.macros.forEach { macro -> map.put(macro.id, macro.name) }
         return map.toString()

@@ -23,10 +23,10 @@ class EmptyResultException(
 object SparkScriptEngine {
     private const val TIMEOUT_MS = 5_000L
     private const val OBSERVER_THRESHOLD = 100_000
-
     private const val SOURCE_NAME = "脚本"
-
     private const val SCRIPT_LINE_OFFSET = 4
+
+    private const val STATE_VAR = "__rt"
 
     const val CTX = "ctx"
 
@@ -117,9 +117,9 @@ object SparkScriptEngine {
         val inherit: Boolean,
     )
 
-    private val denyJava = ClassShutter { false }
+    private val javaBlocked = ClassShutter { false }
 
-    private class TimeoutFactory(private val deadlineMs: Long) : ContextFactory() {
+    private class DeadlineFactory(private val deadlineMs: Long) : ContextFactory() {
         override fun observeInstructionCount(
             cx: Context,
             instructionCount: Int,
@@ -131,13 +131,13 @@ object SparkScriptEngine {
     fun render(
         script: String,
         values: Map<String, Any?>,
-    ): String = previewText(renderFull(script, values, SandboxEnv.EMPTY.copy(preview = true), "", ""))
+    ): String = toPreview(renderFull(script, values, SandboxEnv.EMPTY.copy(preview = true), "", ""))
 
     fun render(
         script: String,
         values: Map<String, Any?>,
         env: SandboxEnv,
-    ): String = previewText(renderFull(script, values, env.copy(preview = true), "", ""))
+    ): String = toPreview(renderFull(script, values, env.copy(preview = true), "", ""))
 
     fun renderSegments(
         script: String,
@@ -145,16 +145,16 @@ object SparkScriptEngine {
         env: SandboxEnv,
     ): Rendered = renderFull(script, values, env.copy(preview = true), "", "")
 
-    private fun previewText(rendered: Rendered): String {
+    private fun toPreview(rendered: Rendered): String {
         if (rendered.segments.isEmpty()) return rendered.text
-        val collected = ArrayList<String>(rendered.segments.size)
+        val parts = ArrayList<String>(rendered.segments.size)
         for (segment in rendered.segments) {
             when (segment.kind) {
-                "text" -> collected.add(segment.text)
-                "emoji" -> collected.add("[表情：" + segment.name + "]")
+                "text" -> parts.add(segment.text)
+                "emoji" -> parts.add("[表情：" + segment.name + "]")
             }
         }
-        val body = collected.filter { it.isNotBlank() }
+        val body = parts.filter { it.isNotBlank() }
         return if (body.isEmpty()) rendered.text else body.joinToString("\n")
     }
 
@@ -165,27 +165,26 @@ object SparkScriptEngine {
         templateName: String,
         parentTemplateName: String,
     ): Rendered {
-        val factory = TimeoutFactory(System.currentTimeMillis() + TIMEOUT_MS)
+        val factory = DeadlineFactory(System.currentTimeMillis() + TIMEOUT_MS)
         val cx = factory.enterContext()
         try {
 
             cx.optimizationLevel = -1
             cx.languageVersion = Context.VERSION_ES6
-            cx.setClassShutter(denyJava)
+            cx.setClassShutter(javaBlocked)
             cx.instructionObserverThreshold = OBSERVER_THRESHOLD
 
             RhinoMessages.install()
 
             val scope = cx.initStandardObjects()
             val ctxObject = cx.newObject(scope)
-
             ScriptableObject.putProperty(ctxObject, FUNCTIONS_OBJ, cx.newObject(scope))
 
             val builtinObject = cx.newObject(scope)
             val ioObject = cx.newObject(scope)
             for ((key, value) in values) {
-                val target = if (key in IO_KEYS) ioObject else builtinObject
-                ScriptableObject.putProperty(target, key, Context.javaToJS(value, scope))
+                val bucket = if (key in IO_KEYS) ioObject else builtinObject
+                ScriptableObject.putProperty(bucket, key, Context.javaToJS(value, scope))
             }
             ScriptableObject.putProperty(ctxObject, BUILTIN_OBJ, builtinObject)
             ScriptableObject.putProperty(ctxObject, IO_OBJ, ioObject)
@@ -197,7 +196,7 @@ object SparkScriptEngine {
             ScriptableObject.putProperty(scope, CTX, ctxObject)
 
             val state = cx.newObject(scope)
-            ScriptableObject.putProperty(state, "dataJson", sandboxJson(env))
+            ScriptableObject.putProperty(state, "dataJson", encodeSandbox(env))
             ScriptableObject.putProperty(state, "mountJson", env.mountTargets)
             ScriptableObject.putProperty(state, "tplJson", env.templateInfo)
             ScriptableObject.putProperty(state, "namesJson", env.macroNames)
@@ -206,20 +205,20 @@ object SparkScriptEngine {
             ScriptableObject.putProperty(state, "emojiPushMode", env.emojiPushMode)
             ScriptableObject.putProperty(state, "preview", env.preview)
             ScriptableObject.putProperty(state, "convJson", env.conversations)
-            ScriptableObject.putProperty(scope, SANDBOX_STATE_VAR, state)
+            ScriptableObject.putProperty(scope, STATE_VAR, state)
 
             cx.evaluateString(scope, MACROS, "macros", 1, null)
 
             val program =
                 "$CTX.$RESULT_OBJ = [];\n" +
-                    "__sb.result0 = $CTX.$RESULT_OBJ;\n" +
-                    "__sparkInitResult($CTX.$RESULT_OBJ);\n" +
+                    "$STATE_VAR.result0 = $CTX.$RESULT_OBJ;\n" +
+                    "__rtInitResult($CTX.$RESULT_OBJ);\n" +
                     "try {\n" +
                     script +
-                    "\n} catch (__sparkErr) { if (!(__sparkErr && __sparkErr.__sparkStop)) throw __sparkErr; }\n" +
+                    "\n} catch (__rtErr) { if (!(__rtErr && __rtErr.__rtStop)) throw __rtErr; }\n" +
                     ";\n" +
-                    "__sparkSyncResult();\n" +
-                    "__sparkFinalize();"
+                    "__rtSyncResult();\n" +
+                    "__rtFinalize();"
             val result =
                 try {
                     cx.evaluateString(scope, program, SOURCE_NAME, 1, null)
@@ -233,9 +232,9 @@ object SparkScriptEngine {
             if (result == null || result == Scriptable.NOT_FOUND || result == Undefined.instance) {
                 throw IllegalStateException("脚本没有给 ctx.result 赋值")
             }
-            val changes = collectChanges(cx, scope)
-            val callbacks = collectCallbacks(scope)
-            val segments = parseSegments(Context.toString(result))
+            val mutations = readMutations(cx, scope)
+            val callbacks = callbacksOf(scope)
+            val segments = decodeSegments(Context.toString(result))
             val text = segments.filter { it.kind == "text" }.joinToString("\n") { it.text }.trim()
 
             if (text.isEmpty() && segments.none { it.kind == "emoji" }) {
@@ -243,9 +242,9 @@ object SparkScriptEngine {
             }
             return Rendered(
                 text = text,
-                sandboxWrites = changes.writes,
-                sandboxDeletes = changes.deletes,
-                macroOps = changes.ops,
+                sandboxWrites = mutations.writes,
+                sandboxDeletes = mutations.deletes,
+                macroOps = mutations.ops,
                 callbacks = callbacks,
                 segments = segments,
             )
@@ -254,9 +253,7 @@ object SparkScriptEngine {
         }
     }
 
-    private const val SANDBOX_STATE_VAR = "__sb"
-
-    private fun sandboxJson(env: SandboxEnv): String {
+    private fun encodeSandbox(env: SandboxEnv): String {
         val owners = JSONObject()
         for ((owner, vars) in env.data) {
             val bucket = JSONObject()
@@ -274,31 +271,30 @@ object SparkScriptEngine {
         return owners.toString()
     }
 
-    private fun collectChanges(
+    private fun readMutations(
         cx: Context,
         scope: Scriptable,
-    ): Changes {
+    ): Mutation {
         val probe =
-            "JSON.stringify({w: $SANDBOX_STATE_VAR.writes, d: $SANDBOX_STATE_VAR.deletes, " +
-                "o: $SANDBOX_STATE_VAR.ops})"
+            "JSON.stringify({w: $STATE_VAR.writes, d: $STATE_VAR.deletes, o: $STATE_VAR.ops})"
         val raw = runCatching { cx.evaluateString(scope, probe, "sandbox", 1, null) }.getOrNull()
-            ?: return Changes()
-        val json = runCatching { JSONObject(Context.toString(raw)) }.getOrNull() ?: return Changes()
+            ?: return Mutation()
+        val json = runCatching { JSONObject(Context.toString(raw)) }.getOrNull() ?: return Mutation()
 
         val writes =
-            rowsOf(json, "w").mapNotNull { row ->
+            arrayRows(json, "w").mapNotNull { row ->
                 val owner = row.optString(0)
                 val key = row.optString(1)
                 if (owner.isBlank() || key.isBlank()) null else SandboxVar(owner, key, row.optString(2))
             }
         val deletes =
-            rowsOf(json, "d").mapNotNull { row ->
+            arrayRows(json, "d").mapNotNull { row ->
                 val owner = row.optString(0)
                 val key = row.optString(1)
                 if (owner.isBlank() || key.isBlank()) null else SandboxVar(owner, key, "")
             }
         val ops =
-            rowsOf(json, "o").mapNotNull { row ->
+            arrayRows(json, "o").mapNotNull { row ->
                 val kind = row.optString(0)
                 val name = row.optString(1)
                 if (kind.isBlank() || (kind != "unmountAll" && name.isBlank())) {
@@ -307,15 +303,17 @@ object SparkScriptEngine {
                     MacroOp(kind, name, row.optString(2), row.optBoolean(3, true))
                 }
             }
-        return Changes(writes, deletes, ops)
+        return Mutation(writes, deletes, ops)
     }
 
-    private fun rowsOf(
+    private fun arrayRows(
         json: JSONObject,
         key: String,
     ): List<JSONArray> {
         val array = json.optJSONArray(key) ?: return emptyList()
-        return (0 until array.length()).mapNotNull { array.optJSONArray(it) }
+        val rows = ArrayList<JSONArray>(array.length())
+        for (i in 0 until array.length()) array.optJSONArray(i)?.let { rows.add(it) }
+        return rows
     }
 
     fun notifySendResult(
@@ -327,11 +325,11 @@ object SparkScriptEngine {
     ): Rendered {
         if (callbacks.isEmpty()) return Rendered("", emptyList(), emptyList(), emptyList())
         val scope = callbacks.first().parentScope ?: return Rendered("", emptyList(), emptyList(), emptyList())
-        val cx = TimeoutFactory(System.currentTimeMillis() + TIMEOUT_MS).enterContext()
+        val cx = DeadlineFactory(System.currentTimeMillis() + TIMEOUT_MS).enterContext()
         try {
             cx.optimizationLevel = -1
             cx.languageVersion = Context.VERSION_ES6
-            cx.setClassShutter(denyJava)
+            cx.setClassShutter(javaBlocked)
             cx.instructionObserverThreshold = OBSERVER_THRESHOLD
 
             val argument = cx.newObject(scope)
@@ -340,21 +338,21 @@ object SparkScriptEngine {
             if (reason.isNotBlank()) ScriptableObject.putProperty(argument, "reason", reason)
 
             if (segmentsJson.isNotBlank()) {
-                injectSegmentStatus(cx, scope, argument, segmentsJson)
+                fillSegmentStatus(cx, scope, argument, segmentsJson)
             }
 
             for (callback in callbacks) {
                 runCatching { callback.call(cx, scope, scope, arrayOf<Any>(argument)) }
                     .onFailure { ModLog.w("会话结果回调执行失败", it) }
             }
-            val changes = collectChanges(cx, scope)
-            return Rendered("", changes.writes, changes.deletes, changes.ops)
+            val mutations = readMutations(cx, scope)
+            return Rendered("", mutations.writes, mutations.deletes, mutations.ops)
         } finally {
             Context.exit()
         }
     }
 
-    private fun injectSegmentStatus(
+    private fun fillSegmentStatus(
         cx: Context,
         scope: Scriptable,
         argument: Scriptable,
@@ -377,7 +375,7 @@ object SparkScriptEngine {
                 }
                 i++
             }
-            val state = ScriptableObject.getProperty(scope, "__sb")
+            val state = ScriptableObject.getProperty(scope, STATE_VAR)
             if (state is Scriptable) ScriptableObject.putProperty(state, "segmentStatus", status)
             ScriptableObject.putProperty(argument, "segments", array)
         } catch (t: Throwable) {
@@ -385,22 +383,24 @@ object SparkScriptEngine {
         }
     }
 
-    private fun collectCallbacks(scope: Scriptable): List<Function> {
-        val state = ScriptableObject.getProperty(scope, SANDBOX_STATE_VAR) as? Scriptable ?: return emptyList()
+    private fun callbacksOf(scope: Scriptable): List<Function> {
+        val state = ScriptableObject.getProperty(scope, STATE_VAR) as? Scriptable ?: return emptyList()
         val array = ScriptableObject.getProperty(state, "callbacks") as? Scriptable ?: return emptyList()
         val length = (ScriptableObject.getProperty(array, "length") as? Number)?.toInt() ?: 0
-        return (0 until length).mapNotNull { index ->
-            ScriptableObject.getProperty(array, index) as? Function
+        val result = ArrayList<Function>(length)
+        for (index in 0 until length) {
+            (ScriptableObject.getProperty(array, index) as? Function)?.let { result.add(it) }
         }
+        return result
     }
 
-    private data class Changes(
+    private data class Mutation(
         val writes: List<SandboxVar> = emptyList(),
         val deletes: List<SandboxVar> = emptyList(),
         val ops: List<MacroOp> = emptyList(),
     )
 
-    private fun parseSegments(json: String): List<SendSegment> {
+    private fun decodeSegments(json: String): List<SendSegment> {
         val array =
             try {
                 org.json.JSONArray(json)
@@ -456,196 +456,144 @@ object SparkScriptEngine {
 
     private val MACROS =
         """
-        // 从数组里随机取一个
         function pick(list){ if (!list || list.length === 0) return ""; return list[Math.floor(Math.random() * list.length)]; }
-        // 两位补零
         function pad(n){ n = Math.trunc(n); return (n < 10 ? "0" : "") + n; }
-        // 重复字符串 n 次
-        function repeat(s, n){ var out = ""; for (var i = 0; i < n; i++) out += s; return out; }
-        // [a, b) 随机整数
+        function repeat(s, n){ var acc = ""; for (var i = 0; i < n; i++) acc += s; return acc; }
         function random(a, b){ if (b === undefined){ b = a; a = 0; } return Math.floor(a + Math.random() * (b - a)); }
-        // 洗牌（返回新数组）
         function shuffle(list){ var arr = list.slice(); for (var i = arr.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
-        // 距离目标日期还有几天（正=未来，0=今天，负=已过）。target 可为 "2027-01-01" 或毫秒时间戳
         function countdown(target){ var t = (typeof target === "number") ? target : new Date(target).getTime(); var now = new Date(); now.setHours(0,0,0,0); return Math.round((t - now.getTime()) / 86400000); }
-        // 下一个元旦（1 月 1 日）的日期字符串
         function nextNewYear(){ var now = new Date(); var y = now.getFullYear(); var target = new Date(y, 0, 1); if (target.getTime() < now.getTime()) target = new Date(y + 1, 0, 1); return target.getFullYear() + "-" + ("0" + (target.getMonth() + 1)).slice(-2) + "-" + ("0" + target.getDate()).slice(-2); }
-        // 距离下一个元旦还有几天
         function untilNewYear(){ return countdown(new Date(nextNewYear()).getTime()); }
-        // 按模式格式化日期，支持 yyyy / MM / dd / HH / mm / ss
         function formatDate(date, pattern){ var d = (date === undefined) ? new Date() : ((typeof date === "number") ? new Date(date) : new Date(date)); var map = { yyyy: d.getFullYear(), MM: ("0" + (d.getMonth() + 1)).slice(-2), dd: ("0" + d.getDate()).slice(-2), HH: ("0" + d.getHours()).slice(-2), mm: ("0" + d.getMinutes()).slice(-2), ss: ("0" + d.getSeconds()).slice(-2) }; return pattern.replace(/yyyy|MM|dd|HH|mm|ss/g, function(k){ return map[k]; }); }
-        // 内置函数统一挂到 ctx.builtin 上（脚本里用 ctx.builtin.pick(...) 调用）
         ctx.builtin.pick = pick; ctx.builtin.pad = pad; ctx.builtin.repeat = repeat; ctx.builtin.random = random;
         ctx.builtin.shuffle = shuffle; ctx.builtin.countdown = countdown; ctx.builtin.nextNewYear = nextNewYear;
         ctx.builtin.untilNewYear = untilNewYear; ctx.builtin.formatDate = formatDate;
 
-        // 沙盒 / 系统接口的展开：Kotlin 侧塞进来的是 JSON 文本
-        __sb.data = (__sb.dataJson && __sb.dataJson.length > 1) ? JSON.parse(__sb.dataJson) : {};
-        __sb.mounts = (__sb.mountJson && __sb.mountJson.length > 1) ? JSON.parse(__sb.mountJson) : [];
-        __sb.tpl = (__sb.tplJson && __sb.tplJson.length > 1) ? JSON.parse(__sb.tplJson) : { thisid: "", parent: { id: "", childs: [] } };
+        __rt.data = (__rt.dataJson && __rt.dataJson.length > 1) ? JSON.parse(__rt.dataJson) : {};
+        __rt.mounts = (__rt.mountJson && __rt.mountJson.length > 1) ? JSON.parse(__rt.mountJson) : [];
+        __rt.tpl = (__rt.tplJson && __rt.tplJson.length > 1) ? JSON.parse(__rt.tplJson) : { thisid: "", parent: { id: "", childs: [] } };
         ctx.template = ctx.template || {};
-        ctx.template.template = __sb.tpl.template || { id: "", name: "" };
-        ctx.template.parent = __sb.tpl.parent || { id: "", name: "", childs: [] };
-        __sb.convs = (__sb.convJson && __sb.convJson.length > 1) ? JSON.parse(__sb.convJson) : [];
-        __sb.writes = []; __sb.deletes = []; __sb.ops = []; __sb.owner = ""; __sb.callbacks = [];
+        ctx.template.template = __rt.tpl.template || { id: "", name: "" };
+        ctx.template.parent = __rt.tpl.parent || { id: "", name: "", childs: [] };
+        __rt.convs = (__rt.convJson && __rt.convJson.length > 1) ? JSON.parse(__rt.convJson) : [];
+        __rt.writes = []; __rt.deletes = []; __rt.ops = []; __rt.owner = ""; __rt.callbacks = [];
 
-        // 沙盒变量：**只给宏用**，归属就是宏自己（模板里 ctx.macro 是 undefined）。
-        // 每个宏执行前，程序里会插一句 __sandboxOwner("macro:<宏 id>")
-        function __makeSandbox(owner){
-          var api = {
-            getvar: function(name){
-              var own = __sb.data[owner];
-              return (own && Object.prototype.hasOwnProperty.call(own, String(name))) ? own[String(name)] : undefined;
-            },
-            setvar: function(name, value){
-              name = String(name);
-              var own = __sb.data[owner];
-              if (!own) { own = {}; __sb.data[owner] = own; }
-              own[name] = value;
-              __sb.writes.push([owner, name, JSON.stringify(value === undefined ? null : value)]);
-            },
-            deletevar: function(name){
-              name = String(name);
-              var own = __sb.data[owner];
-              if (own && Object.prototype.hasOwnProperty.call(own, name)) {
-                delete own[name];
-                __sb.deletes.push([owner, name]);
-                return true;
-              }
-              return false;
-            }
-          };
-          return api;
-        }
-        // ctx.macro 始终存在（否则宏定义脚本里赋值就报 undefined），但只有宏段能用
-        ctx.macro = {
-          getvar: function(name){ return __requireMacro().getvar(name); },
-          setvar: function(name, value){ return __requireMacro().setvar(name, value); },
-          deletevar: function(name){ return __requireMacro().deletevar(name); },
-        };
-        function __requireMacro(){
-          if (String(__sb.owner).indexOf("macro:") !== 0) {
+        function __rtMacroApi(){
+          if (String(__rt.owner).indexOf("macro:") !== 0) {
             throw new Error("ctx.macro 的读写只能在宏脚本里用");
           }
-          var owner = __sb.owner;
-          var own = __sb.data[owner];
-          if (!own) { own = {}; __sb.data[owner] = own; }
+          var owner = __rt.owner;
+          var own = __rt.data[owner];
+          if (!own) { own = {}; __rt.data[owner] = own; }
           return {
             getvar: function(name){ name = String(name); return Object.prototype.hasOwnProperty.call(own, name) ? own[name] : undefined; },
-            setvar: function(name, value){ if (__sb.preview) return; name = String(name); own[name] = value; __sb.writes.push([owner, name, JSON.stringify(value === undefined ? null : value)]); },
-            deletevar: function(name){ if (__sb.preview) return false; name = String(name); if (Object.prototype.hasOwnProperty.call(own, name)) { delete own[name]; __sb.deletes.push([owner, name]); return true; } return false; }
+            setvar: function(name, value){ if (__rt.preview) return; name = String(name); own[name] = value; __rt.writes.push([owner, name, JSON.stringify(value === undefined ? null : value)]); },
+            deletevar: function(name){ if (__rt.preview) return false; name = String(name); if (Object.prototype.hasOwnProperty.call(own, name)) { delete own[name]; __rt.deletes.push([owner, name]); return true; } return false; }
           };
         }
-        __sb.names = (__sb.namesJson && __sb.namesJson.length > 1) ? JSON.parse(__sb.namesJson) : {};
-        __sb.preview = __sb.preview === true;
-        function __sandboxOwner(owner){
-          __sb.owner = owner;
+        ctx.macro = {
+          getvar: function(name){ return __rtMacroApi().getvar(name); },
+          setvar: function(name, value){ return __rtMacroApi().setvar(name, value); },
+          deletevar: function(name){ return __rtMacroApi().deletevar(name); },
+        };
+        __rt.names = (__rt.namesJson && __rt.namesJson.length > 1) ? JSON.parse(__rt.namesJson) : {};
+        __rt.preview = __rt.preview === true;
+        function __rtChooseOwner(owner){
+          __rt.owner = owner;
           var isMacro = String(owner).indexOf("macro:") === 0;
-          __sb.macroId = isMacro ? String(owner).substring(6) : "";
-          ctx.macro.id = __sb.macroId;
-          ctx.macro.name = isMacro ? (__sb.names[__sb.macroId] || "") : "";
+          __rt.macroId = isMacro ? String(owner).substring(6) : "";
+          ctx.macro.id = __rt.macroId;
+          ctx.macro.name = isMacro ? (__rt.names[__rt.macroId] || "") : "";
         }
 
-        // 结果列表：宏执行前、程序结束时各同步一次（脚本可能把列表换成了字符串或新数组）。
-        function __sparkSyncResult(){
-          var initial = __sb.result0, api = ctx.result, chosen;
-          if (api !== initial && api !== undefined && api !== null) chosen = api;
-          else chosen = api;
+        function __rtSyncResult(){
+          var chosen = ctx.result;
           if (typeof chosen === "string") chosen = [chosen];
           if (Object.prototype.toString.call(chosen) !== "[object Array]") chosen = [chosen];
           ctx.result = chosen;
-          __sb.result0 = chosen;
+          __rt.result0 = chosen;
         }
 
-        // ---- 分段发送：ctx.commit / submit / exit / segment，表情对象 push ----
-        var __sparkSegs = [], __sparkFront = [], __sparkLast = [];
-        var __sparkExited = false;
+        var __rtSegments = [], __rtHead = [], __rtTail = [];
+        var __rtStopped = false;
 
-        // ctx.result.push 换成会认表情对象的版本：push({type:"emoji", name:"续火花"})
-        function __sparkInitResult(list){
+        function __rtInitResult(list){
           list.push = function(x){
-            if (x && typeof x === "object" && (x.type === "emoji")){ __sparkEmoji(x); return this.length; }
+            if (x && typeof x === "object" && (x.type === "emoji")){ __rtEmoji(x); return this.length; }
             return Array.prototype.push.call(this, x);
           };
         }
 
-        function __sparkTextOf(){
+        function __rtResultText(){
           var arr = ctx.result;
           if (typeof arr === "string") arr = [arr];
           if (Object.prototype.toString.call(arr) !== "[object Array]") arr = [arr];
           return arr ? arr.join("\n").trim() : "";
         }
 
-        function __sparkClearResult(){
+        function __rtResetResult(){
           ctx.result = [];
-          __sparkInitResult(ctx.result);
-          __sb.result0 = ctx.result;
+          __rtInitResult(ctx.result);
+          __rt.result0 = ctx.result;
         }
 
-        // 追加文本段：脚本 commit 几段就发几段（不再有段数上限）
-        function __sparkAddText(text){
+        function __rtAppendText(text){
           if (!text) return null;
           var seg = { kind: "text", text: text };
-          __sparkSegs.push(seg);
+          __rtSegments.push(seg);
           return seg;
         }
 
-        function __sparkCommitText(){
-          var text = __sparkTextOf();
-          __sparkClearResult();
-          return __sparkAddText(text);
+        function __rtFlushText(){
+          var text = __rtResultText();
+          __rtResetResult();
+          return __rtAppendText(text);
         }
 
-        function __sparkEmoji(st){
+        function __rtEmoji(st){
           var item = { kind: "emoji", name: String(st.name || ""), id: st.id ? String(st.id) : "" };
-          var mode = __sb.emojiPushMode || "split";
-          if (mode === "appendLast"){ __sparkLast.push(item); return; }
-          if (mode === "prependFirst"){ __sparkFront.push(item); return; }
-          if (mode === "emojiOnly"){ __sparkSegs.push(item); return; }
-          __sparkCommitText();
-          __sparkSegs.push(item);
+          var mode = __rt.emojiPushMode || "split";
+          if (mode === "appendLast"){ __rtTail.push(item); return; }
+          if (mode === "prependFirst"){ __rtHead.push(item); return; }
+          if (mode === "emojiOnly"){ __rtSegments.push(item); return; }
+          __rtFlushText();
+          __rtSegments.push(item);
         }
 
-        // ctx.commit()：把当前 ctx.result 收成一段，返回 {handle, index}
         ctx.commit = function(){
-          var seg = __sparkCommitText();
-          // handle 与最终编号一致（__sparkFinalize 按位置重编 seg-1..N）；没有内容可收时给空串
-          return { handle: seg ? ("seg-" + __sparkSegs.length) : "", index: __sparkSegs.length };
+          var seg = __rtFlushText();
+          return { handle: seg ? ("seg-" + __rtSegments.length) : "", index: __rtSegments.length };
         };
 
-        // ctx.submit()：收尾并结束脚本（后面的代码不再执行）
         ctx.submit = function(){
-          __sparkCommitText();
-          throw { __sparkStop: true, __sparkKind: "submit" };
+          __rtFlushText();
+          throw { __rtStop: true, __rtKind: "submit" };
         };
 
-        // ctx.exit()：放弃这一轮，什么都不发
         ctx.exit = function(){
-          __sparkExited = true;
-          __sparkSegs = []; __sparkFront = []; __sparkLast = [];
-          __sparkClearResult();
-          throw { __sparkStop: true, __sparkKind: "exit" };
+          __rtStopped = true;
+          __rtSegments = []; __rtHead = []; __rtTail = [];
+          __rtResetResult();
+          throw { __rtStop: true, __rtKind: "exit" };
         };
 
-        // ctx.segment(handle)：查某段结果（发送后宿主回填，发送前一律 pending）
         ctx.segment = function(handle){
-          var table = __sb.segmentStatus || {};
+          var table = __rt.segmentStatus || {};
           return table[handle] || { handle: handle, status: "pending" };
         };
 
-        function __sparkFinalize(){
-          if (__sparkExited) return "[]";
-          __sparkCommitText();
-          var out = [].concat(__sparkFront, __sparkSegs, __sparkLast);
+        function __rtFinalize(){
+          if (__rtStopped) return "[]";
+          __rtFlushText();
+          var out = [].concat(__rtHead, __rtSegments, __rtTail);
           for (var i = 0; i < out.length; i++){ out[i].handle = "seg-" + (i + 1); }
-          __sparkFront = []; __sparkLast = [];
+          __rtHead = []; __rtTail = [];
           return JSON.stringify(out);
         }
 
-        // 表情目录：ctx.emoji.list() / ctx.emoji.get(name) / 全局 emoji(name)
-        __sb.emojis = (__sb.emojisJson && __sb.emojisJson.length > 2) ? JSON.parse(__sb.emojisJson) : [];
-        function __emojiOf(name){
-          var list = __sb.emojis || [];
+        __rt.emojis = (__rt.emojisJson && __rt.emojisJson.length > 2) ? JSON.parse(__rt.emojisJson) : [];
+        function __rtEmojiByName(name){
+          var list = __rt.emojis || [];
           for (var i = 0; i < list.length; i++){
             if (String(list[i].name) === String(name)) {
               return { type: "emoji", name: list[i].name, static: list[i].static, animate: list[i].animate };
@@ -653,43 +601,39 @@ object SparkScriptEngine {
           }
           return null;
         }
-        function emoji(name){ return __emojiOf(name); }
+        function emoji(name){ return __rtEmojiByName(name); }
         ctx.emoji = {
           /** 全部表情：`[{name, static, animate}]`；可传函数自行筛选。 */
           list: function(filter){
-            var list = (__sb.emojis || []).slice();
+            var list = (__rt.emojis || []).slice();
             if (typeof filter === "function") return list.filter(function(it){ return filter(it); });
             return list;
           },
           /** 按名字精确取一个表情对象，找不到返回 null。 */
-          get: function(name){ return __emojiOf(name); }
+          get: function(name){ return __rtEmojiByName(name); }
         };
-        // 系统接口：会话列表 + 宏挂载
-        // target 可以是：不传（当前会话）/ { conversation: "id" } / { template: "id", inherit: true|false }
-        function __targetOf(target){
+
+        function __rtTarget(target){
           if (!target) return ["", true];
           if (typeof target === "string") return [String(target), true];
           if (target.conversation) return [String(target.conversation), true];
           if (target.template) return [String(target.template), !(target.inherit === false)];
           return ["", true];
         }
-        __sb.info = (__sb.infoJson && __sb.infoJson.length > 1) ? JSON.parse(__sb.infoJson) : {};
-        function __requireMacroId(id){
-          var table = (__sb.info && __sb.info.macros) ? __sb.info.macros : null;
+        __rt.info = (__rt.infoJson && __rt.infoJson.length > 1) ? JSON.parse(__rt.infoJson) : {};
+        function __rtCheckMacroId(id){
+          var table = (__rt.info && __rt.info.macros) ? __rt.info.macros : null;
           if (!table) return;
           if (!table[String(id)]) {
             throw new Error("找不到这个宏 id：" + String(id) + "（这里要传宏的 id，不是名字）");
           }
         }
-        function __lookup(kind, id){
-          var table = __sb.info[kind] || {};
+        function __rtLookup(kind, id){
+          var table = __rt.info[kind] || {};
           var hit = table[String(id)];
           return hit || null;
         }
-        // 会话筛选：参数可以是函数（逐项判断），也可以是对象
-        //（每个键都要相等；值是数组表示「其中之一」；值是函数表示自定义判断）
-        // 标签功能已移除：item.tags 恒为空数组，filter.tags 一律忽略（老脚本不报错）
-        function __matchConversation(item, filter){
+        function __rtMatchConv(item, filter){
           if (!filter) return true;
           for (var key in filter){
             if (!Object.prototype.hasOwnProperty.call(filter, key)) continue;
@@ -707,43 +651,42 @@ object SparkScriptEngine {
         }
         ctx.system = {
           getAllConversation: function(filter){
-            if (typeof filter === "function") return __sb.convs.filter(filter);
-            return __sb.convs.filter(function(item){ return __matchConversation(item, filter); });
+            if (typeof filter === "function") return __rt.convs.filter(filter);
+            return __rt.convs.filter(function(item){ return __rtMatchConv(item, filter); });
           },
-          getConversation: function(id){ return __lookup("conversations", id); },
-          getTemplate: function(id){ return __lookup("templates", id); },
-          getMacro: function(id){ return __lookup("macros", id); },
+          getConversation: function(id){ return __rtLookup("conversations", id); },
+          getTemplate: function(id){ return __rtLookup("templates", id); },
+          getMacro: function(id){ return __rtLookup("macros", id); },
           getMacros: function(){
-            var table = __sb.info.macros || {};
+            var table = __rt.info.macros || {};
             var out = [];
             for (var k in table) { if (Object.prototype.hasOwnProperty.call(table, k)) out.push(table[k]); }
             return out;
           },
           mountMacro: function(id, target){
-            if (__sb.preview) return;
-            __requireMacroId(id);
-            var t = __targetOf(target);
-            __sb.ops.push(["mount", String(id), t[0], t[1]]);
+            if (__rt.preview) return;
+            __rtCheckMacroId(id);
+            var t = __rtTarget(target);
+            __rt.ops.push(["mount", String(id), t[0], t[1]]);
           },
           unmountMacro: function(id, target){
-            if (__sb.preview) return;
-            __requireMacroId(id);
-            var t = __targetOf(target);
-            __sb.ops.push(["unmount", String(id), t[0], t[1]]);
+            if (__rt.preview) return;
+            __rtCheckMacroId(id);
+            var t = __rtTarget(target);
+            __rt.ops.push(["unmount", String(id), t[0], t[1]]);
           },
           unmountAll: function(target){
-            if (__sb.preview) return;
-            var t = __targetOf(target);
-            __sb.ops.push(["unmountAll", "", t[0], t[1]]);
+            if (__rt.preview) return;
+            var t = __rtTarget(target);
+            __rt.ops.push(["unmountAll", "", t[0], t[1]]);
           }
         };
 
-        // 会话结果回调：脚本注册，宿主在「这个会话发送结束」后调用，参数 {id, result, reason}
-        function __registCallback(fn){
+        function __rtRegisterCallback(fn){
           if (typeof fn !== "function") throw new Error("ctx.registerCallback 需要一个函数");
-          if (__sb.preview) return;
-          __sb.callbacks.push(fn);
+          if (__rt.preview) return;
+          __rt.callbacks.push(fn);
         }
-        ctx.registerCallback = __registCallback;
+        ctx.registerCallback = __rtRegisterCallback;
         """.trimIndent()
 }

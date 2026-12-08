@@ -4,50 +4,56 @@ import android.util.Log
 import io.github.libxposed.api.XposedInterface
 
 object ModLog {
-    private const val TAG = "SparkCC"
+    private const val CHANNEL = "SparkCC"
 
     @Volatile
-    private var xposed: XposedInterface? = null
+    private var sink: XposedInterface? = null
 
     fun bind(module: XposedInterface) {
-        xposed = module
+        sink = module
     }
 
-    fun i(message: String) = dispatch(Log.INFO, message, null)
+    fun i(message: String) {
+        write(Log.INFO, message, null)
+    }
 
-    fun w(message: String) = dispatch(Log.WARN, message, null)
+    fun w(message: String) {
+        write(Log.WARN, message, null)
+    }
 
     fun w(
         message: String,
         error: Throwable,
-    ) = dispatch(Log.WARN, message, error)
+    ) {
+        write(Log.WARN, message, error)
+    }
 
-    fun e(message: String) = dispatch(Log.ERROR, message, null)
+    fun e(message: String) {
+        write(Log.ERROR, message, null)
+    }
 
     fun e(
         message: String,
         error: Throwable,
-    ) = dispatch(Log.ERROR, message, error)
+    ) {
+        write(Log.ERROR, message, error)
+    }
 
-    private fun dispatch(
-        priority: Int,
+    private fun write(
+        level: Int,
         message: String,
         error: Throwable?,
     ) {
-        val module = xposed
-        if (module != null) {
-            if (error != null) {
-                module.log(priority, TAG, message, error)
+        val target = sink
+        if (target != null) {
+            if (error == null) {
+                target.log(level, CHANNEL, message)
             } else {
-                module.log(priority, TAG, message)
+                target.log(level, CHANNEL, message, error)
             }
-        } else {
-
-            if (error != null) {
-                Log.println(priority, TAG, message + "\n" + Log.getStackTraceString(error))
-            } else {
-                Log.println(priority, TAG, message)
-            }
+            return
         }
+        val rendered = if (error == null) message else message + "\n" + Log.getStackTraceString(error)
+        Log.println(level, CHANNEL, rendered)
     }
 }
