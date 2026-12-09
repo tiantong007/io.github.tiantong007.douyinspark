@@ -10,7 +10,8 @@ import com.tiantong.spark.SparkerEntry
 class ModuleMain : XposedModule() {
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
-        SparkerEntry.onModuleLoaded(this, param.processName)
+        val modulePackage = runCatching { moduleApplicationInfo.packageName }.getOrNull()
+        SparkerEntry.onModuleLoaded(this, param.processName, modulePackage)
         ToolsBridge.onModuleLoaded(this, param.processName)
     }
 

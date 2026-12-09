@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import com.tiantong.spark.host.bridge.manualSendInPlace
+import com.tiantong.spark.host.bridge.ModuleIdentity
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.app.ui.v2.SparkActivity
 import java.lang.reflect.Method
@@ -20,7 +21,6 @@ object SettingsInjector {
     private const val SETTING_ACTIVITY = "com.ss.android.ugc.aweme.setting.ui.DouYinSettingNewVersionActivity"
     private const val COMMON_ITEM_VIEW = "com.bytedance.ies.dmt.ui.common.views.CommonItemView"
     private const val MODULE_ENTRY_TAG = "douyinsparkcc_settings_entry"
-    private const val MODULE_PACKAGE = "io.github.tiantong007.douyinspark"
     private const val DEFAULT_ICON_SIZE_DP = 48
 
     fun targetCreateMethod(classLoader: ClassLoader): Method? {
@@ -141,7 +141,7 @@ object SettingsInjector {
                     ModLog.w("图标：未找到左图标 view")
                     return
                 }
-            val moduleRes = context.packageManager.getResourcesForApplication(MODULE_PACKAGE)
+            val moduleRes = context.packageManager.getResourcesForApplication(ModuleIdentity.packageName)
             val drawable = moduleRes.getDrawable(R.drawable.ic_spark, null)
             icon.setImageBitmap(drawableToBitmap(drawable, context))
             icon.visibility = View.VISIBLE
@@ -180,7 +180,7 @@ object SettingsInjector {
         runCatching {
             val intent =
                 Intent()
-                    .setClassName(MODULE_PACKAGE, SparkActivity::class.java.name)
+                    .setClassName(ModuleIdentity.packageName, SparkActivity::class.java.name)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.startActivity(intent)
         }.onFailure { ModLog.w("打开续火花界面失败: $it") }

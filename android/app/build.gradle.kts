@@ -8,7 +8,8 @@ plugins {
  * application 模块 —— 只装壳：入口类、设置页注入器、图标、字符串、清单。
  *
  * 业务全部在 `:core-spark`；`edition` flavor 区分 lite（无工具层）与 full（带 `:core-tools`）。
- * 两个 flavor 共用 applicationId，只能装一个。
+ * 两个 flavor 用不同 applicationId（lite 保持 base 包、full 用 douyinpro），可同时安装；
+ * 同装时由 SparkerEntry 的互斥守卫让 lite 让位给 full，避免双注入。
  *
  * 打包：`./gradlew :app:assembleRelease`
  */
@@ -39,8 +40,8 @@ android {
         // 应用 id 与版本号唯一真源：每次构建前只改下面两行 sparkCode / sparkName
         applicationId = "io.github.tiantong007.douyinspark"
         // versionCode = MAJOR*100000 + MINOR*1000 + PATCH，见 AGENTS.md 版本号段
-        val sparkCode = 306019
-        val sparkName = "v3.6.19"
+        val sparkCode = 306020
+        val sparkName = "v3.6.20"
         versionCode = sparkCode
         versionName = sparkName
         minSdk = 28
@@ -50,23 +51,24 @@ android {
     // 两种产品形态：
     //   standalone —— 只服务续火花，Provider 仅允许本模块 / 抖音 / root
     //   bridge     —— 额外允许 adb shell 与 AutoJs6 只读，供 dy.js 等外部脚本取数据
-    // 两者 applicationId 相同，不能同时安装；按需选一个出包。
+    // 两者 applicationId 不同，可同时安装；同装时 lite 自动让位给 full（互斥守卫）。
     flavorDimensions += "edition"
     productFlavors {
         // A 版：只续火花，给别人用，无工具层、无外部接口
+        // 独立包名 → 独立商店条目、独立自动更新；lite 保持 base 包（存量用户无感），full 用 douyinpro
         create("lite") {
             dimension = "edition"
+            applicationId = "io.github.tiantong007.douyinspark"
             manifestPlaceholders["bridgeEnabled"] = "false"
             manifestPlaceholders["appLabel"] = "抖音续火花cc"
-            buildConfigField("boolean", "HAS_TOOLS", "false")
         }
         // B 版：自用全功能，带工具层 + 只读 Provider 接口
         create("full") {
             dimension = "edition"
             versionNameSuffix = "-full"
+            applicationId = "io.github.tiantong007.douyinpro"
             manifestPlaceholders["bridgeEnabled"] = "true"
-            manifestPlaceholders["appLabel"] = "抖音续火花cc·全功能"
-            buildConfigField("boolean", "HAS_TOOLS", "true")
+            manifestPlaceholders["appLabel"] = "抖音procc"
         }
     }
 

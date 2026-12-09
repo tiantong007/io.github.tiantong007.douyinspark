@@ -8,7 +8,7 @@ import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.host.bridge.installRefreshReceiver
 import com.tiantong.spark.host.bridge.scheduleOnAppStart
 import com.tiantong.spark.app.provider.ConfigContract
-import com.tiantong.spark.host.bridge.MODULE_PACKAGE
+import com.tiantong.spark.host.bridge.ModuleIdentity
 import com.tiantong.spark.host.bridge.startDayWatcher
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.atomic.AtomicBoolean
@@ -24,11 +24,12 @@ object SparkerEntry {
     private val installed = AtomicBoolean(false)
     private val attached = AtomicBoolean(false)
 
-    fun onModuleLoaded(module: XposedInterface, processName: String) {
+    fun onModuleLoaded(module: XposedInterface, processName: String, modulePackage: String? = null) {
         ModLog.bind(module)
         HostRuntime.module = module
         HostRuntime.processName = processName
-        ModLog.i("onModuleLoaded: $processName")
+        if (!modulePackage.isNullOrBlank()) ModuleIdentity.packageName = modulePackage
+        ModLog.i("onModuleLoaded: $processName (module=${ModuleIdentity.packageName})")
     }
 
     fun onPackageReady(module: XposedInterface, packageName: String, classLoader: ClassLoader) {
@@ -37,7 +38,7 @@ object SparkerEntry {
 
         ModLog.i("onPackageReady: $packageName")
 
-        ConfigContract.install(MODULE_PACKAGE)
+        ConfigContract.install(ModuleIdentity.packageName)
         hostClassLoader = classLoader
         HostRuntime.classLoader = classLoader
 
@@ -81,16 +82,25 @@ object SparkerEntry {
                     val context = raw.applicationContext ?: raw
                     appContext = context
                     HostRuntime.context = context
-                    runCatching { installRefreshReceiver(context) }
-                        .onFailure { ModLog.e("刷新会话广播注册失败", it) }
-                    runCatching { scheduleOnAppStart() }
-                        .onFailure { ModLog.e("续火花任务安排失败", it) }
-                    runCatching { (chain.thisObject as? Application)?.let { startDayWatcher(it) } }
-                        .onFailure { ModLog.e("跨天值守挂载失败", it) }
+                    val self = ModuleIdentity.packageName
+                    val fullPkg = "io.github.tiantong007.douyinpro"
+                    if (self == "io.github.tiantong007.douyinspark" && isPackageInstalled(context, fullPkg)) {
+                        ModLog.w("检测到抖音Pro($fullPkg)已安装，lite 版让位，本轮不启动续火花任务")
+                    } else {
+                        runCatching { installRefreshReceiver(context) }
+                            .onFailure { ModLog.e("刷新会话广播注册失败", it) }
+                        runCatching { scheduleOnAppStart() }
+                            .onFailure { ModLog.e("续火花任务安排失败", it) }
+                        runCatching { (chain.thisObject as? Application)?.let { startDayWatcher(it) } }
+                            .onFailure { ModLog.e("跨天值守挂载失败", it) }
+                    }
                 }
             }
         }
     }
+
+    private fun isPackageInstalled(context: Context, pkg: String): Boolean =
+        runCatching { context.packageManager.getApplicationInfo(pkg, 0); true }.getOrDefault(false)
 
     private fun hookSettingsPage(module: XposedInterface, classLoader: ClassLoader) {
         val onCreate = SettingsInjector.targetCreateMethod(classLoader) ?: return

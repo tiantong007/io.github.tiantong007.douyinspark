@@ -39,7 +39,7 @@ internal fun wakeModule(context: Context) {
     runCatching {
         context.sendBroadcast(
             Intent(ConfigContract.ACTION_WAKE)
-                .setPackage(MODULE_PACKAGE)
+                .setPackage(ModuleIdentity.packageName)
                 .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES),
         )
     }.onFailure { ModLog.e("唤醒模块进程失败", it) }
@@ -59,7 +59,7 @@ internal fun wakeModule(context: Context) {
 
 internal fun isModuleStopped(context: Context): Boolean =
     runCatching {
-        val flags = context.packageManager.getApplicationInfo(MODULE_PACKAGE, 0).flags
+        val flags = context.packageManager.getApplicationInfo(ModuleIdentity.packageName, 0).flags
         (flags and android.content.pm.ApplicationInfo.FLAG_STOPPED) != 0
     }.getOrDefault(false)
 

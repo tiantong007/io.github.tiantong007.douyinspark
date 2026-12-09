@@ -5,8 +5,9 @@
      PopupWindow，不需要该权限），也没有 READ/WRITE_EXTERNAL_STORAGE
      （配置在 App 私有目录，跨进程走 ConfigProvider）。
 
-     单档产品，applicationId 由 `android/app/build.gradle.kts` 的 defaultConfig 决定，
-     provider 的 authority 用 ${applicationId}.config 展开；A/B 两版同包名同签名，互斥安装。
+     applicationId 按 flavor 区分：lite = io.github.tiantong007.douyinspark（保持 base），full = io.github.tiantong007.douyinpro；
+     provider 的 authority 用 ${applicationId}.config 展开，两版各用各的 authority；
+     两版可同时安装，同装时由 SparkerEntry 的互斥守卫让 lite 让位给 full。
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
