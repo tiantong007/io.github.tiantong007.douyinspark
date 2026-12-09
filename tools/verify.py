@@ -26,7 +26,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
 ROOT = Path(__file__).resolve().parent.parent
 GRADLE = ROOT / "android" / "app" / "build.gradle.kts"
 RELEASE_DIR = ROOT / "release"
-APKS = ("douyinspark.apk", "douyinspark-full.apk")
+APKS = ("douyinspark.apk", "douyinpro.apk")
 TAG_RE = re.compile(r"^(\d+)-v\d+\.\d+\.\d+$")
 
 errors = []

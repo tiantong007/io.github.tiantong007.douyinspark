@@ -357,8 +357,8 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.6.19 (306019) -->
-**v3.6.19**（versionCode 306019）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用（无 native 库）
+<!-- version-anchor: v3.6.20 (306020) -->
+**v3.6.20**（versionCode 306020）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用（无 native 库）
 
 ## 界面预览
 
@@ -497,7 +497,7 @@ ctx.result.push({ type: "emoji", name: "续火花" });
 
 **半夜突然发出去了？** 跨天补跑不受「只在设定时间检查」管辖，不想半夜发就把它打开。
 
-**闹钟响了抖音没起来？** ① KernelSU/Magisk 里给本模块授权；② 是否做过一键清理；③ 是否装了两个同包名版本。
+**闹钟响了抖音没起来？** ① KernelSU/Magisk 里给本模块授权；② 是否做过一键清理；③ 是否同时装了简版与全功能版、两版都在重复触发。
 
 **给没火花的人发？** 在「无火花」档点进去写脚本，勾选后手动发。想让他每天都自动续，就在发送名单里把他设成「固定发」。
 
@@ -1055,7 +1055,7 @@ function settings(){
 
   h += secHead('关于', '');
   h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
-  h += erow('ℹ️', '版本', '', 'v3.6.19（306019）', null, true);
+  h += erow('ℹ️', '版本', '', 'v3.6.20（306020）', null, true);
   h += erow('📜', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')", true);
   h += erow('🔗', '源码', '', 'GitHub', "toast('浏览器里打开仓库')", true);
   h += erow('📘', '使用文档', '', '查看', "go('docs')", true);
@@ -1135,7 +1135,7 @@ function renderDrawer(){
   const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
 ['settings','gear','设置',0]];
   $('drawer').innerHTML =
-    '<div class="head"><b>抖音续火花cc</b><span>v3.6.19（306019）· 装于 12-02 12:50</span></div>' +
+    '<div class="head"><b>抖音续火花cc</b><span>v3.6.20（306020）· 装于 12-02 12:50</span></div>' +
     '<div class="dnav">' + items.map(it =>
       '<a class="' + (S.page === it[0] ? 'on' : '') + '" onclick="go(\'' + it[0] + '\')">' +
       '<span class="ic">' + IC[it[1]] + '</span>' + it[2] +

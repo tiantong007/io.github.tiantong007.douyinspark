@@ -2,7 +2,7 @@
 #
 # 用法:
 #   .\build.ps1                    签 A 版(lite)  → release\douyinspark.apk
-#   .\build.ps1 -Flavor full       签 B 版(full)  → release\douyinspark-full.apk
+#   .\build.ps1 -Flavor full       签 B 版(full)  → release\douyinpro.apk
 #
 # 工程无 native 库，只出一个通用 APK（不再按 ABI 分包）。
 # -Arm64Only 仅为兼容旧脚本保留，无实际作用。
@@ -17,7 +17,7 @@
 #   1) 环境变量  SPARK_KS_PASS / SPARK_KEY_PASS
 #   2) 文件      keystore\signing.txt —— 第一行 store 口令，第二行 key 口令
 #
-# 产物: release\douyinspark.apk / release\douyinspark-full.apk
+# 产物: release\douyinspark.apk / release\douyinpro.apk
 #       另写同名 .build.json，记录 commit + sha256，发版时用来确认包与源码同源
 param(
     [switch]$Arm64Only,
@@ -89,7 +89,7 @@ $outDir = "$root\android\app\build\outputs\apk\$Flavor\release"
 $unsigned = "$outDir\app-$Flavor-release-unsigned.apk"
 if (-not (Test-Path $unsigned)) { throw "没找到产物：$unsigned" }
 $aligned = "$root\.tmp\aligned.apk"
-$signed  = if ($Flavor -eq "full") { "$root\release\douyinspark-full.apk" } else { "$root\release\douyinspark.apk" }
+$signed  = if ($Flavor -eq "full") { "$root\release\douyinpro.apk" } else { "$root\release\douyinspark.apk" }
 New-Item -ItemType Directory -Force "$root\.tmp" | Out-Null
 New-Item -ItemType Directory -Force "$root\release" | Out-Null
 

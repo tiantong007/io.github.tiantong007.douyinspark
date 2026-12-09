@@ -7,8 +7,8 @@
 - 幂等而非重建：Release 已存在时只补/覆盖附件，避免删了重建导致下载链接失效。
 - 发完必须回读：gh 返回 0 只说明请求被接受，不说明附件在。断言 tag、附件名、
   字节数、镜像根目录文件清单，任一不符就非零退出。
-- xposed 只收 lite 包：两个 flavor 共用 applicationId，商店只认一个；多传一个
-  会让用户装错版本，因此自检里断言「恰好一个 APK」。
+- 两个商店条目（路线 B）：full / lite 各配不同 applicationId，各推一个镜像仓，
+  各仓只收本 flavor 的 APK；自检对每个镜像仓断言「恰好一个 APK」。
 """
 
 import argparse
@@ -27,11 +27,12 @@ GRADLE = ROOT / "android" / "app" / "build.gradle.kts"
 RELEASE_DIR = ROOT / "release"
 
 REPO_MAIN = "tiantong007/io.github.tiantong007.douyinspark"
-REPO_MIRROR = "Xposed-Modules-Repo/io.github.tiantong007.douyinspark"
+REPO_MIRROR_FULL = "Xposed-Modules-Repo/io.github.tiantong007.douyinpro"
+REPO_MIRROR_LITE = "Xposed-Modules-Repo/io.github.tiantong007.douyinspark"
 MIRROR_FILES = {"LICENSE", "NOTICE", "README.md", "SUMMARY", "SOURCE_URL"}
 
 LITE = "douyinspark.apk"
-FULL = "douyinspark-full.apk"
+FULL = "douyinpro.apk"
 CHECKSUMS = "SHA256SUMS"
 
 
@@ -144,14 +145,14 @@ def verify_release(repo, tag, expect):
     print(f"  {repo} 附件校验通过：{sorted(got)}")
 
 
-def verify_mirror():
-    p = gh("api", f"repos/{REPO_MIRROR}/contents", "--jq", ".[].name", check=False)
+def verify_mirror(repo):
+    p = gh("api", f"repos/{repo}/contents", "--jq", ".[].name", check=False)
     if p.returncode != 0:
-        raise SystemExit(f"自检失败：读不到 {REPO_MIRROR} 根目录")
+        raise SystemExit(f"自检失败：读不到 {repo} 根目录")
     got = {ln.strip() for ln in p.stdout.splitlines() if ln.strip()}
     if got != MIRROR_FILES:
-        raise SystemExit(f"自检失败：镜像根目录为 {sorted(got)}，应为 {sorted(MIRROR_FILES)}")
-    print(f"  镜像根目录校验通过：{sorted(got)}")
+        raise SystemExit(f"自检失败：{repo} 镜像根目录为 {sorted(got)}，应为 {sorted(MIRROR_FILES)}")
+    print(f"  镜像根目录校验通过：{repo} {sorted(got)}")
 
 
 def cmd_check(_args):
@@ -179,20 +180,25 @@ def cmd_publish(args):
     title = f"{name}（{code}）"
 
     if args.dry_run:
-        print(f"dry-run：{tag}｜origin<-{LITE},{FULL},{CHECKSUMS.name}｜xposed<-{LITE}")
+        print(f"dry-run：{tag}｜origin<-{LITE},{FULL},{CHECKSUMS.name}"
+              f"｜full→{REPO_MIRROR_FULL}｜lite→{REPO_MIRROR_LITE}")
         return
 
     if not args.skip_mirror:
-        run([sys.executable, str(ROOT / "tools" / "sync-mirror.py")])
-        verify_mirror()
+        run([sys.executable, str(ROOT / "tools" / "sync-mirror.py"), "--flavor", "full"])
+        run([sys.executable, str(ROOT / "tools" / "sync-mirror.py"), "--flavor", "lite"])
+        verify_mirror(REPO_MIRROR_FULL)
+        verify_mirror(REPO_MIRROR_LITE)
 
     publish_release(REPO_MAIN, tag, title, notes, [lite, full, sums])
-    publish_release(REPO_MIRROR, tag, title, notes, [lite])
+    publish_release(REPO_MIRROR_FULL, tag, title, notes, [full])
+    publish_release(REPO_MIRROR_LITE, tag, title, notes, [lite])
 
     print("回读自检：")
     verify_release(REPO_MAIN, tag, [LITE, FULL, CHECKSUMS])
-    verify_release(REPO_MIRROR, tag, [LITE])
-    print(f"PASS {tag} 已发布到 {REPO_MAIN} 与 {REPO_MIRROR}")
+    verify_release(REPO_MIRROR_FULL, tag, [FULL])
+    verify_release(REPO_MIRROR_LITE, tag, [LITE])
+    print(f"PASS {tag} 已发布到 {REPO_MAIN} + 镜像 full/lite 两仓")
 
 
 def cmd_install_hooks(_args):

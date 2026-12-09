@@ -2,17 +2,17 @@
 
 抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.6.19 (306019) -->
-**v3.6.19**（versionCode 306019）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.6.20 (306020) -->
+**v3.6.20**（versionCode 306020）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 一套代码出两个包：
 
 | 包 | 应用名 | 产物 | 内容 |
 |---|---|---|---|
 | **A 版（lite）** | 抖音续火花cc | [`release/douyinspark.apk`](release/douyinspark.apk) | 只续火花，干净、无工具层、无接口 |
-| **B 版（full / MCP 版）** | 抖音续火花cc·全功能 | [`release/douyinspark-full.apk`](release/douyinspark-full.apk) | 续火花 + 81 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
+| **B 版（full / MCP 版）** | 抖音procc | [`release/douyinpro.apk`](release/douyinpro.apk) | 续火花 + 81 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
 
-两包**同包名同签名，只能装一个**（互斥安装，覆盖不丢配置）。
+两包**签名相同、包名各自独立**（lite=`io.github.tiantong007.douyinspark`，full=`io.github.tiantong007.douyinpro`），**可同时安装**；同时安装时 lite 自动让位、不重复发续火花，配置需各自导出/导入。
 
 **只需要续火花，推荐装 A 版；需要 81 个工具、本机 HTTP 或 MCP 接口，装 B 版（MCP 版）。**
 
@@ -46,7 +46,7 @@
 - **81 个工具**：私信 11 / 账号 9 / 视频 6 / 搜索 2 / 评论 6 / 互动 3 / 发布 3 / 数据库 4 / 通知 2 / 系统 2 / 逆向调试 33。清单见 [docs/工具目录.md](docs/工具目录.md)。
 - **本机 HTTP**：抖音进程内起 `127.0.0.1:19320`——`GET /api` 列表、`POST /api/{工具名}` 调用、`/mcp` 给 AI 客户端。
 - **App 内「工具台 / 调试」两页**：工具台按分组列出全部工具；调试页显示接口地址、宿主存活、快照数、工具数、curl 示例。
-- **AutoJs 只读接口**：ContentProvider `io.github.tiantong007.douyinspark.config`，见 [docs/接口契约.md](docs/接口契约.md)。
+- **AutoJs 只读接口**：ContentProvider `<applicationId>.config`（lite=`io.github.tiantong007.douyinspark.config`、full=`io.github.tiantong007.douyinpro.config`），见 [docs/接口契约.md](docs/接口契约.md)。
 
 ## 安装
 
@@ -63,7 +63,7 @@
 ```powershell
 # 环境：JAVA_HOME / ANDROID_HOME / 签名口令（见 keystore/local.env.ps1）
 .\build.ps1 -Flavor lite     # → release\douyinspark.apk
-.\build.ps1 -Flavor full     # → release\douyinspark-full.apk
+.\build.ps1 -Flavor full     # → release\douyinpro.apk
 ```
 
 构建前跑一致性检查：

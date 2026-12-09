@@ -47,7 +47,7 @@ android/release-signing.properties
 # 发布包随仓库提供（只保留 A/B 两个 APK，签名中间产物仍忽略）
 !/release/
 !/release/douyinspark.apk
-!/release/douyinspark-full.apk
+!/release/douyinpro.apk
 
 # 历史分析 / 决策记录（含真实昵称，仅本地）
 brainstorms/

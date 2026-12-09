@@ -24,7 +24,7 @@
 
 > `brainstorms/` 已在 `.gitignore` 中，只留本地；需要长期保留的结论已并入 `README.md`「已知限制」、ADR 或 `docs/ui/状态徽章规则.md`。
 >
-> **已知例外**：`release/douyinspark.apk` 与 `release/douyinspark-full.apk` 历史上已入库，目前仍被跟踪（`.gitignore` 保留了 `!` 例外），与上表「绝不上传」不一致。分发以 GitHub Release 附件为准，仓库里这两份不参与构建。见 ADR 0002。
+> **已知例外**：`release/douyinspark.apk` 与 `release/douyinpro.apk` 历史上已入库，目前仍被跟踪（`.gitignore` 保留了 `!` 例外），与上表「绝不上传」不一致。分发以 GitHub Release 附件为准，仓库里这两份不参与构建。见 ADR 0002。
 
 ## 三、文档分层
 
@@ -67,6 +67,6 @@ git add -A && git commit -m "vX.Y.Z: ..." && git push origin main
 python tools/publish.py publish --notes .tmp/release-notes.md
 ```
 
-`publish` 做的事：校验产物与 HEAD 同源 → 写 `SHA256SUMS` → `sync-mirror.py` 同步 5 个根文件 → 主仓库发 `douyinspark.apk` + `douyinspark-full.apk` + `SHA256SUMS` → 镜像仓库只发 `douyinspark.apk` → 回读两侧附件名与字节数断言。重复执行是幂等的（`--clobber` 覆盖），`--dry-run` 只打印。
+`publish` 做的事：校验产物与 HEAD 同源 → 写 `SHA256SUMS` → `sync-mirror.py` 同步 5 个根文件 → 主仓库发 `douyinspark.apk` + `douyinpro.apk` + `SHA256SUMS` → 镜像仓库只发 `douyinspark.apk` → 回读两侧附件名与字节数断言。重复执行是幂等的（`--clobber` 覆盖），`--dry-run` 只打印。
 
 镜像仓库的 tag 必须是 `<VersionCode>-vX.Y.Z`（如 `305000-v3.5.0`），LSPosed 靠它匹配版本。
