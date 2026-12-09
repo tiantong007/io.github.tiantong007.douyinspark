@@ -4,7 +4,7 @@
 
 ```powershell
 ./build.ps1 -Flavor lite     # → release/douyinspark.apk
-./build.ps1 -Flavor full     # → release/douyinspark-full.apk
+./build.ps1 -Flavor full     # → release/douyinpro.apk
 ```
 
 `build.ps1` 会读 `keystore/local.env.ps1` 设置 `JAVA_HOME=D:\czj\xxrj\jdk21`，再调 gradlew。
@@ -52,8 +52,8 @@ JAVA_HOME="D:/czj/xxrj/jdk21" PATH="D:/czj/xxrj/jdk21/bin:$PATH" ./gradlew.bat :
 
 `adb install -r` 会强制杀掉目标应用，模块代码不会自动生效。装完必须走完这几步，缺一步拿到的都是旧行为：
 
-1. `adb install -r -d release/douyinspark-full.apk`（版本号回退时 `-d` 必需，否则静默失败）
-2. 回读核对：`adb shell dumpsys package io.github.tiantong007.douyinspark | grep versionName`
+1. `adb install -r -d release/douyinpro.apk`（版本号回退时 `-d` 必需，否则静默失败）
+2. 回读核对：`adb shell dumpsys package io.github.tiantong007.douyinpro | grep versionName`（装 lite 则用 io.github.tiantong007.douyinspark）
 3. `adb shell am force-stop com.ss.android.ugc.aweme`
 4. `adb shell monkey -p com.ss.android.ugc.aweme -c android.intent.category.LAUNCHER 1`
 5. 等就绪（≥6 秒）后重建转发：`adb forward tcp:19320 tcp:19320`
@@ -83,7 +83,8 @@ python tools/publish.py publish --notes .tmp/release-notes.md
 ## 两个远程
 
 - `origin` → `tiantong007/io.github.tiantong007.douyinspark`：全量代码。
-- `xposed` → `Xposed-Modules-Repo/io.github.tiantong007.douyinspark`：只有 `LICENSE` / `NOTICE` / `README.md` / `SOURCE_URL` / `SUMMARY` 五个文件，由 `tools/sync-mirror.py` 用 orphan 提交重建。
+- `xposed` → `Xposed-Modules-Repo/io.github.tiantong007.douyinspark`：**lite 镜像仓**（包名=base），只有 `LICENSE` / `NOTICE` / `README.md` / `SOURCE_URL` / `SUMMARY` 五个文件，由 `tools/sync-mirror.py` 用 orphan 提交重建。
+- `xposed-pro` → `Xposed-Modules-Repo/io.github.tiantong007.douyinpro`：**full 镜像仓**（包名=douyinpro），同样 5 个文件，由 `tools/sync-mirror.py --flavor full` 重建。
 
 <!-- BEGIN rules:hostapi v3 -->
 ## 宿主接口纪律
