@@ -17,7 +17,7 @@ Xposed-Modules-Repo 的硬约束（其官方 README）：**每个商店仓根目
 ## 代价与对策
 - **可同时安装**（两 applicationId）→ 有「双注入 / 双向抖音重复发续火花」风险。对策：`hookApplicationAttach` 首进程守卫——当自身是 lite 且检测到 full 包已安装时，lite 跳过调度（installRefreshReceiver/scheduleOnAppStart/startDayWatcher），日志提示「lite 版让位」，把续火花让给 full。
 - 不能覆盖安装、配置不共享 → 配置走 App 内导出/导入。
-- 发布链双轨 → `publish.py` 按 flavor 推两个镜像仓；`sync-mirror.py` 参数化 `--flavor full|lite`、`--remote xposed|xposed-lite`。
+- 发布链双轨 → `publish.py` 按 flavor 推两个镜像仓；`sync-mirror.py` 参数化 `--flavor full|lite`、`--remote xposed-pro|xposed`。
 
 ## 运行期包名的实现要点
 `applicationId` 编译期无法在运行时直接取（无 BuildConfig 该字段的注入点，且模块运行在宿主进程）。做法：`libxposed` 的 `moduleApplicationInfo.packageName` → `SparkerEntry.onModuleLoaded(module, process, modulePackage)` → 写入 `ModuleIdentity.packageName`（`@Volatile`，缺省 base 包名）。原先散落的 `MODULE_PACKAGE` 常量（SparkTuning / SettingsInjector）、`HostProbe` / `SettingsInjector` / `ConfigContract.install` 的硬编码全部改读 `ModuleIdentity.packageName`。

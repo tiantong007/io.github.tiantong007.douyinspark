@@ -6,8 +6,8 @@
 main 历史只有一条，永远不带进源码。
 
 用法：
-    python tools/sync-mirror.py --flavor full              # 同步 full 镜像（remote 默认 xposed）
-    python tools/sync-mirror.py --flavor lite              # 同步 lite 镜像（remote 默认 xposed-lite）
+    python tools/sync-mirror.py --flavor full              # 同步 full 镜像（remote 默认 xposed-pro）
+    python tools/sync-mirror.py --flavor lite              # 同步 lite 镜像（remote 默认 xposed）
     python tools/sync-mirror.py --flavor lite --dry-run    # 只生成到 .tmp/mirror_repo_lite，不推
 
 发版还要单独建 Release（本脚本不碰），见 publish.py 的 publish_release。
@@ -152,7 +152,7 @@ def build_stage(flavor: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--flavor", choices=["full", "lite"], default="full")
-    ap.add_argument("--remote", help="git remote 名，缺省 full=xposed / lite=xposed-lite")
+    ap.add_argument("--remote", help="git remote 名，缺省 full=xposed-pro / lite=xposed")
     ap.add_argument("--dry-run", action="store_true", help="只生成到 .tmp/mirror_repo_<flavor>，不推送")
     args = ap.parse_args()
 
