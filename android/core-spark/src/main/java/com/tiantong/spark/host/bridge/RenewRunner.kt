@@ -124,15 +124,9 @@ internal fun runRenewLocked(
     if (respectEnabled && !config.enabled) return error("总开关未开启")
     if (AccountBridge.getCurrentUserId().isNullOrBlank()) return error("未登录")
 
-    var conversations = loadConversations() ?: return error("会话列表获取失败（IM 未初始化或链路变动）")
-
-    var waits = 0
-    while (conversations.length() == 0 && waits < 6) {
-        Thread.sleep(2_500L)
-        waits++
-        conversations = loadConversations() ?: break
-    }
+    val conversations = loadConversationsStable() ?: return error("会话列表获取失败（IM 未初始化或链路变动）")
     if (conversations.length() == 0) return error("会话列表还没加载完（0 条），稍后再试")
+    HostTrace.add(context, "续火花读取会话：${conversations.length()} 条（稳定窗口内）")
     val today = dayKey(Date())
 
     val sent = JSONArray()

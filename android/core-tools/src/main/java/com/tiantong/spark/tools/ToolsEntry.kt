@@ -136,7 +136,7 @@ object ToolsEntry {
         lastResumeCheckMs = now
         runCatching {
             val cfg = ConfigClient.read(context)
-            if (cfg?.relationCollectRequested == true) {
+            if (cfg?.relationCollectRequested == true || cfg?.relationSnapshotEnabled == true) {
                 collectRelationSnapshot(context)
             }
             if (cfg?.mediaCaptureRequested == true) {
@@ -149,6 +149,7 @@ object ToolsEntry {
     private fun startMcpServer(m: XposedModule, appContext: Context) {
         this.appContext = appContext
         HostRuntime.context = appContext
+        if (HostRuntime.processName != appContext.packageName) return
         if (!ModulePrefs.isEnabled(appContext)) return
 
         val apkPath = appContext.packageResourcePath
@@ -167,7 +168,6 @@ object ToolsEntry {
             runCatching { FeatureWarmup.warmUpIfNeeded() }
                 .onFailure { ModLog.e("适配预热失败", it) }
         }
-        collectRelationSnapshot(appContext)
         captureMedia(appContext)
         McpServerHost.start(ModulePrefs.getPort(appContext))
     }
@@ -240,6 +240,8 @@ object ToolsEntry {
                     }
                     runCatching { Thread.sleep(15000L) }
                 }
+            } catch (t: Throwable) {
+                ModLog.w("关系快照采集异常", t)
             } finally {
                 collecting.set(false)
             }

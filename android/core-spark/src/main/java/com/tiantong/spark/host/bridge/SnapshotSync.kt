@@ -239,12 +239,45 @@ internal fun pushSnapshotToModule(
 
 internal fun loadConversations(): JSONArray? = fetchConversations().conversations
 
+internal fun loadConversationsStable(budgetMs: Long = CONV_STABLE_BUDGET_MS): JSONArray? {
+    var prevIds: Set<String>? = null
+    var prevSpark = -1
+    val deadline = System.currentTimeMillis() + budgetMs
+    while (true) {
+        val convs = fetchConversations(light = true).conversations
+        if (convs != null && convs.length() > 0) {
+            val ids = HashSet<String>()
+            var spark = 0
+            for (i in 0 until convs.length()) {
+                val c = convs.optJSONObject(i) ?: continue
+                val id = c.optString("conversationId")
+                if (id.isNotEmpty()) ids.add(id)
+                if (c.has("spark")) spark++
+            }
+            val stable = ids == prevIds && spark == prevSpark
+            prevIds = ids
+            prevSpark = spark
+            if (stable) break
+        }
+        if (System.currentTimeMillis() >= deadline) break
+        Thread.sleep(CONV_STABLE_SAMPLE_MS)
+    }
+    return fetchConversations().conversations
+}
+
 internal fun traceConversations(
     context: Context,
     fetched: Fetched,
 ) {
     val conversations = fetched.conversations ?: return
-    HostTrace.add(context, "IM 会话 ${fetched.total} 条，进入快照的 ${conversations.length()} 条")
+    var sparkPresent = 0
+    for (index in 0 until conversations.length()) {
+        if (conversations.optJSONObject(index)?.has("spark") == true) sparkPresent++
+    }
+    HostTrace.add(
+        context,
+        "IM 会话 ${fetched.total} 条，进入快照的 ${conversations.length()} 条，其中带火花数据 $sparkPresent 条",
+    )
     for (index in 0 until conversations.length()) {
         val conversation = conversations.optJSONObject(index) ?: continue
         val name = conversation.optString("remarkName").ifBlank { conversation.optString("name") }
