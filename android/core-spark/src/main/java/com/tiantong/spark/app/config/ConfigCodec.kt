@@ -14,6 +14,7 @@ import com.tiantong.spark.app.config.model.SandboxVar
 object ConfigCodec {
     private const val KEY_VERSION = "version"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_MCP_ENABLED = "mcpEnabled"
     private const val KEY_GROUPS = "groups"
     private const val KEY_CONVERSATIONS = "conversations"
     private const val KEY_SENT_DAYS = "sentDays"
@@ -179,6 +180,7 @@ object ConfigCodec {
         return JSONObject()
             .put(KEY_VERSION, config.version)
             .put(KEY_ENABLED, config.enabled)
+            .put(KEY_MCP_ENABLED, config.mcpEnabled)
             .put(KEY_GROUPS, groups)
             .put(KEY_CONVERSATIONS, conversations)
             .put(KEY_SENT_DAYS, sentDays)
@@ -245,6 +247,7 @@ object ConfigCodec {
         return SparkConfig(
             version = 4,
             enabled = root.optBoolean(KEY_ENABLED),
+            mcpEnabled = root.optBoolean(KEY_MCP_ENABLED, true),
             groups = groups,
             conversations = conversations,
             sentDays = sentDays,

@@ -63,6 +63,7 @@ data class SparkConfig(
 
     val version: Int = 4,
     val enabled: Boolean = false,
+    val mcpEnabled: Boolean = true,
     val groups: List<TemplateGroup> = emptyList(),
     val conversations: List<ConversationTemplate> = emptyList(),
     val sentDays: Map<String, String> = emptyMap(),

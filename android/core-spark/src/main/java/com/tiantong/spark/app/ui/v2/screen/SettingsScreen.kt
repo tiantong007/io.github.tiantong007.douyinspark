@@ -21,6 +21,7 @@ import com.tiantong.spark.app.ui.v2.comp.lp
 import com.tiantong.spark.app.ui.v2.comp.note
 import com.tiantong.spark.app.ui.v2.comp.row
 import com.tiantong.spark.app.ui.v2.comp.settingRow
+import com.tiantong.spark.app.ui.v2.comp.toggleRow
 import com.tiantong.spark.app.ui.v2.comp.text
 import com.tiantong.spark.app.ui.v2.comp.tip
 import com.tiantong.spark.app.ui.v2.nav.Page
@@ -85,6 +86,30 @@ class SettingsScreen(internal val shell: Shell) : PageView {
                 )
             },
         )
+
+        if (isFullFlavor()) {
+            root.addView(
+                secHead(
+                    "MCP 服务",
+                    "full 版工具层内置本地 REST/MCP 服务（默认 127.0.0.1:19320）。关闭后抖音进程重启不再拉起服务，可释放端口。",
+                ),
+            )
+            root.addView(
+                ctx.card(8).apply {
+                    addView(
+                        ctx.toggleRow(
+                            "启用 MCP 服务",
+                            "关闭并重启抖音后生效；lite 版无此开关",
+                            config.mcpEnabled,
+                            emoji = "🔌",
+                        ) { on ->
+                            shell.state.update { it.copy(mcpEnabled = on) }
+                            shell.rebuild()
+                        },
+                    )
+                },
+            )
+        }
 
         root.addView(secHead("关于"))
         root.addView(
@@ -251,6 +276,8 @@ class SettingsScreen(internal val shell: Shell) : PageView {
             }
         }
     }
+
+    private fun isFullFlavor(): Boolean = ctx.packageName == "io.github.tiantong007.douyinpro"
 
     private fun versionText(): String =
         runCatching {

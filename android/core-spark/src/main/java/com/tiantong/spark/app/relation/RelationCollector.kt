@@ -30,8 +30,17 @@ object RelationCollector {
     ): CollectionOutcome {
         source ?: return CollectionOutcome(false, "关系数据源不可用（需完整版）", null)
 
-        val following = source.fetchFollowing()
-        val followers = source.fetchFollowers()
+        val following: RelationFetch
+        val followers: RelationFetch
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val fFollowing = pool.submit(java.util.concurrent.Callable { source.fetchFollowing() })
+            val fFollowers = pool.submit(java.util.concurrent.Callable { source.fetchFollowers() })
+            following = fFollowing.get()
+            followers = fFollowers.get()
+        } finally {
+            pool.shutdown()
+        }
         if (!following.complete || !followers.complete) {
             return CollectionOutcome(
                 false,

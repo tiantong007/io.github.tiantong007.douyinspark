@@ -19,14 +19,16 @@ object DouToastHelper {
         context: Context,
         message: String,
     ) {
-        val app = context.applicationContext
+        val app = context.applicationContext ?: context
         uiThread.post {
-            val hostToast = resolved.getOrPut(app.classLoader) { pick(app.classLoader) }
-            val shownByHost = hostToast?.let { method ->
-                runCatching { method.invoke(null, app, message) }.isSuccess
-            } ?: false
-            if (!shownByHost) {
-                runCatching { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
+            runCatching {
+                val hostToast = resolved.getOrPut(app.classLoader) { pick(app.classLoader) }
+                val shownByHost = hostToast?.let { method ->
+                    runCatching { method.invoke(null, app, message) }.isSuccess
+                } ?: false
+                if (!shownByHost) {
+                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

@@ -24,6 +24,7 @@ object ImToolBridge {
         )
 
     private const val PROFILE_BUDGET_MS = 15_000L
+    private const val PREFETCH_TIMEOUT_MS = 8_000L
 
     fun getConversationsJson(
         limit: Int,
@@ -44,6 +45,7 @@ object ImToolBridge {
                 ?: return JsonOut.err("会话列表读取失败")
 
         val ownerUid = currentUid()
+        prefetchPeerProfiles(conversations, ownerUid, isGroup)
         val profileDeadline = System.currentTimeMillis() + PROFILE_BUDGET_MS
         val wantSpark = withSpark || sparkOnly || sparkState != null
         val result = JSONArray()
@@ -72,6 +74,40 @@ object ImToolBridge {
             .put("returned", result.length())
             .put("conversations", result)
             .toString()
+    }
+
+    private fun prefetchPeerProfiles(
+        conversations: List<*>,
+        ownerUid: String?,
+        isGroupFilter: Boolean?,
+    ) {
+        val peers = java.util.LinkedHashSet<String>()
+        for (conv in conversations) {
+            conv ?: continue
+            val convIsGroup = conversationIsGroup(conv) ?: continue
+            if (isGroupFilter != null && convIsGroup != isGroupFilter) continue
+            if (convIsGroup) continue
+            val peer =
+                (Reflect.getter(conv, "getMemberIds") as? List<*>)
+                    ?.mapNotNull { it?.toString() }
+                    ?.firstOrNull { it != ownerUid && it.isNotBlank() && it != "0" }
+                    ?: continue
+            peers += peer
+        }
+        if (peers.size <= 1) return
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(6, peers.size))
+        try {
+            val tasks =
+                peers.map { uid ->
+                    java.util.concurrent.Callable {
+                        runCatching { ImUserToolBridge.resolve(uid) }
+                        Unit
+                    }
+                }
+            pool.invokeAll(tasks, PREFETCH_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     private fun matchesSpark(

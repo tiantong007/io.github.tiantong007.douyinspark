@@ -151,6 +151,7 @@ object ToolsEntry {
         HostRuntime.context = appContext
         if (HostRuntime.processName != appContext.packageName) return
         if (!ModulePrefs.isEnabled(appContext)) return
+        if (runCatching { ConfigClient.read(appContext)?.mcpEnabled }.getOrNull() == false) return
 
         val apkPath = appContext.packageResourcePath
         val moduleApkPath = m.moduleApplicationInfo.sourceDir

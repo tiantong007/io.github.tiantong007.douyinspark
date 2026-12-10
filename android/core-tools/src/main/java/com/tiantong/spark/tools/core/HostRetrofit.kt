@@ -5,6 +5,9 @@ import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.HostRuntime
 
 object HostRetrofit {
+    @Volatile
+    private var cachedRetrofit: Any? = null
+
     private const val RETROFIT_SERVICE = "com.ss.android.ugc.aweme.services.RetrofitService"
     private const val I_RETROFIT_SERVICE = "com.ss.android.ugc.aweme.framework.services.IRetrofitService"
     private const val I_RETROFIT = "com.ss.android.ugc.aweme.framework.services.IRetrofit"
@@ -12,16 +15,19 @@ object HostRetrofit {
 
     fun create(apiClass: Class<*>): Any? =
         runCatching {
-            val service = service()
-            val prefix =
-                HostRuntime
-                    .hostClass(COMMON_CONSTANTS)
-                    .getField("API_URL_PREFIX_SI")
-                    .get(null) as String
             val retrofit =
-                service.javaClass
-                    .getMethod("createNewRetrofit", String::class.java)
-                    .invoke(service, prefix)
+                cachedRetrofit ?: run {
+                    val service = service()
+                    val prefix =
+                        HostRuntime
+                            .hostClass(COMMON_CONSTANTS)
+                            .getField("API_URL_PREFIX_SI")
+                            .get(null) as String
+                    service.javaClass
+                        .getMethod("createNewRetrofit", String::class.java)
+                        .invoke(service, prefix)
+                        .also { cachedRetrofit = it }
+                }
             HostRuntime
                 .hostClass(I_RETROFIT)
                 .methods

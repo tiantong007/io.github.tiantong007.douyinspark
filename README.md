@@ -1,11 +1,19 @@
-# 抖音续火花cc
+# 抖音续火花cc · 抖音procc（douyinspark）
 
-抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
+<p align="center">
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark"><img src="https://img.shields.io/badge/源码仓库-douyinspark-181717?logo=github" alt="源码仓库"></a>
+  <a href="https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark"><img src="https://img.shields.io/badge/A版-抖音续火花cc-2f81f7" alt="A版仓库"></a>
+  <a href="https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro"><img src="https://img.shields.io/badge/B版-抖音procc-d73a4a" alt="B版仓库"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/stargazers"><img src="https://img.shields.io/github/stars/tiantong007/io.github.tiantong007.douyinspark?style=social" alt="Star"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark" alt="Issue"></a>
+</p>
 
-<!-- version-anchor: v3.6.20 (306020) -->
-**v3.6.20**（versionCode 306020）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+抖音「自动续火花」LSPosed 模块，一套代码出两个包：**A 版 抖音续火花cc（只续火花）** 与 **B 版 抖音procc（续火花 + 81 工具 + MCP）**。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-一套代码出两个包：
+<!-- version-anchor: v3.6.21 (306021) -->
+**v3.6.21**（versionCode 306021）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+
+一套代码出两个包：**lite = 抖音续火花cc（只续火花）· full = 抖音procc（+81 工具 · MCP）**
 
 | 包 | 应用名 | 产物 | 内容 |
 |---|---|---|---|
@@ -18,15 +26,28 @@
 
 ## 界面原型
 
-- [**原版 A · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)
-- [**MCP 版 B · 网页在线预览**](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)
+两版各有独立可点原型，截图即入口：
+
+**A 版 · 抖音续火花cc**（[网页在线预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)）
 
 <p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="380" alt="状态看板"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-settings.png" width="380" alt="设置页"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="380" alt="A版 状态看板"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer.png" width="380" alt="A版 侧边栏"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-settings.png" width="380" alt="A版 设置页"></a>
 </p>
 
-<p align="center"><sub>左：状态看板 · 右：设置页（点击进入可点的网页原型）</sub></p>
+<p align="center"><sub>状态看板 · 侧边栏 · 设置页（点击进入 A 版可点原型）</sub></p>
+
+**B 版 · 抖音procc（MCP）**（[网页在线预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)）
+
+<p align="center">
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="380" alt="B版 状态看板"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer-b.png" width="380" alt="B版 侧边栏"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-tools.png" width="380" alt="B版 工具台"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-debug.png" width="380" alt="B版 调试页"></a>
+</p>
+
+<p align="center"><sub>状态看板 · 侧边栏 · 工具台 · 调试（点击进入 B 版可点原型）</sub></p>
 
 原型与原生 App 的同步规则见 [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md)。
 

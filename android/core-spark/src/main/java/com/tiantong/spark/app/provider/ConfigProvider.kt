@@ -44,6 +44,8 @@ object ConfigContract {
 
     const val METHOD_MARK_SENT = "markSent"
 
+    const val METHOD_MARK_SENT_BATCH = "markSentBatch"
+
     const val METHOD_PUT_SNAPSHOTS = "putSnapshots"
 
     const val METHOD_NOTE = "note"
@@ -161,6 +163,24 @@ class ConfigProvider : ContentProvider() {
                 } else {
                     ConfigStore.update(context) { config ->
                         config.copy(sentDays = config.sentDays + (arg to day))
+                    }
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
+                }
+            }
+
+            ConfigContract.METHOD_MARK_SENT_BATCH -> {
+                val day = extras?.getString(ConfigContract.KEY_DAY)
+                val idsJson = extras?.getString(ConfigContract.KEY_JSON)
+                if (day == null || idsJson == null) {
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
+                } else {
+                    val ids = JSONArray(idsJson)
+                    ConfigStore.update(context) { config ->
+                        var days = config.sentDays
+                        for (i in 0 until ids.length()) {
+                            days = days + (ids.optString(i) to day)
+                        }
+                        config.copy(sentDays = days)
                     }
                     Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
                 }

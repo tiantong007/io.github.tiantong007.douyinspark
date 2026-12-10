@@ -80,11 +80,24 @@ internal fun Server.registerAccountTools() {
         val full = request.arguments.boolArg("full", false)
         withContext(Dispatchers.IO) {
             toolCall {
+                val ids = uids.filter { it.isNotBlank() }
+                val fetched: List<String> =
+                    if (ids.isEmpty()) {
+                        emptyList()
+                    } else {
+                        val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(6, ids.size))
+                        try {
+                            pool.invokeAll(
+                                ids.map { uid ->
+                                    java.util.concurrent.Callable { ProfileBridge.getUserProfileJson(uid, full) }
+                                },
+                            ).map { it.get() }
+                        } finally {
+                            pool.shutdown()
+                        }
+                    }
                 val arr = JSONArray()
-                for (uid in uids) {
-                    if (uid.isBlank()) continue
-                    arr.put(JSONObject(ProfileBridge.getUserProfileJson(uid, full)))
-                }
+                for (json in fetched) arr.put(JSONObject(json))
                 JSONObject().put("ok", true).put("count", arr.length()).put("profiles", arr).toString()
             }
         }

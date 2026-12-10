@@ -30,6 +30,12 @@ object ConfigClient {
             putString(ConfigContract.KEY_DAY, day)
         }
 
+    fun markSentBatch(context: Context, conversationIds: List<String>, day: String): Boolean =
+        ok(context, ConfigContract.METHOD_MARK_SENT_BATCH) {
+            putString(ConfigContract.KEY_JSON, org.json.JSONArray(conversationIds).toString())
+            putString(ConfigContract.KEY_DAY, day)
+        }
+
     fun note(context: Context, text: String, at: Long): Boolean =
         ok(context, ConfigContract.METHOD_NOTE, text) {
             putLong(ConfigContract.KEY_TIME, at)

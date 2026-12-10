@@ -18,6 +18,13 @@ SRC = os.path.join(ROOT, "docs", "ui", "index.html")
 DST = os.path.join(ROOT, "docs", "ui", "index-b.html")
 CATALOG = os.path.join(ROOT, "android", "app", "src", "main", "assets", "tools_catalog.json")
 
+# B 版（MCP）页面品牌/标题：index.html 保持「抖音续火花cc」，生成 B 版时换成「抖音procc」
+BRAND_REPL = [
+    ("<title>抖音续火花cc · 界面</title>", "<title>抖音procc · 界面（MCP 版）</title>"),
+    ("<h1>抖音续火花cc · 界面</h1>", "<h1>抖音procc · 界面（MCP 版）</h1>"),
+    ('<h1 id="title">抖音续火花cc</h1>', '<h1 id="title">抖音procc</h1>'),
+]
+
 OLD_ITEMS = """  const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
 ['settings','gear','设置',0]];"""
 NEW_ITEMS = """  const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
@@ -176,6 +183,11 @@ def main():
     extra = EXTRA_TMPL.replace("__TOOLS_JSON__", tools_json).replace("__TOOL_COUNT__", str(count))
     b = s.replace(OLD_ITEMS, NEW_ITEMS).replace(OLD_BR, NEW_BR)
     b = b.replace("function render(){", extra + "function render(){", 1)
+    for _a, _c in BRAND_REPL:
+        if _a not in s:
+            print("[ERROR] 找不到 B 版品牌锚点：%r" % (_a[:40],), file=sys.stderr)
+            return 1
+        b = b.replace(_a, _c)
     io.open(DST, "w", encoding="utf-8", newline="").write(b)
     print("generated %s (%d tools)" % (os.path.relpath(DST, ROOT), count))
     return 0

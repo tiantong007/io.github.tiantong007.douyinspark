@@ -275,16 +275,25 @@ object ImMsgToolBridge {
 
             var msgId = 0L
             var imageMeta: JSONObject? = null
-            for (attempt in 1..20) {
-                Thread.sleep(3000)
+            val backoffMs = longArrayOf(200, 300, 500, 800, 1200, 2000, 3000, 3000, 3000, 3000)
+            var waitedMs = 0L
+            var attempt = 0
+            while (true) {
                 val now = ImMsgBridge.latestSelfImageMsgId(conversationId)
                 if (now.first > before && now.first > 0) {
                     msgId = now.first
                     imageMeta = now.second
                     break
                 }
+                if (attempt >= backoffMs.size) break
+                val delay = backoffMs[attempt]
+                Thread.sleep(delay)
+                waitedMs += delay
+                attempt++
             }
-            if (msgId <= 0L) return JsonOut.err("发送超时（10 秒内未观察到图片消息落地，可稍后用 getMessages 确认）")
+            if (msgId <= 0L) {
+                return JsonOut.err("发送超时（约 ${waitedMs / 1000} 秒内未观察到图片消息落地，可稍后用 getMessages 确认）")
+            }
 
             JSONObject()
                 .put("ok", true)

@@ -129,6 +129,9 @@ internal fun runRenewLocked(
     HostTrace.add(context, "续火花读取会话：${conversations.length()} 条（稳定窗口内）")
     val today = dayKey(Date())
 
+    val sentDaysNow = config.sentDays.toMutableMap()
+    val pendingMarkSent = mutableListOf<String>()
+
     val sent = JSONArray()
     val skipped = JSONArray()
     val failed = JSONArray()
@@ -218,8 +221,7 @@ internal fun runRenewLocked(
         val conversationId = conversation.optString("conversationId")
         if (!sentThisRun.add(conversationId)) continue
 
-        val alreadySentToday =
-            !ignoreSentToday && ConfigClient.read(context)?.sentDays?.get(conversationId) == today
+        val alreadySentToday = !ignoreSentToday && sentDaysNow[conversationId] == today
         if (alreadySentToday) {
             skipped.put(JSONObject().put("conversationId", conversationId).put("reason", "今日已发送"))
             continue
@@ -339,7 +341,9 @@ internal fun runRenewLocked(
             segmentsJson = segResults.toString(),
         )
         if (success) {
-            ConfigClient.markSent(context, conversationId, today)
+            sentDaysNow[conversationId] = today
+            pendingMarkSent += conversationId
+            if (pendingMarkSent.size >= MARK_SENT_BATCH) flushMarkSent(context, pendingMarkSent, today)
             sent.put(
                 JSONObject().put("conversationId", conversationId).put("name", name)
                     .put("text", text).put("msgId", lastMsgId)
@@ -365,6 +369,7 @@ internal fun runRenewLocked(
     }
 
     if (abortedReason.isNotEmpty()) failed.put(JSONObject().put("aborted", abortedReason))
+    flushMarkSent(context, pendingMarkSent, today)
     applyScriptMutations(context, config, pendingSandbox, pendingSandboxDeletes, macroOps)
     val skippedCount = skipped.length()
     val sentCount = sent.length()
@@ -388,6 +393,18 @@ internal fun runRenewLocked(
         .put("sent", sent)
         .put("skipped", skipped)
         .put("failed", failed)
+}
+
+private const val MARK_SENT_BATCH = 8
+
+private fun flushMarkSent(
+    context: Context,
+    pending: MutableList<String>,
+    day: String,
+) {
+    if (pending.isEmpty()) return
+    ConfigClient.markSentBatch(context, pending.toList(), day)
+    pending.clear()
 }
 
 private fun randomGapMs(
