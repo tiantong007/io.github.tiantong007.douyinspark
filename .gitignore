@@ -62,3 +62,7 @@ __pycache__/
 /release/*.build.json
 
 .rules-backup/
+
+# 本地 agent 工具目录（不入库）
+.dsh/
+.claude/

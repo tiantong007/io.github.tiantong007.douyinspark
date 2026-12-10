@@ -86,6 +86,12 @@ python tools/publish.py publish --notes .tmp/release-notes.md
 - `xposed` → `Xposed-Modules-Repo/io.github.tiantong007.douyinspark`：**lite 镜像仓**（包名=base），只有 `LICENSE` / `NOTICE` / `README.md` / `SOURCE_URL` / `SUMMARY` 五个文件，由 `tools/sync-mirror.py` 用 orphan 提交重建。
 - `xposed-pro` → `Xposed-Modules-Repo/io.github.tiantong007.douyinpro`：**full 镜像仓**（包名=douyinpro），同样 5 个文件，由 `tools/sync-mirror.py --flavor full` 重建。
 
+## 文档纪律
+
+- `docs/` 目录下未经用户明确允许，**禁止新增任何文件（含新建子目录）**；确需新增先征得同意。已有文档的修订不受限。
+- 内部工作稿（方案 / 需求记录 / 测试记录 / 调研稿）放 `.internal/docs-archive/`，不进 `docs/`。
+- `docs/adr/` 架构决策记录与对外说明文档（接口契约 / 工具目录 / 同步规范等）可正常维护。
+
 <!-- BEGIN rules:hostapi v3 -->
 ## 宿主接口纪律
 
