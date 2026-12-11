@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.tiantong.spark.app.alarm.DailyAlarm
+import com.tiantong.spark.host.bridge.ModuleIdentity
 import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.ui.v2.comp.AppBar
 import com.tiantong.spark.app.ui.v2.comp.MATCH
@@ -293,7 +294,7 @@ class SparkActivity : Activity(), Shell {
         drawer.addView(
             column().apply {
                 setPadding(dp(12), dp(10), dp(12), dp(20))
-                addView(text("抖音续火花cc", 17f, Tokens.INK, bold = true))
+                addView(text(ModuleIdentity.displayName(this@SparkActivity), 17f, Tokens.INK, bold = true))
                 addView(text(versionLine(), 11.5f, Tokens.INK_DIM), lp(WRAP, WRAP, top = 3))
             },
             LinearLayout.LayoutParams(MATCH, WRAP),

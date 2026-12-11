@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.view.View
 import android.widget.LinearLayout
 import com.tiantong.spark.app.provider.ConfigContract
+import com.tiantong.spark.host.bridge.ModuleIdentity
 import com.tiantong.spark.app.ui.v2.comp.card
 import com.tiantong.spark.app.ui.v2.comp.column
 import com.tiantong.spark.app.ui.v2.comp.dp
@@ -136,7 +137,7 @@ class DebugScreen(shell: Shell) : PageView {
 
     private fun diagnostic(config: com.tiantong.spark.app.config.SparkConfig, toolCount: Int): String =
         buildString {
-            appendLine("抖音续火花cc 诊断")
+            appendLine("${ModuleIdentity.displayName(context)} 诊断")
             appendLine("apiVersion=${ConfigContract.API_VERSION}")
             appendLine("provider=${ConfigContract.AUTHORITY}")
             appendLine("rest=http://127.0.0.1:19320/api")

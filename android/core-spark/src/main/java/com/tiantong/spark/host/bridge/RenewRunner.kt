@@ -375,13 +375,14 @@ internal fun runRenewLocked(
     val sentCount = sent.length()
     val failedCount = failed.length()
 
+    val name = ModuleIdentity.displayName(context)
     val text =
         when {
             sentCount > 0 ->
-                "（抖音续火花cc：已发 $sentCount 个" +
+                "（$name：已发 $sentCount 个" +
                     (if (skippedCount > 0) "，跳过 $skippedCount 个" else "") +
                     (if (failedCount > 0) "，失败 $failedCount 个" else "") + "）"
-            failedCount > 0 -> "（抖音续火花cc：$failedCount 个发送失败，其余今天已发）"
+            failedCount > 0 -> "（$name：$failedCount 个发送失败，其余今天已发）"
             skippedCount > 0 -> "（今天这 $skippedCount 个都发过了，等对方回）"
             else -> "（今天没有需要续火花的会话）"
         }

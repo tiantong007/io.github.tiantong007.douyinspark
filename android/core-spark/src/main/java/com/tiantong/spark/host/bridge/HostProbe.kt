@@ -74,7 +74,7 @@ internal fun hintModuleStoppedOncePerDay(
     runCatching { file.writeText(today) }
     com.tiantong.spark.core.DouToastHelper.show(
         context,
-        "（抖音续火花cc：模块 App 被系统停用，请打开一次）",
+        "（${ModuleIdentity.displayName(context)}：模块 App 被系统停用，请打开一次）",
     )
 }
 
@@ -112,7 +112,7 @@ fun scheduleOnAppStart() {
 
                         com.tiantong.spark.core.DouToastHelper.show(
                             context,
-                            "（抖音续火花cc：IM 未就绪，本次已跳过）",
+                            "（${ModuleIdentity.displayName(context)}：IM 未就绪，本次已跳过）",
                         )
                         return@runCatching
                     }
@@ -135,12 +135,12 @@ fun scheduleOnAppStart() {
                     val reason = summary.optString("error").ifBlank { "未知原因" }
                     HostTrace.add(context, "续火花未执行：$reason")
                     ModLog.i("自动续火花未执行：$reason")
-                    com.tiantong.spark.core.DouToastHelper.show(context, "（抖音续火花cc：$reason）")
+                    com.tiantong.spark.core.DouToastHelper.show(context, "（${ModuleIdentity.displayName(context)}：$reason）")
                 }
             }.onFailure {
                 HostTrace.add(context, "执行异常：${it.message ?: it.toString()}")
                 ModLog.e("自动续火花执行异常", it)
-                com.tiantong.spark.core.DouToastHelper.show(context, "（抖音续火花cc：执行异常）")
+                com.tiantong.spark.core.DouToastHelper.show(context, "（${ModuleIdentity.displayName(context)}：执行异常）")
             }
         },
         "spark-renew",
