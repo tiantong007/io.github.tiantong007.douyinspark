@@ -39,7 +39,7 @@ private val refreshReceiverInstalled = AtomicBoolean(false)
 private var refreshReceiver: BroadcastReceiver? = null
 
 fun refreshSnapshot(context: Context, light: Boolean = false, syncMedia: Boolean = false): RefreshOutcome {
-    val fetched = fetchConversations(light)
+    val fetched = loadConversationsStable(light = light, budgetMs = CONV_STABLE_REFRESH_BUDGET_MS)
     val conversations = fetched.conversations ?: return RefreshOutcome(false, fetched.error)
     if (conversations.length() == 0) return RefreshOutcome(false, "IM 会话列表为空（还没加载完）")
     val now = System.currentTimeMillis()
@@ -239,7 +239,10 @@ internal fun pushSnapshotToModule(
 
 internal fun loadConversations(): JSONArray? = fetchConversations().conversations
 
-internal fun loadConversationsStable(budgetMs: Long = CONV_STABLE_BUDGET_MS): JSONArray? {
+internal fun loadConversationsStable(
+    light: Boolean = false,
+    budgetMs: Long = CONV_STABLE_BUDGET_MS,
+): Fetched {
     var prevIds: Set<String>? = null
     var prevSpark = -1
     val deadline = System.currentTimeMillis() + budgetMs
@@ -262,7 +265,7 @@ internal fun loadConversationsStable(budgetMs: Long = CONV_STABLE_BUDGET_MS): JS
         if (System.currentTimeMillis() >= deadline) break
         Thread.sleep(CONV_STABLE_SAMPLE_MS)
     }
-    return fetchConversations().conversations
+    return fetchConversations(light = light)
 }
 
 internal fun traceConversations(

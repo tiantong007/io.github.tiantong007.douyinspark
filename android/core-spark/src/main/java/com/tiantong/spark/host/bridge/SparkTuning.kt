@@ -43,3 +43,5 @@ internal const val ALARM_WINDOW_BEFORE_MS = 10L * 60 * 1000
 internal const val CONV_STABLE_SAMPLE_MS = 1_500L
 
 internal const val CONV_STABLE_BUDGET_MS = 20_000L
+
+internal const val CONV_STABLE_REFRESH_BUDGET_MS = 6_000L
