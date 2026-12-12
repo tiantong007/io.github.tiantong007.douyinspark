@@ -15,7 +15,6 @@ object AvatarCache {
     private const val MAX_BYTES = 512 * 1024
     private const val TIMEOUT_MS = 8_000
     private const val UA = "Mozilla/5.0 (Linux; Android 14)"
-    private const val REFERER = "https://www.douyin.com/"
     private const val SYNC_BUDGET_MS = 30_000L
 
     private val failedUrls: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
@@ -123,15 +122,20 @@ object AvatarCache {
         lastFetchError = null
         var conn: HttpURLConnection? = null
         return try {
-            conn = URL(url).openConnection() as HttpURLConnection
+            val target = if (url.startsWith("http://")) "https://" + url.removePrefix("http://") else url
+            conn = URL(target).openConnection() as HttpURLConnection
             conn.connectTimeout = TIMEOUT_MS
             conn.readTimeout = TIMEOUT_MS
             conn.setRequestProperty("User-Agent", UA)
-            conn.setRequestProperty("Referer", REFERER)
             conn.instanceFollowRedirects = true
             val code = conn.responseCode
             if (code !in 200..299) {
                 lastFetchError = "HTTP $code"
+                return null
+            }
+            val type = conn.contentType.orEmpty()
+            if (!type.startsWith("image/")) {
+                lastFetchError = "非图片 $type"
                 return null
             }
             val bytes = conn.inputStream.use { it.readBytes() }
