@@ -19,6 +19,10 @@ object DailyAlarm {
 
     private const val DOUYIN_PACKAGE = "com.ss.android.ugc.aweme"
 
+    private const val PRELOAD_ATTEMPTS = 3
+    private const val PRELOAD_INTERVAL_MS = 10_000L
+    private const val PRELOAD_BUDGET_MS = 45_000L
+
     fun nextTriggerAt(hour: Int, minute: Int, now: Long = System.currentTimeMillis()): Long {
         val calendar = Calendar.getInstance()
         calendar.timeInMillis = now
@@ -144,8 +148,25 @@ object DailyAlarm {
     }
 
     private fun tryPreload(context: Context): Boolean {
-        lastPreloadError = null
-        return try {
+        var attempt = 0
+        val deadline = System.currentTimeMillis() + PRELOAD_BUDGET_MS
+        while (true) {
+            attempt++
+            if (probePreload(context)) {
+                if (attempt > 1) ModLog.i("provider 预载第 $attempt 次成功")
+                return true
+            }
+            val retryAt = System.currentTimeMillis() + PRELOAD_INTERVAL_MS
+            if (attempt >= PRELOAD_ATTEMPTS || retryAt >= deadline) break
+            ModLog.w("provider 预载第 $attempt 次失败（$lastPreloadError），${PRELOAD_INTERVAL_MS / 1000} 秒后重试")
+            runCatching { Thread.sleep(PRELOAD_INTERVAL_MS) }
+        }
+        lastPreloadError = "provider 预载 $attempt 次均失败：${lastPreloadError ?: "未知"}"
+        return false
+    }
+
+    private fun probePreload(context: Context): Boolean =
+        try {
             val uri = Uri.parse("content://$DOUYIN_PACKAGE.depths.pre.load")
             val client = context.contentResolver.acquireUnstableContentProviderClient(uri)
             if (client != null) {
@@ -159,7 +180,6 @@ object DailyAlarm {
             lastPreloadError = error.javaClass.simpleName + ": " + (error.message ?: "无 message")
             false
         }
-    }
 
     fun stopDouyin(): Boolean = RootShell.amKill(DOUYIN_PACKAGE)
 

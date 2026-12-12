@@ -164,6 +164,14 @@ def check_hostapi():
                 err(ln[6:].strip())
 
 
+def check_wakelog():
+    p = run([sys.executable, str(ROOT / "tools" / "check_wakelog.py"), "--self-test"])
+    if p.returncode != 0:
+        for ln in (p.stdout or "").splitlines():
+            if ln.startswith("FAIL"):
+                err(ln[4:].strip())
+
+
 def check_mirror():
     p = run([sys.executable, str(ROOT / "tools" / "sync-mirror.py"), "--dry-run"])
     if p.returncode != 0:
@@ -172,9 +180,9 @@ def check_mirror():
 
 STAGE_CHECKS = {
     "prebuild": ("formula", "anchors", "bump"),
-    "precommit": ("formula", "anchors", "consistency", "hostapi", "mirror"),
+    "precommit": ("formula", "anchors", "consistency", "hostapi", "mirror", "wakelog"),
     "prepush": ("formula", "anchors", "bump"),
-    "ci": ("formula", "anchors", "consistency", "hostapi", "mirror"),
+    "ci": ("formula", "anchors", "consistency", "hostapi", "mirror", "wakelog"),
     "release": ("formula", "anchors", "bump", "build"),
 }
 
@@ -215,6 +223,8 @@ def main():
         check_hostapi()
     if "mirror" in checks:
         check_mirror()
+    if "wakelog" in checks:
+        check_wakelog()
     if "build" in checks:
         check_build_meta(args.stage)
     check_ps1_encoding()

@@ -137,7 +137,13 @@ class AlarmReceiver : BroadcastReceiver() {
                 }
                 if (!finished) {
                     Log.i(TAG, "等了 ${budgetMs / 1000} 秒没等到新一轮记账，仍然收尾")
-                    WakeLog.finish(app, startAt, "超时：等了 ${budgetMs / 1000} 秒没记账" + if (escalated) "（已升级冷启动）" else "")
+                    val hostNote = runCatching { ConfigClient.read(app)?.hostNote.orEmpty() }.getOrDefault("")
+                    WakeLog.finish(
+                        app,
+                        startAt,
+                        "超时：等了 ${budgetMs / 1000} 秒没记账" + if (escalated) "（已升级冷启动）" else "",
+                        note = "hostNote=" + hostNote,
+                    )
                     runCatching {
                         ConfigClient.note(app, "闹钟：等了 ${budgetMs / 1000} 秒没等到记账（IM 可能未就绪）", System.currentTimeMillis())
                     }
