@@ -138,15 +138,24 @@ class DebugScreen(shell: Shell) : PageView {
     private fun diagnostic(config: com.tiantong.spark.app.config.SparkConfig, toolCount: Int): String =
         buildString {
             appendLine("${ModuleIdentity.displayName(context)} 诊断")
+            appendLine("moduleVersion=${versionOf(context.packageName)}")
+            appendLine("hostVersion=${versionOf(DOUYIN_PACKAGE)}")
             appendLine("apiVersion=${ConfigContract.API_VERSION}")
             appendLine("provider=${ConfigContract.AUTHORITY}")
             appendLine("rest=http://127.0.0.1:19320/api")
             appendLine("mcp=http://127.0.0.1:19320/mcp")
             appendLine("hostAliveAt=${config.hostAliveAt}")
             appendLine("snapshots=${config.snapshots.size}")
+            appendLine("snapshotsBlankName=${config.snapshots.count { it.displayName.isBlank() }}")
+            appendLine("snapshotsBlankAvatar=${config.snapshots.count { it.avatar.isBlank() }}")
             appendLine("tools=$toolCount")
             appendLine("sentToday=${config.sentDays.values.count { it == today() }}")
         }
+
+    private fun versionOf(pkg: String): String = runCatching {
+        val info = context.packageManager.getPackageInfo(pkg, 0)
+        info.versionName ?: "?"
+    }.getOrDefault("未安装")
 
     private fun catalogCount(): Int = runCatching {
         val raw = context.assets.open("tools_catalog.json").bufferedReader().use { it.readText() }
@@ -154,4 +163,8 @@ class DebugScreen(shell: Shell) : PageView {
     }.getOrDefault(0)
 
     private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    private companion object {
+        const val DOUYIN_PACKAGE = "com.ss.android.ugc.aweme"
+    }
 }

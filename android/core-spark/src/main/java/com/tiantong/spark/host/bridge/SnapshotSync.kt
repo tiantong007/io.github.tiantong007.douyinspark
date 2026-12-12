@@ -212,7 +212,7 @@ internal fun pushSnapshotIfStale(context: Context) {
     val now = System.currentTimeMillis()
     if (now - lastSnapshotPushMs < SNAPSHOT_PUSH_INTERVAL_MS) return
     lastSnapshotPushMs = now
-    pushSnapshotToModule(context, attempts = 3)
+    pushSnapshotToModule(context, attempts = 3, syncMedia = true)
 }
 
 internal fun pushSnapshotToModule(

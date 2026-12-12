@@ -349,6 +349,10 @@ private object UserProfiles {
         } catch (t: Throwable) {
             ModLog.w("对方资料并发查询失败", t)
         }
+        val missed = result.count { it.value == null }
+        if (missed > 0) {
+            ModLog.w("对方资料：${uids.size} 个中 $missed 个未取到（资料链=${if (chain == null) "未建立" else "已建立"}）")
+        }
         return result
     }
 
@@ -431,9 +435,12 @@ private object UserProfiles {
         synchronized(this) {
             chain?.let { return it }
             if (off) return null
-            val built = runCatching { construct() }.getOrNull()
-            if (built == null) {
+            val built = runCatching { construct() }.getOrElse { error ->
                 off = true
+                ModLog.w(
+                    "IM 资料链构建失败，本进程内不再重试：" +
+                        (error.message ?: error.javaClass.simpleName),
+                )
                 return null
             }
             chain = built

@@ -15,6 +15,13 @@ object AvatarCache {
     private const val MAX_BYTES = 512 * 1024
     private const val TIMEOUT_MS = 8_000
     private const val UA = "Mozilla/5.0 (Linux; Android 14)"
+    private const val REFERER = "https://www.douyin.com/"
+    private const val SYNC_BUDGET_MS = 30_000L
+
+    private val failedUrls: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+    @Volatile
+    private var lastFetchError: String? = null
 
     fun sync(context: Context, items: Collection<Pair<String, String>>): Int {
         val cacheDir = runCatching {
@@ -22,16 +29,57 @@ object AvatarCache {
         }.getOrNull()?.takeIf { it.isDirectory }
 
         val batch = UploadBatch(context)
+        val deadline = System.currentTimeMillis() + SYNC_BUDGET_MS
+        var fromCache = 0
+        var fromNet = 0
+        var failed = 0
+        val reasons = LinkedHashMap<String, Int>()
+
+        fun fail(reason: String) {
+            failed++
+            reasons[reason] = (reasons[reason] ?: 0) + 1
+        }
+
         for ((uid, url) in items) {
             if (uid.isBlank() || url.isBlank()) continue
-            val image = loadCached(cacheDir, url) ?: fetch(url) ?: continue
+            val cached = loadCached(cacheDir, url)
+            val image =
+                if (cached != null) {
+                    fromCache++
+                    cached
+                } else {
+                    when {
+                        url in failedUrls -> {
+                            fail("本轮已失败")
+                            continue
+                        }
+                        System.currentTimeMillis() >= deadline -> {
+                            fail("超出同步预算")
+                            continue
+                        }
+                    }
+                    val fetched = fetch(url)
+                    if (fetched == null) {
+                        failedUrls.add(url)
+                        fail(lastFetchError ?: "未知")
+                        continue
+                    }
+                    fromNet++
+                    fetched
+                }
             batch.add(slotKey(uid), image, url)
             if (batch.pendingBytes >= FLUSH_THRESHOLD) batch.flush()
         }
         batch.flush()
 
         val pushed = batch.pushed
-        if (pushed > 0) ModLog.i("头像同步 $pushed 张（按 uid 对应）")
+        if (fromCache + fromNet + failed > 0) {
+            val detail = reasons.entries.joinToString("，") { "${it.key}×${it.value}" }
+            ModLog.i(
+                "头像同步：缓存 $fromCache / 下载 $fromNet / 失败 $failed / 落地 $pushed" +
+                    if (detail.isEmpty()) "" else "；失败原因 $detail",
+            )
+        }
         return pushed
     }
 
@@ -72,17 +120,34 @@ object AvatarCache {
     }
 
     private fun fetch(url: String): ByteArray? {
+        lastFetchError = null
         var conn: HttpURLConnection? = null
         return try {
             conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = TIMEOUT_MS
             conn.readTimeout = TIMEOUT_MS
             conn.setRequestProperty("User-Agent", UA)
+            conn.setRequestProperty("Referer", REFERER)
             conn.instanceFollowRedirects = true
-            if (conn.responseCode !in 200..299) return null
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                lastFetchError = "HTTP $code"
+                return null
+            }
             val bytes = conn.inputStream.use { it.readBytes() }
-            bytes.takeIf { it.isNotEmpty() && it.size <= MAX_BYTES }
+            when {
+                bytes.isEmpty() -> {
+                    lastFetchError = "空响应"
+                    null
+                }
+                bytes.size > MAX_BYTES -> {
+                    lastFetchError = "超限 ${bytes.size} 字节"
+                    null
+                }
+                else -> bytes
+            }
         } catch (t: Throwable) {
+            lastFetchError = t.javaClass.simpleName + (t.message?.let { ": $it" } ?: "")
             null
         } finally {
             conn?.disconnect()
