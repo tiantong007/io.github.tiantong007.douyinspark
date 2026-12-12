@@ -10,8 +10,8 @@
 
 抖音「自动续火花」LSPosed 模块，一套代码出两个包：**A 版 抖音续火花cc（只续火花）** 与 **B 版 抖音procc（续火花 + 81 工具 + MCP）**。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.6.23 (306023) -->
-**v3.6.23**（versionCode 306023）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.6.24 (306024) -->
+**v3.6.24**（versionCode 306024）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 一套代码出两个包：**lite = 抖音续火花cc（只续火花）· full = 抖音procc（+81 工具 · MCP）**
 
