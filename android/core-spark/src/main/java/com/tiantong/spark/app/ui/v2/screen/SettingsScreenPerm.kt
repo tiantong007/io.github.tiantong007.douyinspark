@@ -75,9 +75,8 @@ internal fun SettingsScreen.testWake() {
             val method = runCatching { DailyAlarm.launchDouyin(ctx) }
                 .getOrElse { DailyAlarm.LaunchMethod.FAILED }
             val text = when (method) {
-                DailyAlarm.LaunchMethod.MONKEY -> "成功：已通过 root 拉起抖音"
-                DailyAlarm.LaunchMethod.PRELOAD -> "成功：已通过免 root 通道拉起抖音"
-                else -> "失败：" + (DailyAlarm.lastLaunchError ?: "未知原因")
+                DailyAlarm.LaunchMethod.FAILED -> "失败：" + (DailyAlarm.lastLaunchError ?: "未知原因")
+                else -> "成功：" + DailyAlarm.lastLaunchPath.ifBlank { method.name }
             }
             val extra = DailyAlarm.lastLaunchError.orEmpty()
             WakeLog.record(

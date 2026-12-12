@@ -73,15 +73,15 @@ internal fun SettingsScreen.launchModeLabel(mode: String): String = when (mode) 
     }
 
 internal fun SettingsScreen.launchModeSub(mode: String): String = when (mode) {
-        "root" -> "只走 su，未授权则失败"
+        "root" -> "先试预载，失败才用 su"
         "preload" -> "只走抖音 provider，不用 su"
-        else -> "root 优先，失败回退免 root"
+        else -> "先试预载，失败回退 root / 免 root"
     }
 
 internal fun SettingsScreen.showLaunchModeDialog() {
         val labels = arrayOf(
-            "自动\nroot 优先，失败后回退免 root",
-            "仅 root\nsu 未授权时直接失败，不回退",
+            "自动\n先试 provider 预载，失败回退 root / 免 root",
+            "仅 root\n先试 provider 预载，失败才用 su，未授权即失败",
             "仅免 root\n不调用 su，靠抖音「自启动」拉起后台",
         )
         val keys = arrayOf("auto", "root", "preload")
