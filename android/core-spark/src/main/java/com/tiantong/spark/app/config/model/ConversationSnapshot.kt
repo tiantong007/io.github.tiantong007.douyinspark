@@ -24,7 +24,9 @@ data class ConversationSnapshot(
 
     val missCount: Int = 0,
 ) {
-    val displayName: String get() = remark.ifBlank { name }
+    val displayName: String get() = remark.ifBlank { name }.ifBlank { idTail() }
+
+    fun idTail(): String = (peerUid.ifBlank { conversationId }).takeLast(6).ifBlank { "未知会话" }
 
     fun kind(): SparkKind = SparkKind.of(hasSpark, state, stateText, expireText)
 

@@ -258,6 +258,8 @@ private object UserProfiles {
     private const val CALLBACK_TIMEOUT_SEC = 3L
     private const val LOOKUP_TIMEOUT_MS = 6_000L
     private const val CACHE_CAP = 128
+
+    private var chainMissLogged = false
     private val AVATAR_GETTERS =
         arrayOf("getDisplayAvatar", "getAvatarThumb", "getAvatar", "getAvatarPreview", "getLocalAvatar")
 
@@ -327,7 +329,14 @@ private object UserProfiles {
     fun lookup(uid: String): Profile? {
         if (uid.isBlank()) return null
         cache[uid]?.let { return it }
-        val link = chain() ?: return null
+        val link =
+            chain() ?: run {
+                if (!chainMissLogged) {
+                    chainMissLogged = true
+                    ModLog.w("对方资料链未建立：昵称/备注取不到，界面退化为 uid 尾号")
+                }
+                return null
+            }
         for (field in link.uidFields) {
             val found = queryOnce(link, uid, field)
             if (found != null) {

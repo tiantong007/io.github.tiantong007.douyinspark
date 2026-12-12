@@ -121,7 +121,11 @@ fun scheduleOnAppStart() {
                 }
                 HostTrace.add(context, "IM 已就绪（探测 $attempt 次），快照已写入")
 
-                refreshSnapshot(context)
+                val full = refreshSnapshot(context)
+                if (!full.ok) {
+                    HostTrace.add(context, "全量刷新失败，快照可能停在无昵称版本：${full.detail}")
+                    ModLog.w("全量刷新失败：${full.detail}")
+                }
                 val summary = runRenew(context, respectEnabled = true)
                 if (summary.optBoolean("ok")) {
                     markRunDay(context, dayKey(Date()))

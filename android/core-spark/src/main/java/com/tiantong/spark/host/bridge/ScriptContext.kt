@@ -400,7 +400,9 @@ internal fun buildVariables(
 
 internal fun displayName(conversation: JSONObject): String {
     val remark = conversation.optString("remarkName")
-    return remark.ifBlank { conversation.optString("name") }
+    val name = remark.ifBlank { conversation.optString("name") }
+    if (name.isNotBlank()) return name
+    return conversation.optString("peerUid").ifBlank { conversation.optString("conversationId") }.takeLast(6)
 }
 
 internal fun weekday(date: Date): String {

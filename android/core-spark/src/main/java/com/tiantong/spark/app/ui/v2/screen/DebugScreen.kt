@@ -146,7 +146,7 @@ class DebugScreen(shell: Shell) : PageView {
             appendLine("mcp=http://127.0.0.1:19320/mcp")
             appendLine("hostAliveAt=${config.hostAliveAt}")
             appendLine("snapshots=${config.snapshots.size}")
-            appendLine("snapshotsBlankName=${config.snapshots.count { it.displayName.isBlank() }}")
+            appendLine("snapshotsBlankName=${config.snapshots.count { it.name.isBlank() && it.remark.isBlank() }}")
             appendLine("snapshotsBlankAvatar=${config.snapshots.count { it.avatar.isBlank() }}")
             appendLine("tools=$toolCount")
             appendLine("sentToday=${config.sentDays.values.count { it == today() }}")
