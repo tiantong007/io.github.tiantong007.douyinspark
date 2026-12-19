@@ -32,8 +32,6 @@ object SparkScriptEngine {
 
     const val RESULT_OBJ = "result"
 
-    const val CALLBACK_FN = "registerCallback"
-
     const val SEND_SUCCEED = "Succeed"
 
     const val SEND_SKIPPED = "Skipped"
@@ -48,17 +46,9 @@ object SparkScriptEngine {
 
     const val VAR_OBJ = "template"
 
-    const val MACRO_OBJ = "macro"
-
-    const val SYSTEM_OBJ = "system"
-
     const val VAR_TEMPLATE = "template"
 
     const val VAR_PARENT_TEMPLATE = "parent_template"
-
-    const val OWNER_TEMPLATE = "template:"
-
-    const val OWNER_MACRO = "macro:"
 
     data class SandboxEnv(
 
@@ -79,11 +69,7 @@ object SparkScriptEngine {
         val emojiPushMode: String = "split",
 
         val preview: Boolean = false,
-    ) {
-        companion object {
-            val EMPTY = SandboxEnv(emptyMap(), "[]")
-        }
-    }
+    )
 
     data class SendSegment(
 
@@ -119,6 +105,9 @@ object SparkScriptEngine {
 
     private val javaBlocked = ClassShutter { false }
 
+    @Volatile
+    private var compiledMacros: org.mozilla.javascript.Script? = null
+
     private class DeadlineFactory(private val deadlineMs: Long) : ContextFactory() {
         override fun observeInstructionCount(
             cx: Context,
@@ -128,35 +117,11 @@ object SparkScriptEngine {
         }
     }
 
-    fun render(
-        script: String,
-        values: Map<String, Any?>,
-    ): String = toPreview(renderFull(script, values, SandboxEnv.EMPTY.copy(preview = true), "", ""))
-
-    fun render(
-        script: String,
-        values: Map<String, Any?>,
-        env: SandboxEnv,
-    ): String = toPreview(renderFull(script, values, env.copy(preview = true), "", ""))
-
     fun renderSegments(
         script: String,
         values: Map<String, Any?>,
         env: SandboxEnv,
     ): Rendered = renderFull(script, values, env.copy(preview = true), "", "")
-
-    private fun toPreview(rendered: Rendered): String {
-        if (rendered.segments.isEmpty()) return rendered.text
-        val parts = ArrayList<String>(rendered.segments.size)
-        for (segment in rendered.segments) {
-            when (segment.kind) {
-                "text" -> parts.add(segment.text)
-                "emoji" -> parts.add("[表情：" + segment.name + "]")
-            }
-        }
-        val body = parts.filter { it.isNotBlank() }
-        return if (body.isEmpty()) rendered.text else body.joinToString("\n")
-    }
 
     fun renderFull(
         script: String,
@@ -207,7 +172,12 @@ object SparkScriptEngine {
             ScriptableObject.putProperty(state, "convJson", env.conversations)
             ScriptableObject.putProperty(scope, STATE_VAR, state)
 
-            cx.evaluateString(scope, MACROS, "macros", 1, null)
+            val macroScript =
+                compiledMacros ?: synchronized(this) {
+                    compiledMacros
+                        ?: cx.compileString(MACROS, "macros", 1, null).also { compiledMacros = it }
+                }
+            macroScript.exec(cx, scope)
 
             val program =
                 "$CTX.$RESULT_OBJ = [];\n" +

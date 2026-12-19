@@ -4,11 +4,9 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.notice.bridge.NoticeBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun Server.registerNoticeTools() {
     addDouMcpTool(
@@ -27,9 +25,7 @@ internal fun Server.registerNoticeTools() {
         val cursor = request.arguments.stringArg("cursor")?.toLongOrNull() ?: 0L
         val count = request.arguments.intArg("count", 20)
 
-        withContext(Dispatchers.IO) {
-            toolCall { NoticeBridge.getNoticesJson(type, cursor, count) }
-        }
+        toolCallIo { NoticeBridge.getNoticesJson(type, cursor, count) }
     }
 
     addDouMcpTool(
@@ -43,8 +39,6 @@ internal fun Server.registerNoticeTools() {
         val cursor = request.arguments.stringArg("cursor")?.toLongOrNull() ?: 0L
         val count = request.arguments.intArg("count", 20)
 
-        withContext(Dispatchers.IO) {
-            toolCall { NoticeBridge.getSentCommentsJson(cursor, count) }
-        }
+        toolCallIo { NoticeBridge.getSentCommentsJson(cursor, count) }
     }
 }

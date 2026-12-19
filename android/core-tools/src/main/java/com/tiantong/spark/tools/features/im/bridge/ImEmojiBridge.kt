@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.im.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
@@ -15,7 +15,7 @@ object ImEmojiBridge {
         keyword: String?,
         includeHidden: Boolean,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (!AccountToolBridge.isLoggedIn()) return Json.err("未登录")
 
         return runCatching {
             val helperClass = Class.forName(EMOJI_HELPER, false, HostRuntime.requireClassLoader())
@@ -24,7 +24,7 @@ object ImEmojiBridge {
                 companion.javaClass.methods
                     .firstOrNull { it.parameterCount == 0 && it.returnType == helperClass }
                     ?.invoke(companion)
-                    ?: return JsonOut.err("表情资源助手获取失败（IM 未初始化）")
+                    ?: return Json.err("表情资源助手获取失败（IM 未初始化）")
 
             val count =
                 runCatching {
@@ -34,17 +34,17 @@ object ImEmojiBridge {
                             .invoke(helper) as Number
                     ).toInt()
                 }.getOrDefault(0)
-            if (count <= 0) return JsonOut.err("表情目录为空")
+            if (count <= 0) return Json.err("表情目录为空")
 
             val load =
                 helperClass.methods.firstOrNull {
                     it.name == "loadBaseEmoji" && it.parameterCount == 2
-                } ?: return JsonOut.err("表情加载方法未找到")
+                } ?: return Json.err("表情加载方法未找到")
 
             @Suppress("UNCHECKED_CAST")
             val all =
                 load.invoke(helper, 0, count) as? List<*>
-                    ?: return JsonOut.err("表情目录读取失败")
+                    ?: return Json.err("表情目录读取失败")
 
             val kw = keyword?.trim()?.removeSurrounding("[", "]") ?: ""
 
@@ -98,7 +98,7 @@ object ImEmojiBridge {
             out.toString()
         }.getOrElse {
             ModLog.e("getEmojis 失败", it)
-            JsonOut.err("表情目录读取异常: ${it.cause ?: it}")
+            Json.err("表情目录读取异常: ${it.cause ?: it}")
         }
     }
 

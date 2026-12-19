@@ -1,6 +1,5 @@
 package com.tiantong.spark.tools
 
-import android.content.Context
 import com.tiantong.spark.core.DouToastHelper
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.tools.core.ToolRegistry
@@ -8,7 +7,6 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.features.account.tool.registerAccountTools
 import com.tiantong.spark.tools.features.comment.tool.registerCommentPublishTools
 import com.tiantong.spark.tools.features.comment.tool.registerCommentTools
-import com.tiantong.spark.tools.features.database.bridge.DatabaseBridge
 import com.tiantong.spark.tools.features.database.tool.registerDatabaseTools
 import com.tiantong.spark.tools.features.devtool.tool.registerDevtoolRuntimeTools
 import com.tiantong.spark.tools.features.devtool.tool.registerDevtoolSearchTools
@@ -232,6 +230,7 @@ object McpServerHost {
             com.tiantong.spark.core.HostRuntime
                 .requireContext()
         val token = ModulePrefs.getToken(context)
+        if (token.isEmpty()) ModLog.w("MCP：访问令牌为空，19320 无鉴权（需在设置里配置 token）")
 
         val server =
             Server(
@@ -250,51 +249,8 @@ object McpServerHost {
         val serverEngine =
             embeddedServer(CIO, host = "127.0.0.1", port = port) {
 
-                if (token.isNotEmpty()) {
-                    intercept(ApplicationCallPipeline.Plugins) {
-                        if (call.request.header("Authorization") != "Bearer $token") {
-                            call.respondText("unauthorized", status = HttpStatusCode.Unauthorized)
-                            finish()
-                        }
-                    }
-                }
-                routing {
-
-                    get("/api") {
-                        call.respondText(
-                            org.json
-                                .JSONObject()
-                                .put("ok", true)
-                                .put("tools", org.json.JSONArray(ToolRegistry.names()))
-                                .toString(),
-                            ContentType.Application.Json,
-                        )
-                    }
-
-                    post("/api/{name}") {
-                        val name = call.parameters["name"].orEmpty()
-                        val body = call.receiveText()
-                        val arguments =
-                            runCatching {
-                                if (body.isBlank()) null else Json.parseToJsonElement(body).jsonObject
-                            }.getOrNull()
-                        val result = ToolRegistry.call(name, arguments)
-                        if (result == null) {
-                            call.respondText(
-                                org.json
-                                    .JSONObject()
-                                    .put("ok", false)
-                                    .put("error", "未知工具: $name")
-                                    .toString(),
-                                ContentType.Application.Json,
-                                HttpStatusCode.NotFound,
-                            )
-                        } else {
-                            val text = result.content.filterIsInstance<TextContent>().joinToString("") { it.text }
-                            call.respondText(text, ContentType.Application.Json)
-                        }
-                    }
-                }
+                installAuth(token)
+                routing { installRoutes() }
                 mcpStreamableHttp { server }
             }
         serverEngine.start(wait = false)
@@ -303,6 +259,77 @@ object McpServerHost {
 
         if (notify) DouToastHelper.show(context, "抖M：服务已启动（端口 $port）")
         ModLog.i("MCP：服务已启动，端口 $port")
+    }
+
+    private fun io.ktor.server.application.Application.installAuth(token: String) {
+        if (token.isEmpty()) return
+        intercept(ApplicationCallPipeline.Plugins) {
+            if (call.request.header("Authorization") != "Bearer $token") {
+                call.respondText("unauthorized", status = HttpStatusCode.Unauthorized)
+                finish()
+            }
+        }
+    }
+
+    private fun io.ktor.server.routing.Routing.installRoutes() {
+
+            get("/api") {
+                call.respondText(
+                    org.json
+                        .JSONObject()
+                        .put("ok", true)
+                        .put("tools", org.json.JSONArray(ToolRegistry.names()))
+                        .toString(),
+                    ContentType.Application.Json,
+                )
+            }
+
+            post("/api/{name}") {
+                val name = call.parameters["name"].orEmpty()
+                val body = call.receiveText()
+                val arguments =
+                    if (body.isBlank()) {
+                        null
+                    } else {
+                        val parsed = runCatching { Json.parseToJsonElement(body).jsonObject }
+                        if (parsed.isFailure) {
+                            call.respondText(
+                                org.json.JSONObject().put("ok", false).put("error", "请求体不是合法 JSON: " + parsed.exceptionOrNull()).toString(),
+                                ContentType.Application.Json,
+                                HttpStatusCode.BadRequest,
+                            )
+                            return@post
+                        }
+                        parsed.getOrNull()
+                    }
+                val result =
+                    try {
+                        ToolRegistry.call(name, arguments)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        call.respondText(
+                            org.json.JSONObject().put("ok", false).put("error", t.toString()).toString(),
+                            ContentType.Application.Json,
+                            HttpStatusCode.InternalServerError,
+                        )
+                        return@post
+                    }
+                if (result == null) {
+                    call.respondText(
+                        org.json
+                            .JSONObject()
+                            .put("ok", false)
+                            .put("error", "未知工具: $name")
+                            .toString(),
+                        ContentType.Application.Json,
+                        HttpStatusCode.NotFound,
+                    )
+                } else {
+                    val text = result.content.filterIsInstance<TextContent>().joinToString("") { it.text }
+                    call.respondText(text, ContentType.Application.Json)
+                }
+            }
     }
 
     private fun registerTools(server: Server) {

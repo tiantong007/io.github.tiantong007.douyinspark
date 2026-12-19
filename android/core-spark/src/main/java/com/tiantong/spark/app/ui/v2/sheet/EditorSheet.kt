@@ -1,7 +1,6 @@
 package com.tiantong.spark.app.ui.v2.sheet
 
 import android.app.AlertDialog
-import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -10,21 +9,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.config.Hash
 import com.tiantong.spark.app.config.SparkConfig
-import com.tiantong.spark.app.config.BuiltinEmojiCatalog
 import com.tiantong.spark.app.config.EmojiImages
 import com.tiantong.spark.app.config.model.ConversationTemplate
 import com.tiantong.spark.app.config.model.TemplateGroup
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
 import com.tiantong.spark.app.ui.v2.comp.Sheet
-import com.tiantong.spark.app.ui.v2.comp.card
-import com.tiantong.spark.app.ui.v2.comp.chips
 import com.tiantong.spark.app.ui.v2.comp.column
-import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.field
 import com.tiantong.spark.app.ui.v2.comp.formHint
 import com.tiantong.spark.app.ui.v2.comp.icon
-import com.tiantong.spark.app.ui.v2.comp.iconTap
 import com.tiantong.spark.app.ui.v2.comp.tbtn
 import com.tiantong.spark.app.ui.v2.comp.lp
 import com.tiantong.spark.app.ui.v2.comp.note
@@ -36,7 +30,8 @@ import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 import java.util.UUID
 import com.tiantong.spark.app.ui.v2.comp.dp
-import com.tiantong.spark.app.ui.v2.comp.dpF
+
+private val CODE_FENCE_RE = Regex("^```[a-zA-Z]*\\s*$", RegexOption.MULTILINE)
 
 object EditorSheet {
 
@@ -73,7 +68,7 @@ object EditorSheet {
             .replace('\u201D', '"')
             .replace('\u2018', '\'')
             .replace('\u2019', '\'')
-        return Regex("^```[a-zA-Z]*\\s*$", RegexOption.MULTILINE).replace(cleaned, "").trim()
+        return CODE_FENCE_RE.replace(cleaned, "").trim()
     }
 
     fun open(shell: Shell, conversationId: String? = null, templateId: String? = null) {

@@ -1,35 +1,22 @@
 package com.tiantong.spark.app.ui.v2.screen
 
-import android.app.TimePickerDialog
-import android.view.Gravity
+import com.tiantong.spark.core.TimeFmt
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.ui.v2.comp.chips
-import com.tiantong.spark.app.ui.v2.comp.gradient
 import com.tiantong.spark.app.ui.v2.comp.shape
 import com.tiantong.spark.app.alarm.DailyAlarm
-import com.tiantong.spark.app.alarm.RootShell
 import com.tiantong.spark.app.alarm.WakeLog
-import com.tiantong.spark.app.config.RenewRules
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
-import com.tiantong.spark.app.ui.v2.comp.card
 import com.tiantong.spark.app.ui.v2.comp.column
 import com.tiantong.spark.app.ui.v2.comp.dp
 import com.tiantong.spark.app.ui.v2.comp.lp
-import com.tiantong.spark.app.ui.v2.comp.note
 import com.tiantong.spark.app.ui.v2.comp.row
-import com.tiantong.spark.app.ui.v2.comp.settingRow
 import com.tiantong.spark.app.ui.v2.comp.text
-import com.tiantong.spark.app.ui.v2.comp.tip
-import com.tiantong.spark.app.ui.v2.nav.Page
-import com.tiantong.spark.app.ui.v2.nav.PageView
-import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
-import com.tiantong.spark.BuildConfig
 import com.tiantong.spark.app.ui.v2.comp.mono
-import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dpF
 
 internal fun SettingsScreen.wakeSummary(): String {
@@ -44,12 +31,11 @@ internal fun SettingsScreen.wakeSummary(): String {
 
 internal fun SettingsScreen.showWakeLog() {
         val entries = WakeLog.entries(shell.state.config).asReversed()
-        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
         val body = if (entries.isEmpty()) {
             "还没有唤醒记录。"
         } else {
             entries.joinToString("\n\n") { e ->
-                val head = fmt.format(java.util.Date(e.at)) + "  " + when (e.method) {
+                val head = TimeFmt.fmt("MM-dd HH:mm:ss", java.util.Date(e.at)) + "  " + when (e.method) {
                     DailyAlarm.LaunchMethod.MONKEY -> "MONKEY"
                     DailyAlarm.LaunchMethod.PRELOAD -> "PRELOAD"
                     DailyAlarm.LaunchMethod.FAILED -> "FAILED"
@@ -210,19 +196,26 @@ internal fun SettingsScreen.stateDetail(e: LogEntry): String {
         val parts = ArrayList<String>()
         if (e.days > 0) parts.add("火花 ${e.days} 天")
         if (e.recover.isNotEmpty()) parts.add(e.recover)
-        if (e.state == 3 && e.text.isNotEmpty() && !e.text.matches(Regex("^\\d+$"))) parts.add(e.text)
+        if (e.state == 3 && e.text.isNotEmpty() && !e.text.matches(DIGIT_RE)) parts.add(e.text)
         if (e.state == -1) parts.add("无火花")
         return parts.joinToString(" · ")
     }
 
+private val lineRe = Regex("^(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)\\s+([\\s\\S]*)$")
+private val stateRe = Regex("^(.+?) · hasSpark=(true|false) state=(-?\\d+) days=(\\d+) text=(.*?)(?: level=|$)")
+private val rawRe = Regex("^raw\\[(.*?)\\]=([\\s\\S]*)$")
+private val resultRe = Regex("^(手动发送|续火花结果)：已发 (\\d+) / 跳过 (\\d+) / 失败 (\\d+)")
+private val detailRe = Regex("^(已发|跳过|失败)：(.*)$")
+
+private val DIGIT_RE = Regex("^\\d+$")
+private val NO_SPARK_RE = Regex("\\s*·\\s*无火花数据\\s*")
+private val BAD_RE = Regex("失败|错误|未就绪|不可读|异常|Exception|error", RegexOption.IGNORE_CASE)
+private val OK_RE = Regex("已发|成功|已同步|已刷新")
+private val WARN_RE = Regex("跳过|等待|未开始")
+
 internal fun SettingsScreen.parseHostNote(raw: String): List<LogEntry> {
         val out = ArrayList<LogEntry>()
         if (raw.isBlank()) return out
-        val lineRe = Regex("^(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)\\s+([\\s\\S]*)$")
-        val stateRe = Regex("^(.+?) · hasSpark=(true|false) state=(-?\\d+) days=(\\d+) text=(.*?)(?: level=|$)")
-        val rawRe = Regex("^raw\\[(.*?)\\]=([\\s\\S]*)$")
-        val resultRe = Regex("^(手动发送|续火花结果)：已发 (\\d+) / 跳过 (\\d+) / 失败 (\\d+)")
-        val detailRe = Regex("^(已发|跳过|失败)：(.*)$")
         var last = -1
         raw.split("\n").forEach { rawLine ->
             val l = rawLine.trim()
@@ -263,7 +256,7 @@ internal fun SettingsScreen.parseHostNote(raw: String): List<LogEntry> {
                 return@forEach
             }
             if (body.contains("无火花数据")) {
-                out.add(LogEntry(kind = "state", time = time, name = body.replace(Regex("\\s*·\\s*无火花数据\\s*"), ""), state = -1))
+                out.add(LogEntry(kind = "state", time = time, name = body.replace(NO_SPARK_RE, ""), state = -1))
                 last = out.size - 1
                 return@forEach
             }
@@ -279,9 +272,9 @@ internal fun SettingsScreen.parseHostNote(raw: String): List<LogEntry> {
             }
             val kind = when {
                 body.startsWith("待发") -> "warn"
-                Regex("失败|错误|未就绪|不可读|异常|Exception|error", RegexOption.IGNORE_CASE).containsMatchIn(body) -> "bad"
-                Regex("已发|成功|已同步|已刷新").containsMatchIn(body) -> "ok"
-                Regex("跳过|等待|未开始").containsMatchIn(body) -> "warn"
+                BAD_RE.containsMatchIn(body) -> "bad"
+                OK_RE.containsMatchIn(body) -> "ok"
+                WARN_RE.containsMatchIn(body) -> "warn"
                 else -> "plain"
             }
             out.add(LogEntry(kind = kind, time = time, body = body))

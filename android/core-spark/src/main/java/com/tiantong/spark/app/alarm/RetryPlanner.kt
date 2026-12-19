@@ -1,13 +1,11 @@
 package com.tiantong.spark.app.alarm
 
+import com.tiantong.spark.core.TimeFmt
 import android.content.Context
 import com.tiantong.spark.app.config.ConfigStore
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 internal object RetryPlanner {
-    private fun dayStr(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    private fun dayStr(): String = TimeFmt.fmt("yyyy-MM-dd", locale = java.util.Locale.US)
 
     fun afterRun(context: Context) {
         runCatching {

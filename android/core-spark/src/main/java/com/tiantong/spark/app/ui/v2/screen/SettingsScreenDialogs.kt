@@ -1,36 +1,10 @@
 package com.tiantong.spark.app.ui.v2.screen
 
 import android.app.TimePickerDialog
-import android.view.Gravity
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
-import com.tiantong.spark.app.ui.v2.comp.chips
-import com.tiantong.spark.app.ui.v2.comp.gradient
-import com.tiantong.spark.app.ui.v2.comp.shape
 import com.tiantong.spark.app.alarm.DailyAlarm
-import com.tiantong.spark.app.alarm.RootShell
-import com.tiantong.spark.app.alarm.WakeLog
 import com.tiantong.spark.app.config.RenewRules
-import com.tiantong.spark.app.ui.v2.comp.MATCH
-import com.tiantong.spark.app.ui.v2.comp.WRAP
-import com.tiantong.spark.app.ui.v2.comp.card
-import com.tiantong.spark.app.ui.v2.comp.column
-import com.tiantong.spark.app.ui.v2.comp.dp
-import com.tiantong.spark.app.ui.v2.comp.lp
-import com.tiantong.spark.app.ui.v2.comp.note
-import com.tiantong.spark.app.ui.v2.comp.row
-import com.tiantong.spark.app.ui.v2.comp.settingRow
 import com.tiantong.spark.app.ui.v2.comp.text
 import com.tiantong.spark.app.ui.v2.comp.tip
-import com.tiantong.spark.app.ui.v2.nav.Page
-import com.tiantong.spark.app.ui.v2.nav.PageView
-import com.tiantong.spark.app.ui.v2.nav.Shell
-import com.tiantong.spark.app.ui.v2.theme.Tokens
-import com.tiantong.spark.BuildConfig
-import com.tiantong.spark.app.ui.v2.comp.mono
-import com.tiantong.spark.app.ui.v2.comp.divider
-import com.tiantong.spark.app.ui.v2.comp.dpF
 
 internal fun SettingsScreen.showTip(title: String, tip: String) {
         android.app.AlertDialog.Builder(ctx).setTitle(title).setMessage(tip)

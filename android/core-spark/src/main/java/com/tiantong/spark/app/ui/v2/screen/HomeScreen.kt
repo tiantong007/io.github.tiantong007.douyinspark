@@ -1,5 +1,6 @@
 package com.tiantong.spark.app.ui.v2.screen
 
+import com.tiantong.spark.core.TimeFmt
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Outline
@@ -37,7 +38,6 @@ import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.state.Membership
 import com.tiantong.spark.app.ui.v2.theme.Tokens
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -167,7 +167,7 @@ class HomeScreen(private val shell: Shell) : PageView {
 
     private fun recordTime(): String =
         if (shell.state.recordedAt() <= 0) "还没抓到" else
-            SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(shell.state.recordedAt()))
+            TimeFmt.fmt("MM-dd HH:mm", Date(shell.state.recordedAt()))
 
     private fun nextRound(): String {
         val hour = shell.state.config.alarmHour
@@ -516,11 +516,6 @@ class HomeScreen(private val shell: Shell) : PageView {
             setPadding(ctx.dp(7), ctx.dp(2), ctx.dp(7), ctx.dp(2))
             background = ctx.shape(tint, 6)
         }
-
-    @Suppress("UNUSED_PARAMETER")
-    private fun subtitle(snapshot: ConversationSnapshot): String {
-        return ""
-    }
 
     private fun explainCard(): View {
         val box = ctx.card()

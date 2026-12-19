@@ -3,7 +3,7 @@ package com.tiantong.spark.tools.features.video.bridge
 import android.app.Activity
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.host.aweme.CurrentAwemeBridge
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -11,10 +11,10 @@ object FeedBridge {
     private const val AWEME_CLASS = "com.ss.android.ugc.aweme.feed.model.Aweme"
 
     fun currentJson(): String {
-        val act = currentActivity() ?: return JsonOut.err("当前没有可读取的前台 Activity（请先打开信息流）")
+        val act = currentActivity() ?: return Json.err("当前没有可读取的前台 Activity（请先打开信息流）")
         val fragments = collectFragments(act)
         if (fragments.isEmpty()) {
-            return JsonOut.err("当前页面未取到 Fragment（activity=${act.javaClass.simpleName}）")
+            return Json.err("当前页面未取到 Fragment（activity=${act.javaClass.simpleName}）")
         }
 
         val candidates = ArrayList<Candidate>()
@@ -48,7 +48,7 @@ object FeedBridge {
                 ?: candidates.first()
 
         val out = runCatching { CurrentAwemeBridge.summaryOf(best.aweme) }
-            .getOrElse { return JsonOut.err("作品序列化失败：${it.message}") }
+            .getOrElse { return Json.err("作品序列化失败：${it.message}") }
         out.put("source", "fragment")
         out.put("activity", act.javaClass.name)
         out.put("fragmentClass", best.fragment.javaClass.name)

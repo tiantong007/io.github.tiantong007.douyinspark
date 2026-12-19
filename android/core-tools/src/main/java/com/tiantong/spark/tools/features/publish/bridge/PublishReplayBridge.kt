@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.publish.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.core.ApiError
 import com.tiantong.spark.core.Reflect
 import org.json.JSONObject
@@ -25,7 +25,7 @@ object PublishReplayBridge {
                     .apply { isAccessible = true }
                     .newInstance()
             }
-        val call = caller.invoke(target, fields) ?: return JsonOut.err("发布调用返回为空")
+        val call = caller.invoke(target, fields) ?: return Json.err("发布调用返回为空")
 
         val response =
             try {
@@ -41,7 +41,7 @@ object PublishReplayBridge {
         val statusCode = (statusField as? Number)?.toInt() ?: -1
         if (statusCode != 0) {
             val message = Reflect.field(body, "status_msg") as? String ?: ""
-            return JsonOut.err("发布失败 status_code=$statusCode $message")
+            return Json.err("发布失败 status_code=$statusCode $message")
         }
 
         val aweme = Reflect.field(body, "aweme")
@@ -51,7 +51,7 @@ object PublishReplayBridge {
                 ?.let { holder -> (Reflect.getter(holder, "getAid") ?: Reflect.field(holder, "aid"))?.toString() }
                 ?.takeIf { it.isNotBlank() }
                 ?: ""
-        if (awemeId.isEmpty()) return JsonOut.err("发布未返回作品 id（status_code=0 但无 aweme）")
+        if (awemeId.isEmpty()) return Json.err("发布未返回作品 id（status_code=0 但无 aweme）")
         val result =
             JSONObject()
                 .put("ok", true)
@@ -98,7 +98,7 @@ object PublishReplayBridge {
         if (response != null && !headerOf(response, "x-tt-verify-passport-decision").isNullOrBlank()) {
             return verifyJson(response, null, "发布失败：${ApiError.describe(t)}")
         }
-        return JsonOut.err("发布失败：${ApiError.describe(t)}")
+        return Json.err("发布失败：${ApiError.describe(t)}")
     }
 
 }

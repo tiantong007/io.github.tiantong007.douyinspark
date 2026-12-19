@@ -5,14 +5,12 @@ import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringListArgOrNull
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.comment.bridge.CommentBridge
 import com.tiantong.spark.tools.features.comment.bridge.CommentDeleteBridge
 import com.tiantong.spark.tools.features.comment.bridge.CommentStickerBridge
 import com.tiantong.spark.tools.features.comment.bridge.CommentStickerSetBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun Server.registerCommentTools() {
     addDouMcpTool(
@@ -29,9 +27,7 @@ internal fun Server.registerCommentTools() {
         val count = request.arguments.intArg("count", 20)
         val keyword = request.arguments.stringArg("keyword") ?: ""
 
-        withContext(Dispatchers.IO) {
-            toolCall { CommentBridge.getCommentsJson(awemeId, cursor, count, keyword) }
-        }
+        toolCallIo { CommentBridge.getCommentsJson(awemeId, cursor, count, keyword) }
     }
 
     addDouMcpTool(
@@ -52,17 +48,13 @@ internal fun Server.registerCommentTools() {
         val count = request.arguments.intArg("count", 20)
         val keyword = request.arguments.stringArg("keyword") ?: ""
 
-        withContext(Dispatchers.IO) {
-            toolCall {
-                CommentBridge.getCommentRepliesJson(
+        toolCallIo { CommentBridge.getCommentRepliesJson(
                     awemeId,
                     commentId,
                     cursor,
                     count,
                     keyword,
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -79,9 +71,7 @@ internal fun Server.registerCommentTools() {
         val count = request.arguments.intArg("count", 30)
         val keyword = request.arguments.stringArg("keyword") ?: ""
 
-        withContext(Dispatchers.IO) {
-            toolCall { CommentStickerBridge.getStickersJson(awemeId, count, keyword) }
-        }
+        toolCallIo { CommentStickerBridge.getStickersJson(awemeId, count, keyword) }
     }
 
     addDouMcpTool(
@@ -95,9 +85,7 @@ internal fun Server.registerCommentTools() {
     ) { request ->
         val setId = request.arguments.stringArg("setId") ?: ""
 
-        withContext(Dispatchers.IO) {
-            toolCall { CommentStickerSetBridge.getSetsJson(setId) }
-        }
+        toolCallIo { CommentStickerSetBridge.getSetsJson(setId) }
     }
 
     addDouMcpTool(
@@ -119,8 +107,6 @@ internal fun Server.registerCommentTools() {
                     ?.let { listOf(it) }
                 ?: emptyList()
 
-        withContext(Dispatchers.IO) {
-            toolCall { CommentDeleteBridge.deleteCommentsJson(awemeId, cids) }
-        }
+        toolCallIo { CommentDeleteBridge.deleteCommentsJson(awemeId, cids) }
     }
 }

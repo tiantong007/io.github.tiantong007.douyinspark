@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
@@ -15,7 +15,6 @@ object CommentStickerBridge {
 
     private const val TASK = "bolts.Task"
 
-    private const val DEFAULT_COUNT = 30
     private const val MAX_COUNT = 100
     private const val TIMEOUT_MS = 15_000L
     private const val CACHE_TTL_MS = 5 * 60 * 1000L
@@ -31,9 +30,9 @@ object CommentStickerBridge {
         count: Int,
         keyword: String,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (!AccountToolBridge.isLoggedIn()) return Json.err("未登录")
 
-        val emojis = fetch(awemeId, count.coerceIn(1, MAX_COUNT)) ?: return JsonOut.err("表情包清单获取失败")
+        val emojis = fetch(awemeId, count.coerceIn(1, MAX_COUNT)) ?: return Json.err("表情包清单获取失败")
 
         val array = JSONArray()
         val kw = keyword.trim()

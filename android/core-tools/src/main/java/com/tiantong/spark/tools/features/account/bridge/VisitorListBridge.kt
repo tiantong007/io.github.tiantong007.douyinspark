@@ -4,7 +4,7 @@ import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.tools.core.HostRetrofit
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import org.json.JSONArray
 import org.json.JSONObject
 import org.luckypray.dexkit.query.enums.StringMatchType
@@ -20,8 +20,8 @@ object VisitorListBridge {
         arrayOf("java.lang.Long", "java.lang.Integer", "java.lang.Long", "java.lang.Integer")
 
     fun visitorsJson(cursor: Long = 0L, count: Int = 20, history: Boolean = false): String {
-        val method = visitorMethod(history) ?: return JsonOut.err("访客列表接口未定位（${if (history) HISTORY_PATH else NEW_PATH}）")
-        val svc = HostRetrofit.create(method.declaringClass) ?: return JsonOut.err("宿主 Retrofit 创建失败")
+        val method = visitorMethod(history) ?: return Json.err("访客列表接口未定位（${if (history) HISTORY_PATH else NEW_PATH}）")
+        val svc = HostRetrofit.create(method.declaringClass) ?: return Json.err("宿主 Retrofit 创建失败")
 
         val raw =
             runCatching {
@@ -35,7 +35,7 @@ object VisitorListBridge {
                     .firstOrNull { it.name == "blockingFirst" && it.parameterCount == 0 }
                     ?.invoke(obs)
                     ?: obs
-            }.getOrElse { return JsonOut.err("调用失败: ${it.cause ?: it}") }
+            }.getOrElse { return Json.err("调用失败: ${it.cause ?: it}") }
 
         val visitors = fieldList(raw, "visitorList")
         return JSONObject()

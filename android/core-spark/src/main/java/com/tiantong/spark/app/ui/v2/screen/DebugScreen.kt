@@ -1,5 +1,6 @@
 package com.tiantong.spark.app.ui.v2.screen
 
+import com.tiantong.spark.core.TimeFmt
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.View
@@ -20,9 +21,7 @@ import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 class DebugScreen(shell: Shell) : PageView {
 
@@ -30,7 +29,6 @@ class DebugScreen(shell: Shell) : PageView {
     private val state = shell.state
     private var rootView: LinearLayout? = null
 
-    private val timeFmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
 
     override fun root(): View {
         val view = rootView ?: context.column().also { rootView = it }
@@ -86,7 +84,7 @@ class DebugScreen(shell: Shell) : PageView {
         root.addView(
             context.card().apply {
                 kv("进程", if (Page.toolsVisible) "B 版（带工具层）" else "A 版（纯续火花）")
-                kv("宿主存活", if (config.hostAliveAt > 0) timeFmt.format(Date(config.hostAliveAt)) else "未连接")
+                kv("宿主存活", if (config.hostAliveAt > 0) TimeFmt.fmt("MM-dd HH:mm:ss", Date(config.hostAliveAt), java.util.Locale.US) else "未连接")
                 kv("会话快照", "${config.snapshots.size} 个")
                 kv("工具数", if (toolCount > 0) "$toolCount 个" else "未加载")
                 kv("今日已发", "${config.sentDays.values.count { it == today() }} 个")
@@ -162,7 +160,7 @@ class DebugScreen(shell: Shell) : PageView {
         JSONObject(raw).optInt("count", 0)
     }.getOrDefault(0)
 
-    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    private fun today(): String = TimeFmt.fmt("yyyy-MM-dd", locale = java.util.Locale.US)
 
     private companion object {
         const val DOUYIN_PACKAGE = "com.ss.android.ugc.aweme"

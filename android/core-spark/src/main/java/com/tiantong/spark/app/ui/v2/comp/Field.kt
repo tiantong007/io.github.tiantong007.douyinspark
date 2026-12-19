@@ -1,7 +1,6 @@
 package com.tiantong.spark.app.ui.v2.comp
 
 import android.content.Context
-import android.graphics.Typeface
 import android.text.InputType
 import android.util.TypedValue
 import android.widget.EditText

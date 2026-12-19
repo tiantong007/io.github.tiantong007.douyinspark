@@ -16,28 +16,8 @@ object ModulePrefs {
 
     fun getPort(context: Context): Int = kv(context).getInt(KEY_PORT, DEFAULT_PORT)
 
-    fun setPort(
-        context: Context,
-        port: Int,
-    ) {
-        kv(context).putInt(KEY_PORT, port)
-    }
-
     fun getToken(context: Context): String = kv(context).getString(KEY_TOKEN, "") ?: ""
-
-    fun setToken(
-        context: Context,
-        token: String,
-    ) {
-        kv(context).putString(KEY_TOKEN, token)
-    }
 
     fun isEnabled(context: Context): Boolean = kv(context).getBoolean(KEY_ENABLED, true)
 
-    fun setEnabled(
-        context: Context,
-        enabled: Boolean,
-    ) {
-        kv(context).putBoolean(KEY_ENABLED, enabled)
-    }
 }

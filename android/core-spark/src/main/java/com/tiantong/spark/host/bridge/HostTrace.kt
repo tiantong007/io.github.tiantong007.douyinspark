@@ -1,17 +1,14 @@
 package com.tiantong.spark.host.bridge
 
+import com.tiantong.spark.core.TimeFmt
 import android.content.Context
 import com.tiantong.spark.app.config.ConfigClient
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object HostTrace {
     private const val CAPACITY = 60
     private const val SEPARATOR = "──── 新一轮 ────"
     private val NUMBER_RUN = Regex("[0-9]{7,}")
 
-    private val clock = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
     private val buffer = ArrayDeque<String>(CAPACITY + 1)
 
     @Synchronized
@@ -20,7 +17,7 @@ object HostTrace {
         text: String,
     ) {
         if (buffer.isNotEmpty()) append(SEPARATOR)
-        append(clock.format(Date()) + "  " + mask(text))
+        append(TimeFmt.fmt("MM-dd HH:mm:ss") + "  " + mask(text))
         persist(context)
     }
 
@@ -29,7 +26,7 @@ object HostTrace {
         context: Context,
         text: String,
     ) {
-        append(clock.format(Date()) + "  " + mask(text))
+        append(TimeFmt.fmt("MM-dd HH:mm:ss") + "  " + mask(text))
         persist(context)
     }
 

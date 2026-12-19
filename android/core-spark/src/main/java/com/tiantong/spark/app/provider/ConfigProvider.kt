@@ -1,5 +1,6 @@
 package com.tiantong.spark.app.provider
 
+import com.tiantong.spark.core.TimeFmt
 import android.content.ContentProvider
 import android.content.Context
 import android.content.ContentValues
@@ -9,9 +10,6 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import com.tiantong.spark.app.config.ConfigCodec
@@ -174,15 +172,18 @@ class ConfigProvider : ContentProvider() {
                 if (day == null || idsJson == null) {
                     Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
                 } else {
-                    val ids = JSONArray(idsJson)
-                    ConfigStore.update(context) { config ->
-                        var days = config.sentDays
-                        for (i in 0 until ids.length()) {
-                            days = days + (ids.optString(i) to day)
-                        }
-                        config.copy(sentDays = days)
-                    }
-                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
+                    val ok =
+                        runCatching {
+                            val ids = JSONArray(idsJson)
+                            ConfigStore.update(context) { config ->
+                                var days = config.sentDays
+                                for (i in 0 until ids.length()) {
+                                    days = days + (ids.optString(i) to day)
+                                }
+                                config.copy(sentDays = days)
+                            }
+                        }.isSuccess
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, ok) }
                 }
             }
 
@@ -191,11 +192,13 @@ class ConfigProvider : ContentProvider() {
                 if (json == null) {
                     Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
                 } else {
-                    val snapshots = ConfigCodec.decode("""{"snapshots":$json}""").snapshots
-                    val now = System.currentTimeMillis()
-
-                    ConfigStore.update(context) { config -> config.mergeSnapshots(snapshots, now) }
-                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
+                    val ok =
+                        runCatching {
+                            val snapshots = ConfigCodec.decode("""{"snapshots":$json}""").snapshots
+                            val now = System.currentTimeMillis()
+                            ConfigStore.update(context) { config -> config.mergeSnapshots(snapshots, now) }
+                        }.isSuccess
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, ok) }
                 }
             }
 
@@ -386,7 +389,7 @@ class ConfigProvider : ContentProvider() {
     }.getOrDefault(false)
 
     private fun sparkSummaryJson(config: com.tiantong.spark.app.config.SparkConfig): String {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = TimeFmt.fmt("yyyy-MM-dd", locale = java.util.Locale.US)
         val snapshots = config.snapshots
         val kinds = snapshots.map { SparkKind.of(it.hasSpark, it.state, it.stateText, it.expireText) }
         val lit = kinds.count { it == SparkKind.LIT }

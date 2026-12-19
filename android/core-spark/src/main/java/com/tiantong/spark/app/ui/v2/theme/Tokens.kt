@@ -29,9 +29,6 @@ object Tokens {
     val ON_HERO = 0xFFFFFFFF.toInt()
     val ON_HERO_DIM = 0x9EFFFFFF.toInt()
     val ON_HERO_FAINT = 0x8CFFFFFF.toInt()
-    val PILL_BG = 0x1AFFFFFF
-    val PILL_FIRE_BG = 0x2EFE2C55
-    val PILL_FIRE_FG = 0xFFFF8FA5.toInt()
     val SEG_BG = 0xFFE7E9EE.toInt()
     val SWITCH_OFF = 0xFFDDE0E6.toInt()
     val CHEV = 0xFFC3C7CF.toInt()
@@ -49,15 +46,6 @@ object Tokens {
     const val R_XL = 22
     const val R_PILL = 100
 
-    const val GAP_XS = 4
-    const val GAP_S = 8
-    const val GAP_M = 12
-    const val GAP_L = 16
-    const val GAP_XL = 24
-
-    const val PAGE_PAD = 16
-
-    const val T_HERO = 30f
     const val T_TITLE = 19f
     const val T_SECTION = 13f
     const val T_BODY = 15f
@@ -69,16 +57,9 @@ object Tokens {
         const val FIRE = "\ueaf2"
         const val TEMPLATE = "\ueaf0"
         const val GEAR = "\ueb51"
-        const val BACK = "\uea9b"
         const val CHEVRON = "\ueab6"
-        const val ADD = "\uea60"
         const val GRAPH = "\ueb03"
         const val WAND = "\uebcf"
-        const val DISCARD = "\ueae2"
-        const val CLEAR = "\ueabf"
-        const val FOLD = "\ueaf5"
-        const val UNFOLD = "\ueb73"
-        const val CLIPPY = "\ueac0"
         const val CLONE = "\uea78"
         const val SELECT = "\ueb85"
         const val VARS = "\uebb8"
@@ -92,16 +73,11 @@ object Tokens {
         const val REFRESH = "\ueb37"
         const val PLAY = "\ueb2c"
         const val COPY = "\uebcc"
-        const val DOWNLOAD = "\ueac2"
-        const val IMPORT = "\ueac3"
-        const val EDIT = "\uea73"
         const val TRASH = "\uea81"
         const val LINK = "\ueb15"
         const val MENU = "\ueb94"
-        const val MORE = "\uea7c"
         const val LOCK = "\uea75"
         const val SHIELD = "\uebe0"
-        const val OLD = "\ueb28"
     }
 
     private var iconFace: Typeface? = null

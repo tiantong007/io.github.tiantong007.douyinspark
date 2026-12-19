@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.interact.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.core.SuspendInvoker
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.interact.resolver.InteractResolver
@@ -21,8 +21,8 @@ object InteractBridge {
         awemeId: String,
         like: Boolean,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录，无法点赞")
-        val method = InteractResolver.resolveDiggMethod() ?: return JsonOut.err("点赞方法定位失败（需更新特征）")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录，无法点赞")
+        val method = InteractResolver.resolveDiggMethod() ?: return Json.err("点赞方法定位失败（需更新特征）")
         val alreadyDigged = if (like) resolveAlreadyDigged(awemeId) else false
         return try {
             val raw = SuspendInvoker.invoke(method, null, listOf(awemeId, if (like) DIGG_LIKE else DIGG_CANCEL))
@@ -37,7 +37,7 @@ object InteractBridge {
                 .put("raw", describe(raw))
                 .toString()
         } catch (t: Throwable) {
-            JsonOut.err("点赞失败: ${causeOf(t)}")
+            Json.err("点赞失败: ${causeOf(t)}")
         }
     }
 
@@ -51,9 +51,9 @@ object InteractBridge {
         awemeId: String,
         collect: Boolean,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录，无法收藏")
-        val detail = resolveAwemeDetail(awemeId) ?: return JsonOut.err("作品详情获取失败")
-        val api = InteractResolver.collectApi() ?: return JsonOut.err("收藏接口创建失败")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录，无法收藏")
+        val detail = resolveAwemeDetail(awemeId) ?: return Json.err("作品详情获取失败")
+        val api = InteractResolver.collectApi() ?: return Json.err("收藏接口创建失败")
         val method = InteractResolver.resolveCollectMethod()
         return try {
             val single =
@@ -89,7 +89,7 @@ object InteractBridge {
                 .put("collect", collect)
                 .toString()
         } catch (t: Throwable) {
-            JsonOut.err("收藏失败: ${causeOf(t)}")
+            Json.err("收藏失败: ${causeOf(t)}")
         }
     }
 

@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.account.bridge
 
 import com.tiantong.spark.core.Reflect
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.core.ApiPrefix
 import com.tiantong.spark.tools.core.ObjectDump
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
@@ -12,6 +12,8 @@ import java.util.LinkedHashMap
 
 object ProfileBridge {
     private const val PROFILE_API_PATH = "/aweme/v1/user/profile/other/"
+    private val AGE_RE = Regex("(\\d{1,2})\\s*岁")
+    private val BIRTH_RE = Regex("(\\d{4})-(\\d{1,2})-(\\d{1,2})")
 
     private val profileCache =
         Collections.synchronizedMap(
@@ -29,20 +31,20 @@ object ProfileBridge {
         uidOrSecUid: String,
         full: Boolean = false,
     ): String {
-        if (uidOrSecUid.isBlank()) return JsonOut.err("参数为空")
+        if (uidOrSecUid.isBlank()) return Json.err("参数为空")
         profileCache[uidOrSecUid]?.let { return toJson(it, uidOrSecUid, full) }
 
         val fetchMethod =
             AccountResolver.resolveProfileFetchMethod()
-                ?: return JsonOut.err("资料接口未定位（DexKit 未就绪或特征失效）")
+                ?: return Json.err("资料接口未定位（DexKit 未就绪或特征失效）")
 
         val url = buildUrl(uidOrSecUid)
         val user =
             runCatching {
                 fetchMethod.invoke(null, url, false, "")
-            }.getOrElse { return JsonOut.err("资料请求失败: ${it.cause ?: it}") }
+            }.getOrElse { return Json.err("资料请求失败: ${it.cause ?: it}") }
 
-        if (user == null) return JsonOut.err("资料请求失败（用户可能不存在）")
+        if (user == null) return Json.err("资料请求失败（用户可能不存在）")
         profileCache[uidOrSecUid] = user
         return toJson(user, uidOrSecUid, full)
     }
@@ -77,15 +79,14 @@ object ProfileBridge {
             val bd = shallow.optString(n)
             if (bd.isNotBlank()) ageFromBirthday(bd)?.let { return it }
         }
-        val re = Regex("(\\d{1,2})\\s*岁")
         for (i in 0 until tags.length()) {
-            re.find(tags.optString(i))?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
+            AGE_RE.find(tags.optString(i))?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
         }
         return null
     }
 
     private fun ageFromBirthday(bd: String): Int? {
-        val m = Regex("(\\d{4})-(\\d{1,2})-(\\d{1,2})").find(bd) ?: return null
+        val m = BIRTH_RE.find(bd) ?: return null
         val y = m.groupValues[1].toIntOrNull() ?: return null
         val mo = m.groupValues[2].toIntOrNull() ?: return null
         val d = m.groupValues[3].toIntOrNull() ?: return null

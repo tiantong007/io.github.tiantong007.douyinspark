@@ -1,15 +1,14 @@
 package com.tiantong.spark.tools.features.im.bridge
 
-import com.tiantong.spark.tools.core.TimeOut
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Time
+import com.tiantong.spark.core.Json
+import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.Reflect
+import com.tiantong.spark.tools.core.parallelMap
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object ImToolBridge {
     private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
@@ -34,30 +33,30 @@ object ImToolBridge {
         sparkOnly: Boolean = false,
         sparkState: Int? = null,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (!AccountToolBridge.isLoggedIn()) return Json.err("未登录")
 
         val listModel =
             resolveConversationListModel()
-                ?: return JsonOut.err("会话列表模型获取失败（IM 未初始化或链路变动）")
+                ?: return Json.err("会话列表模型获取失败（IM 未初始化或链路变动）")
 
         val conversations =
             Reflect.getter(listModel, "getAllConversationSync") as? List<*>
-                ?: return JsonOut.err("会话列表读取失败")
+                ?: return Json.err("会话列表读取失败")
 
         val ownerUid = currentUid()
-        prefetchPeerProfiles(conversations, ownerUid, isGroup)
+        val peerCache = prefetchPeerProfiles(conversations, ownerUid, isGroup, limit)
         val profileDeadline = System.currentTimeMillis() + PROFILE_BUDGET_MS
         val wantSpark = withSpark || sparkOnly || sparkState != null
         val result = JSONArray()
         var matched = 0
+        var failed = 0
         for (conv in conversations) {
             conv ?: continue
-
-            if (isGroup != null) {
-                val convIsGroup = conversationIsGroup(conv) ?: continue
-                if (convIsGroup != isGroup) continue
-            }
-            runCatching { extractConversation(conv, ownerUid, wantSpark, profileDeadline) }
+            val convIsGroup = conversationIsGroup(conv) ?: continue
+            if (isGroup != null && convIsGroup != isGroup) continue
+            val peer = peerCache[conv] ?: if (convIsGroup) "" else peerUidOf(conv, ownerUid)
+            runCatching { extractConversation(conv, ownerUid, wantSpark, profileDeadline, convIsGroup, peer) }
+                .onFailure { failed++; ModLog.w("会话解析失败", it) }
                 .getOrNull()
                 ?.let { json ->
                     if (!matchesConversation(json, keyword, isGroup)) return@let
@@ -71,6 +70,7 @@ object ImToolBridge {
             .put("ok", true)
             .put("total", conversations.size)
             .put("matched", matched)
+            .put("failed", failed)
             .put("returned", result.length())
             .put("conversations", result)
             .toString()
@@ -80,35 +80,32 @@ object ImToolBridge {
         conversations: List<*>,
         ownerUid: String?,
         isGroupFilter: Boolean?,
-    ) {
+        limit: Int,
+    ): Map<Any, String> {
         val peers = java.util.LinkedHashSet<String>()
-        for (conv in conversations) {
+        val peerOf = java.util.IdentityHashMap<Any, String>()
+        for (conv in conversations.take(limit)) {
             conv ?: continue
             val convIsGroup = conversationIsGroup(conv) ?: continue
             if (isGroupFilter != null && convIsGroup != isGroupFilter) continue
             if (convIsGroup) continue
-            val peer =
-                (Reflect.getter(conv, "getMemberIds") as? List<*>)
-                    ?.mapNotNull { it?.toString() }
-                    ?.firstOrNull { it != ownerUid && it.isNotBlank() && it != "0" }
-                    ?: continue
+            val peer = peerUidOf(conv, ownerUid)
+            if (peer.isEmpty()) continue
             peers += peer
+            peerOf[conv] = peer
         }
-        if (peers.size <= 1) return
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(6, peers.size))
-        try {
-            val tasks =
-                peers.map { uid ->
-                    java.util.concurrent.Callable {
-                        runCatching { ImUserToolBridge.resolve(uid) }
-                        Unit
-                    }
-                }
-            pool.invokeAll(tasks, PREFETCH_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } finally {
-            pool.shutdownNow()
+        if (peers.size <= 1) return peerOf
+        parallelMap(peers.toList(), maxThreads = 6, timeoutMs = PREFETCH_TIMEOUT_MS) { uid ->
+            ImUserToolBridge.resolve(uid)
         }
+        return peerOf
     }
+
+    private fun peerUidOf(conv: Any, ownerUid: String?): String =
+        (Reflect.getter(conv, "getMemberIds") as? List<*>)
+            ?.mapNotNull { it?.toString() }
+            ?.firstOrNull { it != ownerUid && it.isNotBlank() && it != "0" }
+            ?: ""
 
     private fun matchesSpark(
         json: JSONObject,
@@ -136,21 +133,19 @@ object ImToolBridge {
         ownerUid: String?,
         withSpark: Boolean,
         profileDeadline: Long,
+        preIsGroup: Boolean? = null,
+        prePeer: String? = null,
     ): JSONObject {
         val json = JSONObject()
         json.put("conversationId", Reflect.getter(conv, "getConversationId")?.toString() ?: "")
         json.put("conversationShortId", readLong(conv, "getConversationShortId"))
         val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt() ?: 0
         json.put("conversationType", type)
-        val isGroup = (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
+        val isGroup = preIsGroup ?: (Reflect.getter(conv, "isGroupChat") as? Boolean) ?: (type == 2)
         json.put("isGroup", isGroup)
 
         if (!isGroup) {
-            val peer =
-                (Reflect.getter(conv, "getMemberIds") as? List<*>)
-                    ?.mapNotNull { it?.toString() }
-                    ?.firstOrNull { it != ownerUid && it.isNotBlank() && it != "0" }
-                    ?: ""
+            val peer = prePeer ?: peerUidOf(conv, ownerUid)
             json.put("peerUid", peer)
             peer.takeIf { it.isNotEmpty() }?.let { uid ->
                 if (System.currentTimeMillis() < profileDeadline) {
@@ -177,7 +172,7 @@ object ImToolBridge {
         (Reflect.getter(conv, "getStickTop") as? Boolean)?.let { json.put("stickTop", it) }
 
         (Reflect.getter(conv, "getLastMessageCreateTime") as? Number)?.takeIf { it.toLong() > 0 }?.let {
-            json.put("lastMessageTime", TimeOut.fmt(it.toLong() / 1000))
+            json.put("lastMessageTime", Time.fmt(it.toLong() / 1000))
         }
         Reflect.getter(conv, "getLastHintMessage")?.let { hint ->
             val text = hint?.toString()?.takeIf { it.isNotEmpty() && it != "null" }

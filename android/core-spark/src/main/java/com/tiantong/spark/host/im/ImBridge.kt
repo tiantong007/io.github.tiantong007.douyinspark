@@ -16,6 +16,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+private val URL_RE = Regex("""https?://[^"'\\s,\\]}]+""")
+
 object ImBridge {
     private const val SDK_MANAGER = "com.bytedance.ies.im.core.sdk.SDKManager"
     private const val SPARK_KEY = "a:consecutive_chat_data"
@@ -435,7 +437,7 @@ private object UserProfiles {
     private fun extractUrl(raw: String?): String {
         if (raw.isNullOrBlank() || raw == "null") return ""
         if (raw.startsWith("http")) return raw
-        return Regex("""https?://[^"'\\s,\\]}]+""").find(raw)?.value.orEmpty()
+        return URL_RE.find(raw)?.value.orEmpty()
     }
 
     private fun chain(): Chain? {

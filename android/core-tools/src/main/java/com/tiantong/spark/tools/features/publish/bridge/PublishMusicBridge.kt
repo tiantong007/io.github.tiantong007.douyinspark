@@ -1,14 +1,12 @@
 package com.tiantong.spark.tools.features.publish.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.TimeFmt
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.search.resolver.SearchResolver
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 object PublishMusicBridge {
@@ -20,11 +18,11 @@ object PublishMusicBridge {
         cursor: Int,
         count: Int,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
-        if (keyword.isBlank()) return JsonOut.err("关键词为空")
+        if (!AccountToolBridge.isLoggedIn()) return Json.err("未登录")
+        if (keyword.isBlank()) return Json.err("关键词为空")
 
-        val api = SearchResolver.resolveApiProvider() ?: return JsonOut.err("搜索 API 未定位")
-        val genericCall = SearchResolver.resolveGenericCall() ?: return JsonOut.err("搜索请求方法未定位")
+        val api = SearchResolver.resolveApiProvider() ?: return Json.err("搜索 API 未定位")
+        val genericCall = SearchResolver.resolveGenericCall() ?: return Json.err("搜索请求方法未定位")
 
         val params = LinkedHashMap<String, String>()
         params["keyword"] = keyword
@@ -38,11 +36,11 @@ object PublishMusicBridge {
 
         val call =
             genericCall.invoke(api, MUSIC_SEARCH_PATH, params)
-                ?: return JsonOut.err("请求对象创建失败")
+                ?: return Json.err("请求对象创建失败")
         val response =
             runCatching { Reflect.invokeOrThrow(call, "execute") }
-                .getOrElse { return JsonOut.err("请求执行失败: ${it.message ?: it}") }
-        val body = Reflect.field(response, "body")?.toString() ?: return JsonOut.err("响应体为空")
+                .getOrElse { return Json.err("请求执行失败: ${it.message ?: it}") }
+        val body = Reflect.field(response, "body")?.toString() ?: return Json.err("响应体为空")
         return parseResponse(body, cursor)
     }
 
@@ -84,7 +82,7 @@ object PublishMusicBridge {
     private fun firstUrl(urlModel: JSONObject?): String? = urlModel?.optJSONArray("url_list")?.optString(0)?.takeIf { it.isNotEmpty() }
 
     private fun newRequestId(): String {
-        val time = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
+        val time = TimeFmt.fmt("yyyyMMddHHmmss", locale = java.util.Locale.US)
         val random =
             UUID
                 .randomUUID()

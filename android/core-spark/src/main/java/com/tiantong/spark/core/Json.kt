@@ -10,6 +10,16 @@ object Json {
 }
 
 object Time {
-    fun fmt(seconds: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(seconds * 1000))
+    fun fmt(seconds: Long): String = TimeFmt.fmt("yyyy-MM-dd HH:mm:ss", Date(seconds * 1000))
+}
+
+object TimeFmt {
+    private val FORMATS: ThreadLocal<HashMap<String, SimpleDateFormat>> =
+        ThreadLocal.withInitial { HashMap() }
+
+    fun fmt(pattern: String, date: Date = Date(), locale: Locale = Locale.getDefault()): String {
+        val cache = FORMATS.get()!!
+        val key = pattern + "|" + locale
+        return (cache[key] ?: SimpleDateFormat(pattern, locale).also { cache[key] = it }).format(date)
+    }
 }

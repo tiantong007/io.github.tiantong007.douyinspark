@@ -1,5 +1,7 @@
 package com.tiantong.spark.app.alarm
 
+private val ACTIVITY_RE = Regex("([A-Za-z0-9_.]+)/[A-Za-z0-9_.]+")
+
 internal object RootShell {
     private const val TIMEOUT_MS = 8_000L
 
@@ -58,7 +60,7 @@ internal object RootShell {
         val out =
             exec("/system/bin/dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'")
                 ?: return null
-        return Regex("([A-Za-z0-9_.]+)/[A-Za-z0-9_.]+").find(out)?.groupValues?.getOrNull(1)
+        return ACTIVITY_RE.find(out)?.groupValues?.getOrNull(1)
     }
 
     fun screenAwake(): Boolean {

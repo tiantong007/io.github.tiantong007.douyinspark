@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
-import com.tiantong.spark.tools.core.TimeOut
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Time
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
@@ -11,9 +11,6 @@ import com.tiantong.spark.tools.features.video.resolver.VideoResolver
 import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.reflect.Modifier
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object CommentBridge {
     private const val COMMENT_ITEM_LIST = "com.ss.android.ugc.aweme.comment.model.CommentItemList"
@@ -41,14 +38,14 @@ object CommentBridge {
         count: Int,
         keyword: String = "",
     ): String {
-        if (awemeId.isBlank()) return JsonOut.err("视频 ID 为空")
+        if (awemeId.isBlank()) return Json.err("视频 ID 为空")
 
         val commentItemList =
             fetchCommentListNetwork(awemeId, cursor, count)
-                ?: return JsonOut.err("评论列表获取失败")
+                ?: return Json.err("评论列表获取失败")
 
         return runCatching { extractCommentList(commentItemList, keyword) }
-            .getOrElse { JsonOut.err("评论数据解析失败: $it") }
+            .getOrElse { Json.err("评论数据解析失败: $it") }
     }
 
     fun getCommentRepliesJson(
@@ -58,15 +55,15 @@ object CommentBridge {
         count: Int,
         keyword: String = "",
     ): String {
-        if (awemeId.isBlank()) return JsonOut.err("视频 ID 为空")
-        if (commentId.isBlank()) return JsonOut.err("评论 ID 为空")
+        if (awemeId.isBlank()) return Json.err("视频 ID 为空")
+        if (commentId.isBlank()) return Json.err("评论 ID 为空")
 
         val commentItemList =
             fetchReplyListNetwork(awemeId, commentId, cursor, count)
-                ?: return JsonOut.err("回复列表获取失败")
+                ?: return Json.err("回复列表获取失败")
 
         return runCatching { extractCommentList(commentItemList, keyword) }
-            .getOrElse { JsonOut.err("回复数据解析失败: $it") }
+            .getOrElse { Json.err("回复数据解析失败: $it") }
     }
 
     private fun fetchCommentListNetwork(
@@ -372,7 +369,7 @@ object CommentBridge {
 
                 is Number -> {
                     if (name == "createTime") {
-                        json.put(name, TimeOut.fmt(value.toLong()))
+                        json.put(name, Time.fmt(value.toLong()))
                     } else {
                         json.put(name, value)
                     }

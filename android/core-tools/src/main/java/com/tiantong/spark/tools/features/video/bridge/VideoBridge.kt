@@ -1,7 +1,7 @@
 package com.tiantong.spark.tools.features.video.bridge
 
 import com.tiantong.spark.host.aweme.CurrentAwemeBridge
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.video.resolver.VideoResolver
 import org.json.JSONObject
@@ -11,20 +11,20 @@ object VideoBridge {
         awemeId: String,
         withAuthor: Boolean,
     ): String {
-        if (awemeId.isBlank()) return JsonOut.err("视频 ID 为空")
+        if (awemeId.isBlank()) return Json.err("视频 ID 为空")
 
         val fetchMethod =
             VideoResolver.resolveDetailMethod()
-                ?: return JsonOut.err("视频详情接口未定位（DexKit 未就绪或特征失效）")
+                ?: return Json.err("视频详情接口未定位（DexKit 未就绪或特征失效）")
 
         val aweme =
             runCatching { fetchMethod.invoke(null, awemeId, "") }
-                .getOrElse { return JsonOut.err("视频详情请求失败: ${it.cause ?: it}") }
-                ?: return JsonOut.err("视频不存在或已被删除")
+                .getOrElse { return Json.err("视频详情请求失败: ${it.cause ?: it}") }
+                ?: return Json.err("视频不存在或已被删除")
 
         val json =
             runCatching { CurrentAwemeBridge.summaryOf(aweme) }
-                .getOrElse { return JsonOut.err("视频数据解析失败: $it") }
+                .getOrElse { return Json.err("视频数据解析失败: $it") }
 
         json.optJSONObject("author")?.let { a ->
             json.put("authorUid", a.optString("uid"))

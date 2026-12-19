@@ -1,5 +1,10 @@
 package com.tiantong.spark.app.ui.common
 
+private val INLINE_CODE_RE = Regex("`([^`]+)`")
+private val BOLD_RE = Regex("\\*\\*([^*]+)\\*\\*")
+private val ITALIC_RE = Regex("(?<![\\w*])\\*([^*\\n]+)\\*(?![\\w*])")
+private val LINK_RE = Regex("\\[([^\\]]+)]\\(([^)]+)\\)")
+
 object Markdown {
     private const val FENCE = "```"
 
@@ -150,14 +155,14 @@ object Markdown {
     private fun inline(text: String): String {
         val stash = ArrayList<String>()
         var body =
-            Regex("`([^`]+)`").replace(text) { match ->
+            INLINE_CODE_RE.replace(text) { match ->
                 stash.add(match.groupValues[1])
                 "\u0000${stash.size - 1}\u0000"
             }
         body = escape(body)
-        body = Regex("\\*\\*([^*]+)\\*\\*").replace(body) { "<strong>${it.groupValues[1]}</strong>" }
-        body = Regex("(?<![\\w*])\\*([^*\\n]+)\\*(?![\\w*])").replace(body) { "<em>${it.groupValues[1]}</em>" }
-        body = Regex("\\[([^\\]]+)]\\(([^)]+)\\)").replace(body) { "<a href=\"${it.groupValues[2]}\">${it.groupValues[1]}</a>" }
+        body = BOLD_RE.replace(body) { "<strong>${it.groupValues[1]}</strong>" }
+        body = ITALIC_RE.replace(body) { "<em>${it.groupValues[1]}</em>" }
+        body = LINK_RE.replace(body) { "<a href=\"${it.groupValues[2]}\">${it.groupValues[1]}</a>" }
         stash.forEachIndexed { position, code ->
             body = body.replace("\u0000$position\u0000", "<code>" + escape(code) + "</code>")
         }

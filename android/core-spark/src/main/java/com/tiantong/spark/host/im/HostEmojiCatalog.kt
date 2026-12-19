@@ -11,7 +11,6 @@ object HostEmojiCatalog {
         val name: String,
         val staticUrl: String,
         val animateUrl: String,
-        val bizType: Int,
     )
 
     @Volatile
@@ -26,10 +25,6 @@ object HostEmojiCatalog {
             if (loaded.isEmpty()) "表情目录：没读到（退回内置）" else "表情目录：${loaded.size} 个",
         )
         return loaded
-    }
-
-    fun invalidate() {
-        cache = null
     }
 
     private fun parse(context: Context): List<Item> {
@@ -81,7 +76,7 @@ object HostEmojiCatalog {
                     val name = item.optString("display_name")
                     val static = item.optString("static_url")
                     if (name.isBlank() || static.isBlank()) continue
-                    out += Item(name, static, item.optString("animate_url"), item.optInt("biz_type", 1))
+                    out += Item(name, static, item.optString("animate_url"))
                 }
             }
             if (out.isNotEmpty()) return out

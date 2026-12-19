@@ -1,17 +1,14 @@
 package com.tiantong.spark.app.ui.v2.state
 
+import com.tiantong.spark.core.TimeFmt
 import android.content.Context
 import com.tiantong.spark.app.config.ConfigStore
 import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.config.model.ConversationSnapshot
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class AppState(context: Context) {
 
     private val app = context.applicationContext
-    private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
     private val prefs = app.getSharedPreferences("spark_ui", Context.MODE_PRIVATE)
 
@@ -75,7 +72,7 @@ class AppState(context: Context) {
         return true
     }
 
-    fun today(): String = dayFormat.format(Date())
+    fun today(): String = TimeFmt.fmt("yyyy-MM-dd")
 
     fun sentToday(id: String): Boolean = config.sentDays[id] == today()
 
@@ -89,11 +86,6 @@ class AppState(context: Context) {
 
     fun needsRenew(snapshot: ConversationSnapshot): Boolean = config.needsRenewal(snapshot)
 
-    fun sentList(): List<ConversationSnapshot> =
-        renewable().filter { sentToday(it.conversationId) }
-
-    fun doneCount(): Int = visible().count { sentToday(it.conversationId) }
-
     fun litCount(): Int = visible().count { it.state == 1 }
 
     fun waitingCount(): Int = visible().count { sentToday(it.conversationId) && (it.state == 2 || it.state == 3) }
@@ -102,16 +94,11 @@ class AppState(context: Context) {
 
     fun todoCount(): Int = visible().count { needsRenew(it) && !sentToday(it.conversationId) }
 
-    fun templateCount(): Int =
-        config.conversations.count { (it.inheritFrom ?: SparkConfig.BUILTIN_BLANK) != SparkConfig.BUILTIN_BLANK }
-
     fun recordedAt(): Long =
         config.snapshots.maxOfOrNull { it.updatedAt }?.takeIf { it > 0 } ?: config.hostNoteAt
 
     fun hostOnline(): Boolean =
         config.hostAliveAt > 0 && System.currentTimeMillis() - config.hostAliveAt <= 5 * 60 * 1000L
-
-    fun progress(): Pair<Int, Int> = sentList().size to renewable().size
 
     fun shown(): List<ConversationSnapshot> {
         val base = when (filter) {

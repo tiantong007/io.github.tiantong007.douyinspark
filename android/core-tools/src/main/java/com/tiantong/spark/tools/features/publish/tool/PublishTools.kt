@@ -5,14 +5,12 @@ import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.intArgOrNull
 import com.tiantong.spark.tools.core.jsonArg
 import com.tiantong.spark.tools.core.stringArg
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.publish.bridge.PublishMusicBridge
 import com.tiantong.spark.tools.features.publish.bridge.PublishNoteBridge
 import com.tiantong.spark.tools.features.publish.bridge.PublishVideoBridge
 import com.tiantong.spark.tools.features.publish.model.PublishMention
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import org.json.JSONArray
@@ -37,18 +35,14 @@ internal fun Server.registerPublishTools() {
         val mentionsArg = request.arguments.jsonArg("mentions")
         val musicId = request.arguments.stringArg("musicId")
         val isStory = request.arguments.boolArg("isStory", false)
-        withContext(Dispatchers.IO) {
-            toolCall {
-                PublishNoteBridge.publishJson(
+        toolCallIo { PublishNoteBridge.publishJson(
                     imagePaths = parseFiles(imagePathsArg),
                     text = text,
                     title = title,
                     mentions = parseMentions(mentionsArg),
                     musicId = musicId,
                     isStory = isStory,
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -67,18 +61,14 @@ internal fun Server.registerPublishTools() {
         val musicId = request.arguments.stringArg("musicId")
         val isStory = request.arguments.boolArg("isStory", false)
         val mentionsArg = request.arguments.jsonArg("mentions")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                PublishVideoBridge.publishJson(
+        toolCallIo { PublishVideoBridge.publishJson(
                     videoPath = videoPath,
                     text = text,
                     title = title,
                     mentions = parseMentions(mentionsArg),
                     musicId = musicId,
                     isStory = isStory,
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -90,9 +80,7 @@ internal fun Server.registerPublishTools() {
         val keyword = request.arguments.stringArg("keyword") ?: ""
         val cursor = (request.arguments.intArgOrNull("cursor") ?: 0).coerceAtLeast(0)
         val count = (request.arguments.intArgOrNull("count") ?: 20).coerceIn(1, 50)
-        withContext(Dispatchers.IO) {
-            toolCall { PublishMusicBridge.searchJson(keyword, cursor, count) }
-        }
+        toolCallIo { PublishMusicBridge.searchJson(keyword, cursor, count) }
     }
 }
 

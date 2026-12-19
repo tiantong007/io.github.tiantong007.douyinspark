@@ -1,19 +1,12 @@
 package com.tiantong.spark.host.im
 
-import com.tiantong.spark.host.im.ImMsgCommon.CHAT_ROOM_SERVICE
 import com.tiantong.spark.host.im.ImMsgCommon.CONV_LIST_API
 import com.tiantong.spark.host.im.ImMsgCommon.GSON_UTIL
-import com.tiantong.spark.host.im.ImMsgCommon.IM_SERVICE_MANAGER
-import com.tiantong.spark.host.im.ImMsgCommon.LOCAL_PROPERTY_ITEM
 import com.tiantong.spark.host.im.ImMsgCommon.MAX_PAGE_SIZE
-import com.tiantong.spark.host.im.ImMsgCommon.MESSAGE_MODEL
 import com.tiantong.spark.host.im.ImMsgCommon.MESSAGE_UTILS
-import com.tiantong.spark.host.im.ImMsgCommon.MODIFY_MSG_PROPERTY_MSG
 import com.tiantong.spark.host.im.ImMsgCommon.MSG_TYPE_IMAGE
 import com.tiantong.spark.host.im.ImMsgCommon.MSG_TYPE_TEXT
 import com.tiantong.spark.host.im.ImMsgCommon.MULTI_INSTANCE_HELPER
-import com.tiantong.spark.host.im.ImMsgCommon.PHOTO_PARAM
-import com.tiantong.spark.host.im.ImMsgCommon.PROPERTY_KEY_PREFIX
 import com.tiantong.spark.host.im.ImMsgCommon.REFERENCE_INFO
 import com.tiantong.spark.host.im.ImMsgCommon.REQUEST_LISTENER
 import com.tiantong.spark.host.im.ImMsgCommon.SDK_CONTEXT
@@ -151,7 +144,6 @@ object ImMsgBridge {
                     findMessageById(conversationId, quoteMessageId)
                         ?: return Json.err("被引用消息不存在（messageId=$quoteMessageId）")
                 val quotedContent = Reflect.getter(quoted, "getContent")?.toString() ?: ""
-                val senderUid = (Reflect.getter(quoted, "getSender") as? Number)?.toLong() ?: 0L
 
                 val nickname = quoteNickname
                 val hintJson =

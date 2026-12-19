@@ -7,12 +7,10 @@ import android.graphics.Color
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import com.tiantong.spark.app.ui.common.Markdown
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
 import com.tiantong.spark.app.ui.v2.comp.column
-import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dp
 import com.tiantong.spark.app.ui.v2.comp.emptyState
 import com.tiantong.spark.app.ui.v2.comp.lp
@@ -22,6 +20,8 @@ import com.tiantong.spark.app.ui.v2.comp.tip
 import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
+
+private val HTML_COMMENT_RE = Regex("<!--[\\s\\S]*?-->")
 
 class DocsScreen(shell: Shell) : PageView {
 
@@ -87,7 +87,7 @@ class DocsScreen(shell: Shell) : PageView {
             return
         }
 
-        rawText = text.replace(Regex("<!--[\\s\\S]*?-->"), "").trim()
+        rawText = text.replace(HTML_COMMENT_RE, "").trim()
         val body = runCatching { Markdown.toHtml(rawText) }.getOrElse { "<pre>${escape(rawText)}</pre>" }
         val view = web ?: newWebView().also {
             web = it

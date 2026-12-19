@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.video.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.core.ApiPrefix
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.Reflect
@@ -20,14 +20,14 @@ object VideoDeleteBridge {
     private const val IS_SOFT_DELETE = 0
 
     fun deleteAwemesJson(awemeIds: List<String>): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录，无法删除作品")
-        if (awemeIds.isEmpty()) return JsonOut.err("awemeIds 不能为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录，无法删除作品")
+        if (awemeIds.isEmpty()) return Json.err("awemeIds 不能为空")
 
-        val method = VideoResolver.resolveDeleteMethod() ?: return JsonOut.err("作品删除接口未定位")
+        val method = VideoResolver.resolveDeleteMethod() ?: return Json.err("作品删除接口未定位")
         val api =
             runCatching { createApi(method.declaringClass) }
-                .getOrElse { return JsonOut.err("作品删除接口创建失败: ${it.cause ?: it}") }
-                ?: return JsonOut.err("作品删除接口创建失败")
+                .getOrElse { return Json.err("作品删除接口创建失败: ${it.cause ?: it}") }
+                ?: return Json.err("作品删除接口创建失败")
 
         val results = JSONArray()
         for (awemeId in awemeIds) {

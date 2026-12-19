@@ -3,13 +3,10 @@ package com.tiantong.spark.tools.features.interact.tool
 import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.requiredArg
-import com.tiantong.spark.tools.core.stringArg
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.host.aweme.CurrentAwemeBridge
 import com.tiantong.spark.tools.features.interact.bridge.InteractBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun Server.registerInteractTools() {
     addDouMcpTool(
@@ -19,9 +16,7 @@ internal fun Server.registerInteractTools() {
                 "返回 aid、desc、createTime、userDigg（1=已赞 0=未赞）、awemeType、shareUrl、" +
                 "statistics（点赞/评论/播放/分享数）、author（uid/secUid/nickname）",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { CurrentAwemeBridge.currentAwemeJson() }
-        }
+        toolCallIo { CurrentAwemeBridge.currentAwemeJson() }
     }
 
     addDouMcpTool(
@@ -39,9 +34,7 @@ internal fun Server.registerInteractTools() {
                 "unlike" -> false
                 else -> return@addDouMcpTool errorResult("action 只能是 like 或 unlike")
             }
-        withContext(Dispatchers.IO) {
-            toolCall { InteractBridge.diggAwemeJson(awemeId, like) }
-        }
+        toolCallIo { InteractBridge.diggAwemeJson(awemeId, like) }
     }
 
     addDouMcpTool(
@@ -58,8 +51,6 @@ internal fun Server.registerInteractTools() {
                 "uncollect" -> false
                 else -> return@addDouMcpTool errorResult("action 只能是 collect 或 uncollect")
             }
-        withContext(Dispatchers.IO) {
-            toolCall { InteractBridge.collectAwemeJson(awemeId, collect) }
-        }
+        toolCallIo { InteractBridge.collectAwemeJson(awemeId, collect) }
     }
 }

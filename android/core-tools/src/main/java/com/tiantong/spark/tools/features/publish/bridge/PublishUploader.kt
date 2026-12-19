@@ -31,7 +31,6 @@ object PublishUploader {
     private const val UPLOAD_AUTH_CONFIG = "com.ss.android.ugc.aweme.shortvideo.UploadAuthKeyConfig"
     private const val BD_IMAGE_UPLOADER = "com.ss.bduploader.BDImageUploader"
     private const val BD_VIDEO_UPLOADER = "com.ss.bduploader.BDVideoUploader"
-    private const val BD_VIDEO_INFO = "com.ss.bduploader.BDVideoInfo"
     private const val BD_VIDEO_LISTENER = "com.ss.bduploader.BDVideoUploaderListener"
     private const val FUNCTION1 = "kotlin.jvm.functions.Function1"
 

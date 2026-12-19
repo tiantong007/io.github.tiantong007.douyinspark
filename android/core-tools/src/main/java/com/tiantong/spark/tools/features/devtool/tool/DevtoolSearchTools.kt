@@ -1,30 +1,24 @@
 package com.tiantong.spark.tools.features.devtool.tool
 
 import com.tiantong.spark.tools.core.addDouMcpTool
-import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.boolProp
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.inputSchema
 import com.tiantong.spark.tools.core.intArgOrNull
 import com.tiantong.spark.tools.core.intProp
 import com.tiantong.spark.tools.core.jsonArg
-import com.tiantong.spark.tools.core.nullableStringListArg
 import com.tiantong.spark.tools.core.numberArrayProp
-import com.tiantong.spark.tools.core.numberListArg
 import com.tiantong.spark.tools.core.objectProp
 import com.tiantong.spark.tools.core.requiredArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringArrayProp
-import com.tiantong.spark.tools.core.stringListArg
 import com.tiantong.spark.tools.core.stringProp
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.devtool.bridge.DexClassQuery
 import com.tiantong.spark.tools.features.devtool.bridge.DexFieldQuery
 import com.tiantong.spark.tools.features.devtool.bridge.DexMethodQuery
 import com.tiantong.spark.tools.features.devtool.bridge.DexSearchBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,9 +39,7 @@ private fun Server.registerDexIndexTools() {
             "查看 DexKit 桥状态：宿主 APK 路径、宿主版本、已解析 dex 数、桥是否已建。" +
                 "桥未建时首次搜索会构建索引（耗时较长），之后复用同一实例",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { DexSearchBridge.infoJson() }
-        }
+        toolCallIo { DexSearchBridge.infoJson() }
     }
 
     addDouMcpTool(
@@ -56,9 +48,7 @@ private fun Server.registerDexIndexTools() {
             "初始化 DexKit 全量缓存（initFullCache）。会占用**大量内存与时间**，仅建议在开始批量/重查询前调用一次" +
                 "（对 usingNumbers/opCodes 这类按方法解析的查询提速明显）。返回耗时",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { DexSearchBridge.initFullCacheJson() }
-        }
+        toolCallIo { DexSearchBridge.initFullCacheJson() }
     }
 }
 
@@ -116,11 +106,7 @@ private fun Server.registerDexFindClassTool() {
                 "提醒：不传 limit 会返回全部匹配，结果可能非常多，务必先用结构条件收窄输出",
     ) { request ->
         val args = request.arguments
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.findClassesJson(DexClassQuery.from(args))
-            }
-        }
+        toolCallIo { DexSearchBridge.findClassesJson(DexClassQuery.from(args)) }
     }
 }
 
@@ -175,11 +161,7 @@ private fun Server.registerDexFindMemberTools() {
                 "速度 Equals > StartsWith > EndsWith > Contains > SimilarRegex。输出方法清单：class/name/sign/returnType/paramTypes/modifiers",
     ) { request ->
         val args = request.arguments
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.findMethodsJson(DexMethodQuery.from(args))
-            }
-        }
+        toolCallIo { DexSearchBridge.findMethodsJson(DexMethodQuery.from(args)) }
     }
 
     addDouMcpTool(
@@ -193,11 +175,7 @@ private fun Server.registerDexFindMemberTools() {
                 "输出字段清单：class/name/type/modifiers。要看某个字段的类型与读写方，用 dumpField",
     ) { request ->
         val args = request.arguments
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.findFieldsJson(DexFieldQuery.from(args))
-            }
-        }
+        toolCallIo { DexSearchBridge.findFieldsJson(DexFieldQuery.from(args)) }
     }
 }
 
@@ -234,9 +212,7 @@ private fun Server.registerDexBatchTools() {
                 groupName to strings
             }
         if (groups.isEmpty()) return@addDouMcpTool errorResult("groups 为空")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.batchFindJson(
+        toolCallIo { DexSearchBridge.batchFindJson(
                     target = request.arguments.stringArg("target") ?: "class",
                     groups = groups,
                     pkg = request.arguments.stringArg("package"),
@@ -244,9 +220,7 @@ private fun Server.registerDexBatchTools() {
                     clazz = request.arguments.stringArg("class"),
                     stringMatch = request.arguments.stringArg("stringMatch"),
                     limit = request.arguments.intArgOrNull("limit"),
-                )
-            }
-        }
+                ) }
     }
 }
 
@@ -259,16 +233,12 @@ private fun Server.registerDexDumpFieldTools() {
                 "参数：descriptor（字段描述符，形如 `L类;->字段:类型`；给这个就不用 class/field）或 class + field（字段名）、" +
                 "limit（可选，限制读写方条数；不传返回全部）",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.dumpFieldJson(
+        toolCallIo { DexSearchBridge.dumpFieldJson(
                     clazz = request.arguments.stringArg("class"),
                     field = request.arguments.stringArg("field"),
                     descriptor = request.arguments.stringArg("descriptor"),
                     limit = request.arguments.intArgOrNull("limit"),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -279,16 +249,12 @@ private fun Server.registerDexDumpFieldTools() {
     ) { request ->
         val clazz = request.requiredArg("class")
         val method = request.requiredArg("method")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.findCallersJson(
+        toolCallIo { DexSearchBridge.findCallersJson(
                     clazz = clazz,
                     method = method,
                     signature = request.arguments.stringArg("signature"),
                     limit = request.arguments.intArgOrNull("limit"),
-                )
-            }
-        }
+                ) }
     }
 }
 
@@ -301,16 +267,12 @@ private fun Server.registerDexDumpTools() {
                 "package（可选，限定包范围）、limit（可选；不传返回全部结果）",
     ) { request ->
         val string = request.requiredArg("string")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.findStringUsageJson(
+        toolCallIo { DexSearchBridge.findStringUsageJson(
                     string = string,
                     pkg = request.arguments.stringArg("package"),
                     stringMatch = request.arguments.stringArg("stringMatch"),
                     limit = request.arguments.intArgOrNull("limit"),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -321,14 +283,10 @@ private fun Server.registerDexDumpTools() {
                 "提醒：大类的字段/方法表可能非常长",
     ) { request ->
         val clazz = request.requiredArg("class")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.dumpClassJson(
+        toolCallIo { DexSearchBridge.dumpClassJson(
                     clazz = clazz,
                     limit = request.arguments.intArgOrNull("limit"),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -340,16 +298,12 @@ private fun Server.registerDexDumpTools() {
                 "limit（可选，限制 invokes/callers/usingStrings 等条数；不传返回全部）。" +
                 "注意 DexKit 只给指令助记符、给不了带操作数的 smali，需要真 smali 请在 PC 上反编译",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall {
-                DexSearchBridge.dumpMethodJson(
+        toolCallIo { DexSearchBridge.dumpMethodJson(
                     clazz = request.arguments.stringArg("class"),
                     method = request.arguments.stringArg("method"),
                     signature = request.arguments.stringArg("signature"),
                     descriptor = request.arguments.stringArg("descriptor"),
                     limit = request.arguments.intArgOrNull("limit"),
-                )
-            }
-        }
+                ) }
     }
 }

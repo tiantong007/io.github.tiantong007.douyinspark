@@ -1,10 +1,9 @@
 package com.tiantong.spark.app.script
 
+import com.tiantong.spark.core.TimeFmt
 import com.tiantong.spark.app.config.model.ConversationSnapshot
 import com.tiantong.spark.app.config.SparkConfig
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 object SparkPreview {
 
@@ -12,9 +11,9 @@ object SparkPreview {
         val now = Date()
         val name = snapshot?.displayName?.takeIf { it.isNotBlank() } ?: "小美"
         return mapOf(
-            "date" to SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(now),
-            "time" to SimpleDateFormat("HH:mm", Locale.getDefault()).format(now),
-            "weekday" to SimpleDateFormat("EEEE", Locale.getDefault()).format(now),
+            "date" to TimeFmt.fmt("yyyy-MM-dd", now),
+            "time" to TimeFmt.fmt("HH:mm", now),
+            "weekday" to TimeFmt.fmt("EEEE", now),
             "timestamp" to now.time,
             "nickname" to (snapshot?.name?.takeIf { it.isNotBlank() } ?: name),
             "remark" to (snapshot?.remark ?: ""),

@@ -6,7 +6,6 @@ import org.json.JSONObject
 
 object PublishFieldKit {
     private const val TYPE_MENTION = 0
-    private const val TYPE_HASHTAG = 1
     private const val EMPTY_ARRAY = "[]"
 
     private val HASHTAG = Regex("#([^\\s#@]+)")

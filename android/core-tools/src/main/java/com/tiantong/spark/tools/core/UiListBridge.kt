@@ -3,6 +3,7 @@ package com.tiantong.spark.tools.core
 import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.Reflect
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,15 +22,15 @@ object UiListBridge {
     private var lastDiag: String = ""
 
     fun dumpCurrentList(all: Boolean = false, limit: Int = 200): String {
-        val act = currentActivity() ?: return JsonOut.err("当前没有可读取的前台 Activity（请先打开目标页面）")
+        val act = currentActivity() ?: return Json.err("当前没有可读取的前台 Activity（请先打开目标页面）")
         val root = act.window?.decorView ?: act.findViewById(android.R.id.content)
-        if (root == null) return JsonOut.err("拿不到页面根视图（${act.javaClass.simpleName}）")
+        if (root == null) return Json.err("拿不到页面根视图（${act.javaClass.simpleName}）")
 
         val stats = intArrayOf(0, 0)
         val rv = findRecyclerView(root, stats)
         if (rv == null) {
             val kids = (root as? ViewGroup)?.childCount ?: -1
-            return JsonOut.err(
+            return Json.err(
                 "未找到可读列表（activity=${act.javaClass.simpleName}, root=${root.javaClass.simpleName}, " +
                     "childCount=$kids, 遍历节点=${stats[0]}, RecyclerView候选=${stats[1]}）",
             )
@@ -37,10 +38,10 @@ object UiListBridge {
 
         val adapter =
             runCatching { rv.javaClass.getMethod("getAdapter").invoke(rv) }.getOrNull()
-                ?: return JsonOut.err("列表未绑定数据（activity=${act.javaClass.simpleName}）")
+                ?: return Json.err("列表未绑定数据（activity=${act.javaClass.simpleName}）")
         val raw =
             if (all) collectAll(rv, adapter, limit) else extractItems(adapter, rv)
-                ?: return JsonOut.err(
+                ?: return Json.err(
                     "无法从适配器读取数据（${adapter.javaClass.name}）；" +
                         "集合字段=${describeCollections(adapter)}；${describeViewModel(adapter)}",
                 )
@@ -347,22 +348,6 @@ object UiListBridge {
                 rv.javaClass
                     .getMethod("scrollBy", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
                     .invoke(rv, 0, 900)
-            }
-            latch.countDown()
-        }
-        latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
-    }
-
-    private fun scrollByOnMain(
-        rv: Any,
-        dy: Int,
-    ) {
-        val latch = java.util.concurrent.CountDownLatch(1)
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            runCatching {
-                rv.javaClass
-                    .getMethod("scrollBy", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-                    .invoke(rv, 0, dy)
             }
             latch.countDown()
         }

@@ -4,11 +4,9 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.database.bridge.DatabaseBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun Server.registerDatabaseTools() {
     addDouMcpTool(
@@ -18,9 +16,7 @@ internal fun Server.registerDatabaseTools() {
                 "拿名字传给 listTables / query-database / execute-database-statement；" +
                 "encrypted_ 前缀的加密库（IM 消息等）会自动解密，任意账号的库都可查",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { DatabaseBridge.listDatabasesJson() }
-        }
+        toolCallIo { DatabaseBridge.listDatabasesJson() }
     }
 
     addDouMcpTool(
@@ -32,9 +28,7 @@ internal fun Server.registerDatabaseTools() {
         val database =
             request.arguments.stringArg("database")
                 ?: return@addDouMcpTool errorResult("缺少 database 参数")
-        withContext(Dispatchers.IO) {
-            toolCall { DatabaseBridge.listTablesJson(database) }
-        }
+        toolCallIo { DatabaseBridge.listTablesJson(database) }
     }
 
     addDouMcpTool(
@@ -52,9 +46,7 @@ internal fun Server.registerDatabaseTools() {
             request.arguments.stringArg("sql")
                 ?: return@addDouMcpTool errorResult("缺少 sql 参数")
         val maxRows = request.arguments.intArg("maxRows", 100)
-        withContext(Dispatchers.IO) {
-            toolCall { DatabaseBridge.queryJson(database, sql, maxRows) }
-        }
+        toolCallIo { DatabaseBridge.queryJson(database, sql, maxRows) }
     }
 
     addDouMcpTool(
@@ -71,8 +63,6 @@ internal fun Server.registerDatabaseTools() {
         val sql =
             request.arguments.stringArg("sql")
                 ?: return@addDouMcpTool errorResult("缺少 sql 参数")
-        withContext(Dispatchers.IO) {
-            toolCall { DatabaseBridge.executeJson(database, sql) }
-        }
+        toolCallIo { DatabaseBridge.executeJson(database, sql) }
     }
 }

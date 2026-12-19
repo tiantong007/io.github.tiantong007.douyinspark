@@ -1,8 +1,6 @@
 package com.tiantong.spark.app.relation
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.tiantong.spark.core.TimeFmt
 
 data class CollectionOutcome(
     val ok: Boolean,
@@ -11,22 +9,21 @@ data class CollectionOutcome(
 )
 
 object RelationCollector {
-    private val DATE = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    private val STAMP = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-
     fun collectIfNeeded(
         source: RelationSource?,
-        backend: RelationSnapshotBackend,
+        backend: ProviderRelationBackend,
         force: Boolean = false,
     ): CollectionOutcome? {
-        val today = DATE.format(Date())
-        if (!force && backend.readAll().any { it.date == today && it.complete }) return null
-        return run(source, backend)
+        val today = TimeFmt.fmt("yyyy-MM-dd", locale = java.util.Locale.US)
+        val all = backend.readAll()
+        if (!force && all.any { it.date == today && it.complete }) return null
+        return run(source, backend, all)
     }
 
     fun run(
         source: RelationSource?,
-        backend: RelationSnapshotBackend,
+        backend: ProviderRelationBackend,
+        existing: List<RelationSnapshot>? = null,
     ): CollectionOutcome {
         source ?: return CollectionOutcome(false, "关系数据源不可用（需完整版）", null)
 
@@ -36,10 +33,16 @@ object RelationCollector {
         try {
             val fFollowing = pool.submit(java.util.concurrent.Callable { source.fetchFollowing() })
             val fFollowers = pool.submit(java.util.concurrent.Callable { source.fetchFollowers() })
-            following = fFollowing.get()
-            followers = fFollowers.get()
+            try {
+                following = fFollowing.get(30, java.util.concurrent.TimeUnit.SECONDS)
+                followers = fFollowers.get(30, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (e: java.util.concurrent.TimeoutException) {
+                fFollowing.cancel(true)
+                fFollowers.cancel(true)
+                return CollectionOutcome(false, "取数超时", null)
+            }
         } finally {
-            pool.shutdown()
+            pool.shutdownNow()
         }
         if (!following.complete || !followers.complete) {
             return CollectionOutcome(
@@ -50,9 +53,9 @@ object RelationCollector {
             )
         }
 
-        val today = DATE.format(Date())
-        val snapshot = RelationSnapshot(today, true, following.users, followers.users, STAMP.format(Date()))
-        val prev = backend.readAll().filter { it.date != today && it.complete }.maxByOrNull { it.date }
+        val today = TimeFmt.fmt("yyyy-MM-dd", locale = java.util.Locale.US)
+        val snapshot = RelationSnapshot(today, true, following.users, followers.users, TimeFmt.fmt("yyyy-MM-dd HH:mm:ss", locale = java.util.Locale.US))
+        val prev = (existing ?: backend.readAll()).filter { it.date != today && it.complete }.maxByOrNull { it.date }
 
         if (!backend.write(snapshot)) {
             return CollectionOutcome(false, "快照写入失败", null)

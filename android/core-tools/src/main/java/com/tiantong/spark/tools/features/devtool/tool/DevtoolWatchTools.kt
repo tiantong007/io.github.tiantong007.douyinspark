@@ -4,7 +4,6 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.anyProp
 import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.boolProp
-import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.inputSchema
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.intArgOrNull
@@ -16,11 +15,9 @@ import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringArrayProp
 import com.tiantong.spark.tools.core.stringListArgOrNull
 import com.tiantong.spark.tools.core.stringProp
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.devtool.bridge.WatchBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
 internal fun Server.registerDevtoolWatchTools() {
@@ -61,9 +58,7 @@ internal fun Server.registerDevtoolWatchTools() {
     ) { request ->
         val clazz = request.requiredArg("class")
         val hasReturnOverride = request.arguments?.containsKey("returnOverride") == true
-        withContext(Dispatchers.IO) {
-            toolCall {
-                WatchBridge.watchJson(
+        toolCallIo { WatchBridge.watchJson(
                     clazz = clazz,
                     method = request.arguments.stringArg("method"),
                     paramTypes = request.arguments.stringListArgOrNull("paramTypes"),
@@ -79,33 +74,25 @@ internal fun Server.registerDevtoolWatchTools() {
                     hasReturnOverride = hasReturnOverride,
                     thisOverride = request.arguments.jsonArg("thisOverride"),
                     hasThisOverride = request.arguments?.containsKey("thisOverride") == true,
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
         name = "unwatchMethod",
         description = "摘除 hook（在工具线程同步摘除，不在 hook 回调栈内）。参数：watchId，或 class + method 定位",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall {
-                WatchBridge.unwatchJson(
+        toolCallIo { WatchBridge.unwatchJson(
                     watchId = request.arguments.stringArg("watchId"),
                     clazz = request.arguments.stringArg("class"),
                     method = request.arguments.stringArg("method"),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
         name = "listWatches",
         description = "列出当前所有 hook：目标、命中次数、丢弃计数、是否抓栈、是否改参数/返回值",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { WatchBridge.listJson() }
-        }
+        toolCallIo { WatchBridge.listJson() }
     }
 
     addDouMcpTool(
@@ -115,15 +102,11 @@ internal fun Server.registerDevtoolWatchTools() {
                 "参数：watchId、cursor（上次返回的 nextCursor，首次传 0；增量读取）、limit（可选；不传返回全部未读记录）" + "。热方法可能累积很多记录，建议开 condition 或传 limit",
     ) { request ->
         val watchId = request.requiredArg("watchId")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                WatchBridge.traceLogJson(
+        toolCallIo { WatchBridge.traceLogJson(
                     watchId = watchId,
                     cursor = request.arguments.stringArg("cursor")?.toLongOrNull() ?: 0L,
                     limit = request.arguments.intArgOrNull("limit"),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -145,14 +128,10 @@ internal fun Server.registerDevtoolWatchTools() {
     ) { request ->
         val clazz = request.requiredArg("class")
         val method = request.requiredArg("method")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                WatchBridge.deoptimizeJson(
+        toolCallIo { WatchBridge.deoptimizeJson(
                     clazz = clazz,
                     method = method,
                     paramTypes = request.arguments.stringListArgOrNull("paramTypes"),
-                )
-            }
-        }
+                ) }
     }
 }

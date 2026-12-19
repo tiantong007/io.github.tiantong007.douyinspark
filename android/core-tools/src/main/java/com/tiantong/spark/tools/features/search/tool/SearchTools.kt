@@ -4,11 +4,9 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.search.bridge.SearchBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun Server.registerSearchTools() {
     addDouMcpTool(
@@ -25,9 +23,7 @@ internal fun Server.registerSearchTools() {
         val count = request.arguments.intArg("count", 10)
         val type = request.arguments.intArg("type", -1).takeIf { it >= 0 }
         val query = request.arguments.stringArg("query") ?: ""
-        withContext(Dispatchers.IO) {
-            toolCall { SearchBridge.searchJson(keyword, cursor, count, type, query) }
-        }
+        toolCallIo { SearchBridge.searchJson(keyword, cursor, count, type, query) }
     }
 
     addDouMcpTool(
@@ -42,8 +38,6 @@ internal fun Server.registerSearchTools() {
                 ?: return@addDouMcpTool errorResult("缺少 keyword 参数")
         val cursor = request.arguments.intArg("cursor", 0)
         val count = request.arguments.intArg("count", 10)
-        withContext(Dispatchers.IO) {
-            toolCall { SearchBridge.searchUsersJson(keyword, cursor, count) }
-        }
+        toolCallIo { SearchBridge.searchUsersJson(keyword, cursor, count) }
     }
 }

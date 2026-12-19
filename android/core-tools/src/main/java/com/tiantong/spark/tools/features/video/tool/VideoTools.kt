@@ -6,7 +6,7 @@ import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringListArgOrNull
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.video.bridge.FeedBridge
 import com.tiantong.spark.tools.features.video.bridge.UserAwemeBridge
@@ -14,8 +14,6 @@ import com.tiantong.spark.tools.features.video.bridge.VideoBridge
 import com.tiantong.spark.tools.features.video.bridge.VideoDeleteBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import org.json.JSONObject
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun Server.registerVideoTools() {
     addDouMcpTool(
@@ -30,9 +28,7 @@ internal fun Server.registerVideoTools() {
                 ?: return@addDouMcpTool errorResult("缺少 awemeId 参数")
         val withAuthor = request.arguments.boolArg("withAuthor", false)
 
-        withContext(Dispatchers.IO) {
-            toolCall { VideoBridge.getVideoDetailJson(awemeId, withAuthor) }
-        }
+        toolCallIo { VideoBridge.getVideoDetailJson(awemeId, withAuthor) }
     }
 
     addDouMcpTool(
@@ -44,9 +40,7 @@ internal fun Server.registerVideoTools() {
                 "（信息流自带的 author 是精简对象，计数恒为 0）",
     ) { request ->
         val withAuthor = request.arguments.boolArg("withAuthor", false)
-        withContext(Dispatchers.IO) {
-            toolCall {
-                val base = FeedBridge.currentJson()
+        toolCallIo { val base = FeedBridge.currentJson()
                 if (!withAuthor) {
                     base
                 } else {
@@ -62,9 +56,7 @@ internal fun Server.registerVideoTools() {
                         }
                     }
                     obj.toString()
-                }
-            }
-        }
+                } }
     }
 
     addDouMcpTool(
@@ -81,11 +73,7 @@ internal fun Server.registerVideoTools() {
         val count = request.arguments.intArg("count", 10)
         val keyword = request.arguments.stringArg("keyword") ?: ""
 
-        withContext(Dispatchers.IO) {
-            toolCall {
-                UserAwemeBridge.getUserAwemesJson(uidOrSecUid, cursor, count, keyword)
-            }
-        }
+        toolCallIo { UserAwemeBridge.getUserAwemesJson(uidOrSecUid, cursor, count, keyword) }
     }
 
     addDouMcpTool(
@@ -100,9 +88,7 @@ internal fun Server.registerVideoTools() {
         val cursor = request.arguments.stringArg("cursor")?.toLongOrNull() ?: 0L
         val count = request.arguments.intArg("count", 10)
 
-        withContext(Dispatchers.IO) {
-            toolCall { UserAwemeBridge.getLikedAwemesJson(uidOrSecUid, cursor, count) }
-        }
+        toolCallIo { UserAwemeBridge.getLikedAwemesJson(uidOrSecUid, cursor, count) }
     }
 
     addDouMcpTool(
@@ -117,9 +103,7 @@ internal fun Server.registerVideoTools() {
         val cursor = request.arguments.stringArg("cursor")?.toLongOrNull() ?: 0L
         val count = request.arguments.intArg("count", 10)
 
-        withContext(Dispatchers.IO) {
-            toolCall { UserAwemeBridge.getCollectedAwemesJson(uidOrSecUid, cursor, count) }
-        }
+        toolCallIo { UserAwemeBridge.getCollectedAwemesJson(uidOrSecUid, cursor, count) }
     }
 
     addDouMcpTool(
@@ -138,8 +122,6 @@ internal fun Server.registerVideoTools() {
                     ?.let { listOf(it) }
                 ?: emptyList()
 
-        withContext(Dispatchers.IO) {
-            toolCall { VideoDeleteBridge.deleteAwemesJson(awemeIds) }
-        }
+        toolCallIo { VideoDeleteBridge.deleteAwemesJson(awemeIds) }
     }
 }

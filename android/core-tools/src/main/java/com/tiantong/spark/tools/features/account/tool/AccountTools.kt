@@ -4,17 +4,16 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.boolArg
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.intArg
+import com.tiantong.spark.tools.core.parallelMap
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.stringListArgOrNull
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.core.UiListBridge
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.account.bridge.ProfileBridge
 import com.tiantong.spark.tools.features.account.bridge.RelationListBridge
 import com.tiantong.spark.tools.features.account.bridge.VisitorListBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,9 +22,7 @@ internal fun Server.registerAccountTools() {
         name = "getUserAccounts",
         description = "获取当前已登录的抖音账号列表（uid、是否当前账号）",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { AccountToolBridge.getUserAccountsJson() }
-        }
+        toolCallIo { AccountToolBridge.getUserAccountsJson() }
     }
 
     addDouMcpTool(
@@ -35,9 +32,7 @@ internal fun Server.registerAccountTools() {
         val targetUid =
             request.arguments.stringArg("targetUid")
                 ?: return@addDouMcpTool errorResult("缺少 targetUid 参数")
-        withContext(Dispatchers.IO) {
-            toolCall { AccountToolBridge.switchAccount(targetUid) }
-        }
+        toolCallIo { AccountToolBridge.switchAccount(targetUid) }
     }
 
     addDouMcpTool(
@@ -51,9 +46,7 @@ internal fun Server.registerAccountTools() {
             request.arguments.stringArg("uidOrSecUid")
                 ?: return@addDouMcpTool errorResult("缺少 uidOrSecUid 参数")
         val full = request.arguments.boolArg("full", false)
-        withContext(Dispatchers.IO) {
-            toolCall { ProfileBridge.getUserProfileJson(uidOrSecUid, full) }
-        }
+        toolCallIo { ProfileBridge.getUserProfileJson(uidOrSecUid, full) }
     }
 
     addDouMcpTool(
@@ -63,9 +56,7 @@ internal fun Server.registerAccountTools() {
                 "full（可选，默认 false）为 true 时递归展开全部字段",
     ) { request ->
         val full = request.arguments.boolArg("full", false)
-        withContext(Dispatchers.IO) {
-            toolCall { AccountToolBridge.getSelfProfileJson(full) }
-        }
+        toolCallIo { AccountToolBridge.getSelfProfileJson(full) }
     }
 
     addDouMcpTool(
@@ -78,29 +69,18 @@ internal fun Server.registerAccountTools() {
             request.arguments.stringListArgOrNull("uids")
                 ?: return@addDouMcpTool errorResult("缺少 uids 参数（字符串数组）")
         val full = request.arguments.boolArg("full", false)
-        withContext(Dispatchers.IO) {
-            toolCall {
-                val ids = uids.filter { it.isNotBlank() }
+        toolCallIo { val ids = uids.filter { it.isNotBlank() }
                 val fetched: List<String> =
                     if (ids.isEmpty()) {
                         emptyList()
                     } else {
-                        val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(6, ids.size))
-                        try {
-                            pool.invokeAll(
-                                ids.map { uid ->
-                                    java.util.concurrent.Callable { ProfileBridge.getUserProfileJson(uid, full) }
-                                },
-                            ).map { it.get() }
-                        } finally {
-                            pool.shutdown()
-                        }
+                        parallelMap(ids, maxThreads = 6, timeoutMs = 8_000) { uid ->
+                            ProfileBridge.getUserProfileJson(uid, full)
+                        }.map { it.getOrElse { e -> JSONObject().put("ok", false).put("error", e.toString()).toString() } }
                     }
                 val arr = JSONArray()
                 for (json in fetched) arr.put(JSONObject(json))
-                JSONObject().put("ok", true).put("count", arr.length()).put("profiles", arr).toString()
-            }
-        }
+                JSONObject().put("ok", true).put("count", arr.length()).put("profiles", arr).toString() }
     }
 
     addDouMcpTool(
@@ -120,9 +100,7 @@ internal fun Server.registerAccountTools() {
         val minTime = request.arguments.stringArg("minTime")?.toLongOrNull()
             ?: request.arguments.intArg("minTime", 0).toLong()
         val filterType = request.arguments.intArg("relationFilterType", 0)
-        withContext(Dispatchers.IO) {
-            toolCall {
-                RelationListBridge.followingJson(
+        toolCallIo { RelationListBridge.followingJson(
                     userId,
                     secUid,
                     count,
@@ -130,9 +108,7 @@ internal fun Server.registerAccountTools() {
                     maxTime,
                     minTime,
                     relationFilterType = filterType,
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -149,9 +125,7 @@ internal fun Server.registerAccountTools() {
         val offset = request.arguments.intArg("offset", 0)
         val maxTime = request.arguments.stringArg("maxTime")?.toLongOrNull()
             ?: request.arguments.intArg("maxTime", 0).toLong()
-        withContext(Dispatchers.IO) {
-            toolCall { RelationListBridge.listJson(userId, secUid, count, offset, maxTime = maxTime) }
-        }
+        toolCallIo { RelationListBridge.listJson(userId, secUid, count, offset, maxTime = maxTime) }
     }
 
     addDouMcpTool(
@@ -168,9 +142,7 @@ internal fun Server.registerAccountTools() {
             ?: request.arguments.intArg("cursor", 0).toLong()
         val count = request.arguments.intArg("count", 20)
         val history = request.arguments.boolArg("history", false)
-        withContext(Dispatchers.IO) {
-            toolCall { VisitorListBridge.visitorsJson(cursor, count, history) }
-        }
+        toolCallIo { VisitorListBridge.visitorsJson(cursor, count, history) }
     }
 
     addDouMcpTool(
@@ -183,8 +155,6 @@ internal fun Server.registerAccountTools() {
     ) { request ->
         val limit = request.arguments.intArg("limit", 200)
         val all = request.arguments.boolArg("all", false)
-        withContext(Dispatchers.IO) {
-            toolCall { UiListBridge.dumpCurrentList(all, limit) }
-        }
+        toolCallIo { UiListBridge.dumpCurrentList(all, limit) }
     }
 }

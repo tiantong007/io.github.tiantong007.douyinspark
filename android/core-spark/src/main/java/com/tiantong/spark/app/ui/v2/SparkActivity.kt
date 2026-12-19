@@ -1,6 +1,6 @@
 package com.tiantong.spark.app.ui.v2
 
-import com.tiantong.spark.BuildConfig
+import com.tiantong.spark.core.TimeFmt
 
 import android.app.Activity
 import android.content.BroadcastReceiver
@@ -21,7 +21,6 @@ import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.ui.v2.comp.AppBar
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
-import com.tiantong.spark.app.ui.v2.comp.card
 import com.tiantong.spark.app.ui.v2.comp.column
 import com.tiantong.spark.app.ui.v2.comp.confirm
 import com.tiantong.spark.app.ui.v2.comp.dp
@@ -29,7 +28,6 @@ import com.tiantong.spark.app.ui.v2.comp.icon
 import com.tiantong.spark.app.ui.v2.comp.lp
 import com.tiantong.spark.app.ui.v2.comp.row
 import com.tiantong.spark.app.ui.v2.comp.shape
-import com.tiantong.spark.app.ui.v2.comp.rounded
 import com.tiantong.spark.app.ui.v2.comp.text
 import com.tiantong.spark.app.ui.v2.comp.tip
 import com.tiantong.spark.app.ui.v2.nav.Page
@@ -531,8 +529,7 @@ class SparkActivity : Activity(), Shell {
         runCatching {
             val info = packageManager.getPackageInfo(packageName, 0)
 
-            val at = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
-                .format(java.util.Date(info.lastUpdateTime))
+            val at = TimeFmt.fmt("MM-dd HH:mm", java.util.Date(info.lastUpdateTime), java.util.Locale.US)
             "${info.versionName}（${info.versionCode}）· 装于 $at"
         }.getOrDefault("")
 }

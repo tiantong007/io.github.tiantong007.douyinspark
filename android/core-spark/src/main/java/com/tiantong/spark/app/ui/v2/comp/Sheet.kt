@@ -3,7 +3,6 @@ package com.tiantong.spark.app.ui.v2.comp
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.Window

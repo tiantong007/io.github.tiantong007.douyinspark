@@ -8,6 +8,8 @@ import org.json.JSONObject
 import java.io.File
 import java.lang.reflect.Method
 
+private val UID_RE = Regex("\\d{16,}")
+
 object DatabaseBridge {
 
     private const val MAX_ROWS = 200
@@ -175,7 +177,7 @@ object DatabaseBridge {
 
     private fun passwordFor(dbName: String): ByteArray {
         val uid =
-            Regex("\\d{16,}").findAll(dbName).maxByOrNull { it.value.length }?.value
+            UID_RE.findAll(dbName).maxByOrNull { it.value.length }?.value
                 ?: throw IllegalArgumentException("文件名中无账号 uid: $dbName")
         return "byte${uid}imwcdb${uid}dance".toByteArray()
     }

@@ -230,8 +230,6 @@ data class SparkConfig(
         return mergeVars(varsAlong(own?.inheritFrom), own?.variables.orEmpty())
     }
 
-    fun templateVarsForGroup(groupId: String): List<TemplateVar> = varsAlong(groupId)
-
     private fun varsAlong(startId: String?): List<TemplateVar> {
         val merged = LinkedHashMap<String, TemplateVar>()
         var cursor = startId
@@ -255,14 +253,6 @@ data class SparkConfig(
             group(id) != null -> group(id)?.name
             conversation(id) != null -> conversationLabel(id) + " 的模板"
             else -> null
-        }
-
-    fun templateBody(id: String?): String =
-        when {
-            id == null -> ""
-            id.startsWith(BUILTIN_PREFIX) -> BuiltinTemplates.byId(id.removePrefix(BUILTIN_PREFIX))?.body.orEmpty()
-            group(id) != null -> group(id)?.body.orEmpty()
-            else -> conversation(id)?.body.orEmpty()
         }
 
     fun conversationLabel(conversationId: String): String =

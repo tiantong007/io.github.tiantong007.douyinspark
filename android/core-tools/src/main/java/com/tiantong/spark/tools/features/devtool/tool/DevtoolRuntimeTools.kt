@@ -8,7 +8,6 @@ import com.tiantong.spark.tools.core.boolProp
 import com.tiantong.spark.tools.core.errorResult
 import com.tiantong.spark.tools.core.inputSchema
 import com.tiantong.spark.tools.core.intArg
-import com.tiantong.spark.tools.core.intProp
 import com.tiantong.spark.tools.core.jsonArg
 import com.tiantong.spark.tools.core.objectProp
 import com.tiantong.spark.tools.core.requiredArg
@@ -17,11 +16,9 @@ import com.tiantong.spark.tools.core.stringArrayProp
 import com.tiantong.spark.tools.core.stringListArg
 import com.tiantong.spark.tools.core.stringListArgOrNull
 import com.tiantong.spark.tools.core.stringProp
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.devtool.bridge.RuntimeBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -40,9 +37,7 @@ private fun Server.registerRuntimeInfoTools() {
             "当前进程运行态：进程名、pid、uid、宿主版本、线程数、已加载类数、堆内存用量，" +
                 "以及本 app 的进程列表。运行时工具只对本进程生效，其它进程（IM、推送等）的类与对象看不到",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.runtimeInfoJson() }
-        }
+        toolCallIo { RuntimeBridge.runtimeInfoJson() }
     }
 
     addDouMcpTool(
@@ -52,23 +47,17 @@ private fun Server.registerRuntimeInfoTools() {
                 "参数：class（类名或描述符）、withValues（默认 true，读静态字段当前值）" + "。提醒：输出可能很大（含继承链上全部字段与方法）",
     ) { request ->
         val clazz = request.requiredArg("class")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                RuntimeBridge.reflectClassJson(
+        toolCallIo { RuntimeBridge.reflectClassJson(
                     clazz = clazz,
                     withValues = request.arguments.boolArg("withValues", true),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
         name = "listClassLoaders",
         description = "列出 ClassLoader 链。参数：class（可选，列该类所在 loader 及其父链；缺省列宿主主 loader 链）",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.listClassLoadersJson(request.arguments.stringArg("class")) }
-        }
+        toolCallIo { RuntimeBridge.listClassLoadersJson(request.arguments.stringArg("class")) }
     }
 }
 
@@ -80,9 +69,7 @@ private fun Server.registerClassLoaderTools() {
                 "类不在本进程时明确报错。参数：class（类名或描述符）",
     ) { request ->
         val clazz = request.requiredArg("class")
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.loadClassJson(clazz) }
-        }
+        toolCallIo { RuntimeBridge.loadClassJson(clazz) }
     }
 
     addDouMcpTool(
@@ -90,9 +77,7 @@ private fun Server.registerClassLoaderTools() {
         description = "列出枚举类的常量（名与序号）。参数：class（枚举类全名）",
     ) { request ->
         val clazz = request.requiredArg("class")
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.listEnumConstantsJson(clazz) }
-        }
+        toolCallIo { RuntimeBridge.listEnumConstantsJson(clazz) }
     }
 
     addDouMcpTool(
@@ -102,9 +87,7 @@ private fun Server.registerClassLoaderTools() {
                 "参数：class（类全名）、filter（可选，字段名包含该子串才输出）" + "。提醒：字段多时输出可能很大",
     ) { request ->
         val clazz = request.requiredArg("class")
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.dumpStaticsJson(clazz, request.arguments.stringArg("filter")) }
-        }
+        toolCallIo { RuntimeBridge.dumpStaticsJson(clazz, request.arguments.stringArg("filter")) }
     }
 }
 
@@ -117,15 +100,11 @@ private fun Server.registerFieldTools() {
                 "无 # 时按类处理（等同 dumpStatics）。参数：path 或 handle（二者给一个）、" +
                 "depth（默认 2，防递归过深）" + "。提醒：对象图大时输出可能非常大",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall {
-                RuntimeBridge.inspectObjectJson(
+        toolCallIo { RuntimeBridge.inspectObjectJson(
                     path = request.arguments.stringArg("path"),
                     handle = request.arguments.stringArg("handle"),
                     depth = request.arguments.intArg("depth", 2),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -135,15 +114,11 @@ private fun Server.registerFieldTools() {
                 "参数：path 或 handle、field（字段名）",
     ) { request ->
         val field = request.requiredArg("field")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                RuntimeBridge.readFieldJson(
+        toolCallIo { RuntimeBridge.readFieldJson(
                     path = request.arguments.stringArg("path"),
                     handle = request.arguments.stringArg("handle"),
                     field = field,
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -165,17 +140,13 @@ private fun Server.registerFieldTools() {
                 "force（默认 false；true 时尝试去掉 final 再写）。会真实改变宿主状态，后果自负",
     ) { request ->
         val field = request.requiredArg("field")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                RuntimeBridge.writeFieldJson(
+        toolCallIo { RuntimeBridge.writeFieldJson(
                     path = request.arguments.stringArg("path"),
                     handle = request.arguments.stringArg("handle"),
                     field = field,
                     value = request.arguments.jsonArg("value"),
                     force = request.arguments.boolArg("force", false),
-                )
-            }
-        }
+                ) }
     }
 }
 
@@ -196,9 +167,7 @@ private fun Server.registerInvokeTools() {
                 "参数：class（类全名）、args（参数数组，元素是表达式或标量；表达式见 invokeMethod 说明）",
     ) { request ->
         val clazz = request.requiredArg("class")
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.newInstanceJson(clazz, request.arguments.jsonArg("args") as? JsonArray) }
-        }
+        toolCallIo { RuntimeBridge.newInstanceJson(clazz, request.arguments.jsonArg("args") as? JsonArray) }
     }
 
     addDouMcpTool(
@@ -229,9 +198,7 @@ private fun Server.registerInvokeTools() {
                 "动态代理 {\"proxy\":{\"interfaces\":[\"...\"],\"returns\":{\"方法名\":值}}}。会真实改变宿主状态，后果自负",
     ) { request ->
         val method = request.requiredArg("method")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                RuntimeBridge.invokeMethodJson(
+        toolCallIo { RuntimeBridge.invokeMethodJson(
                     path = request.arguments.stringArg("path"),
                     handle = request.arguments.stringArg("handle"),
                     method = method,
@@ -240,9 +207,7 @@ private fun Server.registerInvokeTools() {
                     asHandle = request.arguments.boolArg("asHandle", false),
                     special = request.arguments.boolArg("special", false),
                     chainFull = request.arguments.stringArg("chain")?.equals("full", ignoreCase = true) == true,
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -263,9 +228,7 @@ private fun Server.registerInvokeTools() {
     ) { request ->
         val interfaces = request.arguments.stringListArg("interfaces")
         if (interfaces.isEmpty()) return@addDouMcpTool errorResult("缺少 interfaces 参数")
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.dynamicProxyJson(interfaces, request.arguments.jsonArg("returns") as? JsonObject) }
-        }
+        toolCallIo { RuntimeBridge.dynamicProxyJson(interfaces, request.arguments.jsonArg("returns") as? JsonObject) }
     }
 }
 
@@ -276,23 +239,17 @@ private fun Server.registerDumpTools() {
             "dump 进程内线程堆栈——找 caller、定位功能入口常用。参数：thread（可选，线程名包含该子串）、" +
                 "packageFilter（可选，只保留类名含该子串的帧）" + "。提醒：不传过滤会 dump 所有线程的全部堆栈，非常大",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall {
-                RuntimeBridge.dumpStackJson(
+        toolCallIo { RuntimeBridge.dumpStackJson(
                     thread = request.arguments.stringArg("thread"),
                     packageFilter = request.arguments.stringArg("packageFilter"),
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
         name = "dumpActivities",
         description = "dump 当前 Activity 栈（ActivityThread 记录）与栈顶/暂停中的页面，用于定位当前界面入口",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.dumpActivitiesJson() }
-        }
+        toolCallIo { RuntimeBridge.dumpActivitiesJson() }
     }
 
     addDouMcpTool(
@@ -301,9 +258,7 @@ private fun Server.registerDumpTools() {
             "导出堆快照（hprof）到磁盘供 PC 分析（MAT/jhat）。参数：path（目录，默认 /sdcard/DouMCP）。" +
                 "会短暂卡顿宿主，大堆可能数秒到数十秒。目录不可写时明确报错",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.dumpHeapJson(request.arguments.stringArg("path")) }
-        }
+        toolCallIo { RuntimeBridge.dumpHeapJson(request.arguments.stringArg("path")) }
     }
 
     addDouMcpTool(
@@ -312,17 +267,13 @@ private fun Server.registerDumpTools() {
             "读取宿主 SharedPreferences。参数：name（可选；缺省列出并读取全部 SP 文件）。" +
                 "注意宿主自己的 SP 大多不是明文，敏感值可能读不出可读内容" + "。不传 name 会读取全部 SP 文件",
     ) { request ->
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.readPreferencesJson(request.arguments.stringArg("name")) }
-        }
+        toolCallIo { RuntimeBridge.readPreferencesJson(request.arguments.stringArg("name")) }
     }
 
     addDouMcpTool(
         name = "packageInfo",
         description = "宿主包信息：版本、安装路径、数据目录、签名 SHA-256、申请的权限",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { RuntimeBridge.packageInfoJson() }
-        }
+        toolCallIo { RuntimeBridge.packageInfoJson() }
     }
 }

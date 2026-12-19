@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
@@ -18,18 +18,18 @@ object CommentStickerSetBridge {
     private const val TIMEOUT_MS = 20_000L
 
     fun getSetsJson(setId: String): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
+        if (!AccountToolBridge.isLoggedIn()) return Json.err("未登录")
         return if (setId.isBlank()) listSets() else setStickers(setId)
     }
 
     private fun listSets(): String {
-        val method = CommentStickerResolver.resolveSetListMethod() ?: return JsonOut.err("表情集列表入口未定位")
+        val method = CommentStickerResolver.resolveSetListMethod() ?: return Json.err("表情集列表入口未定位")
         val response =
             runCatching { method.invoke(null, SCENE_STORE) }
                 .getOrElse {
                     ModLog.e("表情集列表：请求异常", it.cause ?: it)
-                    return JsonOut.err("表情集列表获取失败")
-                } ?: return JsonOut.err("表情集列表获取失败")
+                    return Json.err("表情集列表获取失败")
+                } ?: return Json.err("表情集列表获取失败")
 
         val sets = (Reflect.field(response, "storeList") as? List<*>)?.filterNotNull() ?: emptyList()
         val array = JSONArray()
@@ -57,29 +57,29 @@ object CommentStickerSetBridge {
     }
 
     private fun setStickers(setId: String): String {
-        val method = CommentStickerResolver.resolveDetailMethod() ?: return JsonOut.err("表情集明细方法未定位")
-        val api = CommentStickerResolver.api(method) ?: return JsonOut.err("表情接口创建失败")
+        val method = CommentStickerResolver.resolveDetailMethod() ?: return Json.err("表情集明细方法未定位")
+        val api = CommentStickerResolver.api(method) ?: return Json.err("表情接口创建失败")
 
         val future =
             runCatching { method.invoke(api, "[$setId]") }
                 .getOrElse {
                     ModLog.e("表情集明细：请求异常", it.cause ?: it)
-                    return JsonOut.err("表情集明细获取失败")
-                } ?: return JsonOut.err("表情集明细获取失败")
+                    return Json.err("表情集明细获取失败")
+                } ?: return Json.err("表情集明细获取失败")
 
         val response =
             runCatching { awaitFuture(future) }
                 .getOrElse {
                     ModLog.e("表情集明细：请求失败", it.cause ?: it)
-                    return JsonOut.err("表情集明细获取失败")
-                } ?: return JsonOut.err("表情集明细获取失败")
+                    return Json.err("表情集明细获取失败")
+                } ?: return Json.err("表情集明细获取失败")
 
         val wrapper =
             (Reflect.field(response, "resourcesList") as? List<*>)
                 ?.firstOrNull()
-                ?: return JsonOut.err("表情集不存在: $setId")
+                ?: return Json.err("表情集不存在: $setId")
 
-        val set = resourcesOf(wrapper) ?: return JsonOut.err("表情集不存在: $setId")
+        val set = resourcesOf(wrapper) ?: return Json.err("表情集不存在: $setId")
         val emojis = stickersOf(wrapper)
         StickerCatalog.remember(emojis)
 

@@ -1,16 +1,13 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.HostRuntime
-import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.comment.resolver.CommentResolver
 import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.reflect.Method
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 object CommentDeleteBridge {
     private const val COMMENT_API = "com.ss.android.ugc.aweme.comment.api.CommentRealApi"
@@ -24,12 +21,12 @@ object CommentDeleteBridge {
         awemeId: String,
         cids: List<String>,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录，无法删除评论")
-        if (awemeId.isBlank()) return JsonOut.err("awemeId 不能为空")
-        if (cids.isEmpty()) return JsonOut.err("cids 不能为空")
+        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return Json.err("未登录，无法删除评论")
+        if (awemeId.isBlank()) return Json.err("awemeId 不能为空")
+        if (cids.isEmpty()) return Json.err("cids 不能为空")
 
-        val api = CommentResolver.api() ?: return JsonOut.err("评论接口创建失败")
-        val method = resolveDeleteMethod() ?: return JsonOut.err("评论删除方法未定位")
+        val api = CommentResolver.api() ?: return Json.err("评论接口创建失败")
+        val method = resolveDeleteMethod() ?: return Json.err("评论删除方法未定位")
 
         val results = JSONArray()
         for (cid in cids) {

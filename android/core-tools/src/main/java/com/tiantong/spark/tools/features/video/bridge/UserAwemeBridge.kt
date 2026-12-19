@@ -1,6 +1,7 @@
 package com.tiantong.spark.tools.features.video.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.TimeFmt
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.core.ApiPrefix
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.Reflect
@@ -22,8 +23,8 @@ object UserAwemeBridge {
         count: Int,
         keyword: String = "",
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
-        if (uidOrSecUid.isBlank()) return JsonOut.err("参数为空")
+        if (!AccountToolBridge.isLoggedIn()) return Json.err("未登录")
+        if (uidOrSecUid.isBlank()) return Json.err("参数为空")
         val url =
             buildListUrl(POST_PATH, uidOrSecUid, cursor, count) +
                 "&publish_video_strategy_type=2&is_other=1&need_time_list=0&page_from=2&location_permission=0"
@@ -48,8 +49,8 @@ object UserAwemeBridge {
         cursor: Long,
         count: Int,
     ): String {
-        if (AccountToolBridge.getCurrentUserId().isNullOrBlank()) return JsonOut.err("未登录")
-        if (uidOrSecUid.isBlank()) return JsonOut.err("参数为空")
+        if (!AccountToolBridge.isLoggedIn()) return Json.err("未登录")
+        if (uidOrSecUid.isBlank()) return Json.err("参数为空")
         return feedListJson(buildListUrl(path, uidOrSecUid, cursor, count), "")
     }
 
@@ -89,18 +90,18 @@ object UserAwemeBridge {
                     method.parameterTypes[2] == String::class.java &&
                     method.parameterTypes[3].isInterface.not() &&
                     method.parameterTypes[3].declaredConstructors.any { it.parameterCount == 0 }
-            } ?: return JsonOut.err("请求入口未定位")
+            } ?: return Json.err("请求入口未定位")
 
         val callbackType = requestMethod.parameterTypes[3]
         val callback = callbackType.getDeclaredConstructor().newInstance()
 
         val feedItemList =
             requestMethod.invoke(null, url, HostRuntime.requireClassLoader().loadClass(FEED_ITEM_LIST), null, callback)
-                ?: return JsonOut.err("请求无结果")
+                ?: return Json.err("请求无结果")
 
         val items =
             Reflect.getter(feedItemList, "getItems") as? List<*>
-                ?: return JsonOut.err("响应无作品列表")
+                ?: return Json.err("响应无作品列表")
         val result = JSONArray()
         for (item in items) {
             item ?: continue
@@ -126,9 +127,7 @@ object UserAwemeBridge {
         (Reflect.field(aweme, "createTime") as? Number)?.let {
             out.put(
                 "createTime",
-                java.text
-                    .SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-                    .format(java.util.Date(it.toLong() * 1000)),
+                TimeFmt.fmt("yyyy-MM-dd HH:mm:ss", java.util.Date(it.toLong() * 1000)),
             )
         }
         (Reflect.field(aweme, "statistics"))?.let { stats ->

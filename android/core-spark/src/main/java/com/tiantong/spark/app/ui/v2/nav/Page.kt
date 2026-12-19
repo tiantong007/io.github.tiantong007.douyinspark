@@ -39,7 +39,6 @@ interface PageView {
 
     fun refresh()
 
-    fun onLeave() {}
 }
 
 data class DrawerItem(

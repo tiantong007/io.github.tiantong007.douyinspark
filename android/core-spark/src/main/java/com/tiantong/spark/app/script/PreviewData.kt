@@ -1,18 +1,15 @@
 package com.tiantong.spark.app.script
 
+import com.tiantong.spark.core.TimeFmt
 import com.tiantong.spark.app.config.BuiltinEmojiCatalog
 import com.tiantong.spark.app.config.SparkConfig
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object PreviewData {
-    private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
     fun env(config: SparkConfig, conversationId: String?): SparkScriptEngine.SandboxEnv {
-        val today = dayFormat.format(Date())
+        val today = TimeFmt.fmt("yyyy-MM-dd")
         val selectedIds = config.selectedIds()
         val conversations = JSONArray()
 

@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.account.bridge
 
-import com.tiantong.spark.tools.core.JsonOut
+import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
 import org.json.JSONArray
@@ -19,7 +19,7 @@ object AccountToolBridge {
             managerClass.declaredMethods.firstOrNull {
                 it.parameterCount == 0 && it.returnType == List::class.java &&
                     Modifier.isStatic(it.modifiers) && it.name == "getAllAccounts"
-            } ?: return JsonOut.err("账号列表方法未找到")
+            } ?: return Json.err("账号列表方法未找到")
         val uidList = getAllAccounts.invoke(null) as List<*>
 
         val currentUid = getCurrentUserId()
@@ -40,10 +40,12 @@ object AccountToolBridge {
         return userServiceInstance.javaClass.getMethod("getCurUserId").invoke(userServiceInstance) as? String
     }
 
+    fun isLoggedIn(): Boolean = !getCurrentUserId().isNullOrBlank()
+
     fun switchAccount(targetUid: String): String {
         val switchMethod =
             AccountResolver.resolveSwitchMethod()
-                ?: return JsonOut.err("切换方法定位失败（需更新 DexKit 特征）")
+                ?: return Json.err("切换方法定位失败（需更新 DexKit 特征）")
 
         return try {
             val serviceInstance = resolveUserServiceInstance()
@@ -51,7 +53,7 @@ object AccountToolBridge {
             JSONObject().put("ok", true).put("targetUid", targetUid).toString()
         } catch (t: Throwable) {
             val cause = (t as? InvocationTargetException)?.targetException ?: t
-            JsonOut.err("切换账号失败: $cause")
+            Json.err("切换账号失败: $cause")
         }
     }
 
@@ -61,7 +63,7 @@ object AccountToolBridge {
     }
 
     fun getSelfProfileJson(full: Boolean = false): String {
-        val uid = getCurrentUserId() ?: return JsonOut.err("未取得当前登录用户 ID")
+        val uid = getCurrentUserId() ?: return Json.err("未取得当前登录用户 ID")
         return ProfileBridge.getUserProfileJson(uid, full)
     }
 

@@ -68,12 +68,6 @@ object DailyAlarm {
         setExact(manager, at, pending)
     }
 
-    fun cancelRetry(context: Context) {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val pending = retryPendingIntent(context) ?: return
-        runCatching { manager.cancel(pending) }.onFailure { ModLog.w("取消闹钟失败：$it") }
-    }
-
     private fun setExact(manager: AlarmManager, at: Long, pending: PendingIntent) {
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
         runCatching {
@@ -87,11 +81,6 @@ object DailyAlarm {
             runCatching { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
                 .onFailure { ModLog.e("setAndAllowWhileIdle 也失败，闹钟未注册：$it") }
         }
-    }
-
-    fun canScheduleExact(context: Context): Boolean {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
     }
 
     @Volatile

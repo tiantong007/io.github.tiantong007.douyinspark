@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private fun unwrapStringified(element: JsonElement?): JsonElement? {
     if (element !is JsonPrimitive || !element.isString) return element
@@ -88,3 +90,6 @@ internal fun toolCall(block: () -> String): CallToolResult =
         },
         onFailure = { errorResult(it.toString()) },
     )
+
+internal suspend fun toolCallIo(block: () -> String): CallToolResult =
+    withContext(Dispatchers.IO) { toolCall(block) }

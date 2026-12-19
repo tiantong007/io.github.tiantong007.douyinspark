@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.system.tool
 
+import com.tiantong.spark.core.TimeFmt
 import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.core.stringArg
 import com.tiantong.spark.tools.core.toolCall
@@ -24,11 +25,7 @@ internal fun Server.registerSystemTools() {
                     .getDefault()
                     .id
             val iso =
-                java.text
-                    .SimpleDateFormat(
-                        "yyyy-MM-dd HH:mm:ss",
-                        java.util.Locale.getDefault(),
-                    ).format(java.util.Date(now))
+                TimeFmt.fmt("yyyy-MM-dd HH:mm:ss", java.util.Date(now))
             val millis =
                 when (format) {
                     "ms" -> {
@@ -45,9 +42,7 @@ internal fun Server.registerSystemTools() {
 
                     else -> {
                         runCatching {
-                            java.text
-                                .SimpleDateFormat(format, java.util.Locale.getDefault())
-                                .format(java.util.Date(now))
+                            java.text.SimpleDateFormat(format, java.util.Locale.getDefault()).format(java.util.Date(now))
                         }.getOrElse { return@toolCall timeError("不支持的格式: $format") }
                     }
                 }

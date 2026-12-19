@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools
 
+import com.tiantong.spark.core.TimeFmt
 import android.app.Application
 import android.content.Context
 import io.github.libxposed.api.XposedModule
@@ -18,9 +19,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object ToolsEntry {
     @Volatile
@@ -151,7 +149,12 @@ object ToolsEntry {
         HostRuntime.context = appContext
         if (HostRuntime.processName != appContext.packageName) return
         if (!ModulePrefs.isEnabled(appContext)) return
-        if (runCatching { ConfigClient.read(appContext)?.mcpEnabled }.getOrNull() == false) return
+        val mcpCfg = runCatching { ConfigClient.read(appContext) }.getOrNull()
+        if (mcpCfg == null) {
+            ModLog.w("工具层：读配置失败，MCP 不启动")
+            return
+        }
+        if (mcpCfg.mcpEnabled == false) return
 
         val apkPath = appContext.packageResourcePath
         val moduleApkPath = m.moduleApplicationInfo.sourceDir
@@ -188,7 +191,7 @@ object ToolsEntry {
                 for (k in SLIM_FIELDS) {
                     if (obj.has(k)) slim.put(k, obj.get(k))
                 }
-                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+                val stamp = TimeFmt.fmt("yyyy-MM-dd HH:mm:ss")
                 val record =
                     JSONObject().apply {
                         put("id", "$stamp#$aid")

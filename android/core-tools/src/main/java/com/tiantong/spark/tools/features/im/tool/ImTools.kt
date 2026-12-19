@@ -6,14 +6,12 @@ import com.tiantong.spark.tools.core.boolArgOrNull
 import com.tiantong.spark.tools.core.intArg
 import com.tiantong.spark.tools.core.intArgOrNull
 import com.tiantong.spark.tools.core.stringArg
-import com.tiantong.spark.tools.core.toolCall
+import com.tiantong.spark.tools.core.toolCallIo
 import com.tiantong.spark.tools.features.im.bridge.ImToolBridge
 import com.tiantong.spark.tools.features.im.bridge.ImEmojiBridge
 import com.tiantong.spark.host.im.ImMsgBridge
 import com.tiantong.spark.tools.features.im.bridge.ImMsgToolBridge
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun Server.registerImTools() {
     addDouMcpTool(
@@ -35,9 +33,7 @@ internal fun Server.registerImTools() {
                 ?.mapNotNull { it.trim().toIntOrNull() } ?: emptyList()
         val sender = request.arguments.stringArg("sender") ?: ""
         val keyword = request.arguments.stringArg("keyword") ?: ""
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgBridge.getMessagesJson(conversationId, cursor, limit, msgTypes, sender, keyword) }
-        }
+        toolCallIo { ImMsgBridge.getMessagesJson(conversationId, cursor, limit, msgTypes, sender, keyword) }
     }
 
     addDouMcpTool(
@@ -52,9 +48,7 @@ internal fun Server.registerImTools() {
         val text = request.arguments.stringArg("text") ?: ""
         val quoteMessageId = request.arguments.stringArg("quoteMessageId")?.toLongOrNull() ?: 0L
         val quoteNickname = request.arguments.stringArg("quoteNickname") ?: ""
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgBridge.sendTextJson(conversationId, text, quoteMessageId, quoteNickname) }
-        }
+        toolCallIo { ImMsgBridge.sendTextJson(conversationId, text, quoteMessageId, quoteNickname) }
     }
 
     addDouMcpTool(
@@ -66,9 +60,7 @@ internal fun Server.registerImTools() {
     ) { request ->
         val conversationId = request.arguments.stringArg("conversationId") ?: ""
         val imagePath = request.arguments.stringArg("imagePath") ?: ""
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.sendImageJson(conversationId, imagePath) }
-        }
+        toolCallIo { ImMsgToolBridge.sendImageJson(conversationId, imagePath) }
     }
 
     addDouMcpTool(
@@ -82,16 +74,12 @@ internal fun Server.registerImTools() {
         val messageId = request.arguments.stringArg("messageId")?.toLongOrNull() ?: 0L
         val emoji = request.arguments.stringArg("emoji") ?: ""
         val action = request.arguments.stringArg("action") ?: "add"
-        withContext(Dispatchers.IO) {
-            toolCall {
-                ImMsgToolBridge.setMessageReactionJson(
+        toolCallIo { ImMsgToolBridge.setMessageReactionJson(
                     conversationId,
                     messageId,
                     emoji,
                     action == "unset",
-                )
-            }
-        }
+                ) }
     }
 
     addDouMcpTool(
@@ -104,9 +92,7 @@ internal fun Server.registerImTools() {
         val conversationId = request.arguments.stringArg("conversationId") ?: ""
         val typing = request.arguments.boolArg("typing", true)
         val durationSec = request.arguments.intArg("durationSec", 10)
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.sendTypingStatusJson(conversationId, typing, durationSec) }
-        }
+        toolCallIo { ImMsgToolBridge.sendTypingStatusJson(conversationId, typing, durationSec) }
     }
 
     addDouMcpTool(
@@ -117,9 +103,7 @@ internal fun Server.registerImTools() {
     ) { request ->
         val conversationId = request.arguments.stringArg("conversationId") ?: ""
         val messageId = request.arguments.stringArg("messageId")?.toLongOrNull() ?: 0L
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.revokeJson(conversationId, messageId) }
-        }
+        toolCallIo { ImMsgToolBridge.revokeJson(conversationId, messageId) }
     }
 
     addDouMcpTool(
@@ -132,9 +116,7 @@ internal fun Server.registerImTools() {
         val conversationId = request.arguments.stringArg("conversationId") ?: ""
         val messageId = request.arguments.stringArg("messageId")?.toLongOrNull() ?: 0L
         val newText = request.arguments.stringArg("newText") ?: ""
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.editMessageJson(conversationId, messageId, newText) }
-        }
+        toolCallIo { ImMsgToolBridge.editMessageJson(conversationId, messageId, newText) }
     }
 
     addDouMcpTool(
@@ -144,9 +126,7 @@ internal fun Server.registerImTools() {
                 "参数 conversationId（从 getConversations 取）",
     ) { request ->
         val conversationId = request.arguments.stringArg("conversationId") ?: ""
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.markReadJson(conversationId) }
-        }
+        toolCallIo { ImMsgToolBridge.markReadJson(conversationId) }
     }
 
     addDouMcpTool(
@@ -155,9 +135,7 @@ internal fun Server.registerImTools() {
             "获取当前账号的全局未读消息统计：总未读数、排除免打扰后的未读数、" +
                 "免打扰未读数、有未读的会话数",
     ) { _ ->
-        withContext(Dispatchers.IO) {
-            toolCall { ImMsgToolBridge.unreadCountJson() }
-        }
+        toolCallIo { ImMsgToolBridge.unreadCountJson() }
     }
 
     addDouMcpTool(
@@ -169,9 +147,7 @@ internal fun Server.registerImTools() {
     ) { request ->
         val keyword = request.arguments.stringArg("keyword")
         val includeHidden = request.arguments.boolArg("includeHidden", false)
-        withContext(Dispatchers.IO) {
-            toolCall { ImEmojiBridge.getEmojisJson(keyword, includeHidden) }
-        }
+        toolCallIo { ImEmojiBridge.getEmojisJson(keyword, includeHidden) }
     }
 
     addDouMcpTool(
@@ -189,10 +165,6 @@ internal fun Server.registerImTools() {
         val isGroup = request.arguments.boolArgOrNull("isGroup")
         val sparkOnly = request.arguments.boolArg("sparkOnly", false)
         val sparkState = request.arguments.intArgOrNull("sparkState")
-        withContext(Dispatchers.IO) {
-            toolCall {
-                ImToolBridge.getConversationsJson(limit, withSpark, keyword, isGroup, sparkOnly, sparkState)
-            }
-        }
+        toolCallIo { ImToolBridge.getConversationsJson(limit, withSpark, keyword, isGroup, sparkOnly, sparkState) }
     }
 }
