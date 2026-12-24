@@ -159,11 +159,14 @@ class RelationScreen(private val shell: Shell) : PageView {
                             ctx.lp(0, WRAP, 1f, right = 8),
                         )
                         addView(
-                            ctx.switchChip(shell.state.config.relationSnapshotEnabled) { on ->
-                                shell.state.update { it.copy(relationSnapshotEnabled = on) }
-                                shell.say(if (on) "已开启每日自动采集" else "已关闭每日自动采集")
-                                refresh()
-                            },
+                            ctx.switchChip(
+                                shell.state.config.relationSnapshotEnabled,
+                                onToggle = { on ->
+                                    shell.state.update { it.copy(relationSnapshotEnabled = on) }
+                                    shell.say(if (on) "已开启每日自动采集" else "已关闭每日自动采集")
+                                    refresh()
+                                },
+                            ),
                             ctx.lp(44, 26),
                         )
                     },
