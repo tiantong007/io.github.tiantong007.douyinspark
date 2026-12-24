@@ -8,7 +8,7 @@
 |---|---|---|
 | 颜色 / 圆角 / 字号 | `android/core-spark/src/main/java/com/tiantong/spark/app/ui/v2/theme/Tokens.kt` | `docs/ui/index.html` 顶部 CSS 变量 `:root` |
 | 火花状态与徽章文案 | `docs/ui/状态徽章规则.md` | 原生 `HomeScreen.statusTag()` + 原型 `row()/statusTag` |
-| 工具清单（81 个） | `android/app/src/main/assets/tools_catalog.json`（由 `tools/gen_tools_catalog.py` 从源码生成） | 原生 `ToolsScreen` + 原型 B 的工具台页（`tools/make-self-ui.py` 注入） |
+| 工具清单（81 个） | `android/app/src/main/assets/tools_catalog.json`（由 `tools/gen_tools_catalog.py` 从源码生成） | 原生 `ToolsScreen` + 原型 B 的 `index-b.html` 工具台页（手工维护，`TOOLS` 需同步） |
 | 版本号 | `android/app/build.gradle.kts` | README / manual.md / index.html / index-b.html 的版本行 |
 
 ## 二、Tokens ↔ CSS 对应表
@@ -38,37 +38,34 @@
 |---|---|---|---|
 | 状态看板 | ✅ | ✅ | `HomeScreen` |
 | 模板 | ✅ | ✅ | `TemplatesScreen` |
-| 设置 | ✅ | ✅ | `SettingsScreen` |
+| 续火花设置 | ✅ | ✅ | `SettingsScreen` |
+| 媒体明细 | ❌ | ✅ | `MediaScreen`（仅 B 显示） |
+| 关系变化 | ❌ | ✅ | `RelationScreen`（仅 B 显示） |
+| 工具台 | ❌ | ✅ | `ToolsScreen`（仅 B 显示） |
+| 调试 | ❌ | ✅ | `DebugScreen`（仅 B 显示） |
 | 使用文档 | ✅ | ✅ | `DocsScreen` |
-| **工具台** | ❌ | ✅ | `ToolsScreen`（仅 B 显示） |
-| **调试** | ❌ | ✅ | `DebugScreen`（仅 B 显示） |
-| **媒体明细** | ❌ | ✅ | `MediaScreen`（仅 B 显示） |
-| **数据导出** | ❌ | ✅ | `ExportScreen`（仅 B 显示，待接） |
-| **数据趋势** | ❌ | ✅ | `TrendsScreen`（仅 B 显示，待接） |
-| **批量筛选** | ❌ | ✅ | `FilterScreen`（仅 B 显示，待接） |
 
-> **B 版专属页**（工具台 / 调试 / 媒体明细 / 数据导出 / 数据趋势 / 批量筛选）：只由 `tools/make-self-ui.py` 注入 `index-b.html`，`index.html`（原版 A）里**不得出现**。新增一个 B 版专属页时，只改生成器三处：`NEW_ITEMS`（导航项）、`NEW_BR`（render 分支）、`EXTRA_TMPL`（页面函数），**不去动 `index.html`**。这样 A 版永远干净、B 版才带这些页。判断依据：该页依赖 MCP 工具/宿主取数（普通用户没有）→ 归 B；只是展示静态信息 → 才进 A。
+> 侧边栏顺序统一为：状态看板 → 模板 → 续火花设置 → 媒体明细 → 关系变化 → 工具台 → 调试（A 版只有前三项 + 使用文档）。
+>
+> **B 版专属页**（媒体明细 / 关系变化 / 工具台 / 调试）：只出现在 `index-b.html`，`index.html`（原版 A）里**不得出现**。B 版页面（媒体明细、关系变化、工具台、调试等）现由 `docs/ui/index-b.html` 单独维护，**不要用 `tools/make-self-ui.py` 全量重生成 index-b.html**（会用旧模板覆盖这些页面）；`make-self-ui.py` 只作历史参考，菜单项已同步。判断依据：该页依赖 MCP 工具/宿主取数（普通用户没有）→ 归 B；只是展示静态信息 → 才进 A。
 
-原生侧开关：`Page.toolsVisible` = manifest `spark.bridge`（full=true / lite=false），在 `SparkActivity.onCreate` 设置，`Page.main` 据此过滤。
+原生侧开关：`Page.toolsVisible` = manifest `spark.bridge`（full=true / lite=false），在 `SparkActivity.onCreate` 设置，`Page.main` 据此过滤（工具台 / 调试 / 媒体明细 / 关系变化仅 B 显示）。
 
 ## 四、每次改 UI 的规定动作
 
-1. 改原生 Kotlin（`HomeScreen` / `SettingsScreen` / `ToolsScreen` …）。
-2. 同步改 `docs/ui/index.html`（保持单文件、不联网、数据示例）。
-3. 跑脚本重建 MCP 版：
-   ```bash
-   python tools/gen_tools_catalog.py   # 只有动工具时才需要
-   python tools/make-self-ui.py        # 重建 index-b.html
-   ```
+1. 改原生 Kotlin（`HomeScreen` / `SettingsScreen` / `ToolsScreen` / `MediaScreen` / `RelationScreen` …）。
+2. 同步改 `docs/ui/index.html`（A 版，保持单文件、不联网、数据示例）与 `docs/ui/index-b.html`（B 版，直接改，不要重跑 `make-self-ui.py` 全量覆盖）。
+3. 改了工具清单才跑 `python tools/gen_tools_catalog.py`；改了 README / 使用文档后跑 `python tools/sync_manual.py` 同步 App 内 `manual.md` 和两个原型的 `manualMd`。
 4. 截图对照：用 `tools/` 下的预览脚本或 Chrome headless 各截一张，确认原生与原型一致。
-5. `python tools/check_consistency.py` 必须 PASS。
+5. `python tools/check_consistency.py` 与 `python tools/verify.py --stage precommit` 必须 PASS。
 
 ## 五、禁止事项
 
-- ❌ 手改 `docs/ui/index-b.html`（会被 `make-self-ui.py` 覆盖，脚本开头即校验）。
-- ❌ 在 `index.html` 里加工具台/调试入口（原版必须干净，脚本会报错）。
+- ❌ 用 `make-self-ui.py` 全量重生成 `docs/ui/index-b.html`（会覆盖 B 版新页面）；B 版直接改 `index-b.html`。
+- ❌ 在 `index.html` 里加媒体明细 / 关系变化 / 工具台 / 调试入口（原版必须干净）。
 - ❌ 原生和原型各写一套徽章文案（一律以 `docs/ui/状态徽章规则.md` 为准）。
 - ❌ 只改数字不改单位（原型 1px = 1dp，别写成 rem/em）。
+- ❌ 手改 `manual.md` 或原型 `manualMd`（统一由 `python tools/sync_manual.py` 从 README 同步）。
 
 ## 六、历史坑
 
@@ -147,4 +144,4 @@
 
 - 原型示例数据的唯一来源是 `docs/ui/index.html` 的 `D.rows`，不另建清单文档。
 - 覆盖 5 种真实状态（已燃 / 待发 / 待互动 / 待重燃 / 无火花）× 火花天数段；名字用化名，不出现真实昵称。
-- 改完示例数据后跑 `python tools/make-self-ui.py` 重新生成 `docs/ui/index-b.html`。
+- 改完示例数据后直接同步改 `docs/ui/index.html` 与 `docs/ui/index-b.html`（不要再跑 `make-self-ui.py` 全量重生成）。

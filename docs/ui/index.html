@@ -10,12 +10,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#0B0D11;color:#E8EAEF;font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .ic{font-family:codicon;font-weight:400;font-style:normal;line-height:1;display:inline-block;vertical-align:-1px}
-.layout{display:flex;gap:26px;padding:26px;align-items:flex-start;max-width:1200px;margin:0 auto}
-.side{flex:1;min-width:300px;max-width:450px}
-.side h1{font-size:19px;margin:0 0 4px;font-weight:750}
-.side p.lead{color:#8A90A0;font-size:12.5px;margin:0 0 16px;line-height:1.65}
-.side .grp{margin-bottom:15px}
-.side .grp>b{display:block;font-size:10.5px;letter-spacing:.09em;color:#6E7484;margin-bottom:7px}
+.layout{display:flex;gap:26px;padding:26px;align-items:flex-start;justify-content:center;max-width:1200px;margin:0 auto}
 .tb{width:100%;border-collapse:collapse;font-size:11.5px;color:#9AA1B0}
 .tb th,.tb td{text-align:left;padding:5px 7px;border-bottom:1px solid #1D2028;vertical-align:top}
 .tb th{color:#6E7484;font-weight:600}
@@ -323,22 +318,6 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 .dangerRow .tt{color:var(--danger)}.dangerRow .gi{color:var(--danger)}
 </style></head><body>
 <div class="layout">
-<div class="side">
-  <h1>抖音续火花cc · 界面</h1>
-  <p class="lead">这是<b>照安装包真实界面复刻的可点原型</b>：1px = 1dp，颜色 / 字号 / 圆角全部取代码里的 <code>Tokens</code>，图标用的就是包内那份 <code>codicon</code> 字体。右边这台手机可以点 —— 抽屉、五档分段、编辑弹层、内联预览、设置开关都是真行为。<b>数据是示例。</b></p>
-  <div class="grp"><b>实现对照（代码 → 本页）</b><table class="tb" id="spec"></table></div>
-  <div class="grp"><b>能点的都是真行为</b><table class="tb">
-    <tr><th>控件</th><th>点击后</th></tr>
-    <tr><td>☰ / 遮罩</td><td>抽屉开合（.24s cubic-bezier(.32,.72,0,1)）</td></tr>
-    <tr><td>⚙</td><td>跳到设置页</td></tr>
-    <tr><td>分段</td><td>五档：全部 / 已燃 / 待互动 / 待发 / 无火花。已燃 = 抖音说今天已互动；待互动 = 发了但对方没回；待发 = 今天还没发；无火花 = 还没建立火花。所以待发是 0</td></tr>
-    <tr><td>某一行</td><td>底部弹层：脚本 + 工具条 + 内联预览</td></tr>
-    <tr><td>行尾开关</td><td>只选中不保存，右下角出现「发送 N 个」</td></tr>
-    <tr><td>发送</td><td>确认框 → 清空选中 + 汇总提示</td></tr>
-    <tr><td>模板卡</td><td>编辑 / 预览 / 克隆 / 重命名 / 删除（等宽五钮，删除为浅红）</td></tr>
-    <tr><td>设置项</td><td>开关即时生效；唤醒时间走时间选择；诊断/数据/关于都在这一页</td></tr>
-  </table></div>
-</div>
 <div class="phone"><div class="frame"><div class="screen">
   <div class="statusbar"><span>9:43</span><span class="r"><span class="ic" style="font-size:11px">&#xeb2c;</span> 0.06 KB/s &nbsp;100%</span></div>
   <div class="appbar"><button class="iconbtn" onclick="toggleDrawer()"><span class="ic" id="icMenu">&#xeb94;</span></button><h1 id="title">抖音续火花cc</h1><button class="iconbtn" onclick="go('settings')"><span class="ic">&#xeb51;</span></button></div>
@@ -353,166 +332,60 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
   <div class="toast" id="toast"></div>
 </div></div></div></div>
 <script type="text/markdown" id="manualMd">
-# 抖音续火花cc
+# 抖音续火花cc · 抖音procc（douyinspark）
 
-抖音「自动续火花」LSPosed 模块。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
+抖音「自动续火花」LSPosed 模块：给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.6.24 (306024) -->
-**v3.6.24**（versionCode 306024）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用（无 native 库）
+| 版本 | 应用名 | 产物 | 内容 |
+|---|---|---|---|
+| **A 版（lite）** | 抖音续火花cc | `release/douyinspark.apk` | 只续火花 |
+| **B 版（full / MCP 版）** | 抖音procc | `release/douyinpro.apk` | 续火花 + 81 个工具 + REST / MCP 接口 |
+
+两包签名相同、包名独立，可同时安装；同装时 lite 自动让位。**只要续火花装 A 版；要工具和 MCP 接口装 B 版。**
+
+<!-- version-anchor: v3.6.28 (306028) -->
+**v3.6.28**（versionCode 306028）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 ## 界面预览
 
-原型里的**状态看板**：左「自动发送」、中「已续」、右「已燃」三个大数字，下面是名单构成与「下一轮」时间；再往下是两行分段（火花五档 / 发送名单两档）和会话列表——第一行名字 + 🔥火花天数，第二行「规则 / 固定发 / 固定不发」三态徽章 + 状态徽章，行尾是勾选开关。
-
-不用装就能看 —— 仓库里带一份**能点的原型**：
-
-- 在线：<https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/>
-- 本地：双击 [`docs/ui/index.html`](docs/ui/index.html)，单文件、不联网
-
-原型是照安装包里的真实尺寸做的（1px = 1dp，图标用的就是包里那份字体）。抽屉能开、五档和发送名单两档能切、点会话进编辑弹层、勾选后右下角冒出「立即发送 N 个」、预览能展开、设置开关能翻。里面的数据是示例。
-
-## 它能做什么
-
-- **自动续火花**：五档分类（全部 / 已燃 / 待互动 / 待发 / 无火花）；第二行另有一套发送名单（自动发送 / 不发送），决定「该续的时候谁会被自动续」，该发的自动发，也可以手动勾选发
-- **互动表情**：发抖音的火焰表情（`msgType=5`），不是文字；目录从抖音配置里读，当前 21 个
-- **定时唤醒**：每天到点拉起抖音发完再关掉，不亮屏、不解锁（默认自动：root 优先，失败回退免 root 预加载；另有 15 分钟 JobScheduler 调度兜底）
-- **执行与补发**：任务跑完可「回到运行前的应用 / 关闭抖音 / 留在抖音」；运行期间可静音并自动恢复；对今天还没点亮的会话可按条数 / 间隔 / 轮数重复补发同一条
-- **模板**：内置 2 个，自定义支持继承（跟随父模板）和克隆（复制后独立）
-- **零联网**：不申请 `INTERNET`，头像和表情图都由抖音进程取好后推过来（表情图不打包进 APK，运行时从抖音下载并缓存到 `cache/emojis`；缓存就绪前预览先显示火焰图标兜底）
+[在线原型 A 版](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html) · [在线原型 B 版](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)
 
 ## 安装
 
-1. 装 APK
-2. LSPosed 里启用，勾作用域「抖音」（装完通常已自动勾好）
-3. **强制停止抖音再打开**
-4. 打开模块 App 一次，看「设置 → 运行日志」有没有内容
+1. 装 APK（A 或 B），LSPosed 里启用并勾作用域「抖音」。
+2. 强制停止抖音再打开；打开模块 App 一次，看「续火花设置 → 运行日志」有内容即接通。
+3. 续火花设置 → 打开「自动续火花」→「唤醒权限」四项（精确闹钟 / 电池不限制 / 本应用自启动 / 抖音自启动）全部开启 →「测试唤醒」提示已拉起抖音即通。
 
-覆盖安装不丢配置；**换签名或卸载会丢**（配置在 App 私有目录，可用 root 自行备份）。
+覆盖安装不丢配置；换签名或卸载会丢。
 
-## 反馈与建议
+## 怎么用
 
-发现问题、想要新功能，欢迎到 GitHub Issues 提——这个模块是个人维护，看到都会回：
+**看板**：第一行 `全部 / 已燃 / 待互动 / 待发 / 无火花` 和 `自动发送 / 不发送` 只是筛选。徽章是抖音真实状态（`已燃 / 待发 / 待互动 / N 天后消失 / 重燃中 / 无火花`）；名字下 `规则 / 固定发 / 固定不发` 是发送判定；红色 `未配文案` 表示没写文案，不会发送。**点某一行**进会话编辑写文案或改固定发；**行尾开关**是勾选手动发送。
 
-- **GitHub Issues（推荐）**：<https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues>
+**配文案（侧边栏 → 模板）**：内置 2 个模板可「用这个建模板」，我的模板可编辑 / 克隆 / 删除，也能批量克隆到会话。**每条会话必须写脚本或挂宏才会发**，只改模板正文不算。
 
-提 Issue 时尽量带上：机型 / 安卓版本 / 模块版本（「设置 → 关于」里能看到）、复现步骤、相关日志（「设置 → 运行日志」）。也欢迎直接来信提建议。
+**规则（续火花设置 → 续火花规则）**：选谁被自动续（待发 / 待重燃 / 门槛 / 最少天数 / 群聊 / 发送时段 / 间隔 / 失败上限 / 单条超时），默认有火花全续，可恢复默认；规则只决定发不发，不改徽章。续火花设置页顶部「自动续火花」是总开关。
 
-## 界面
+**定时唤醒（续火花设置 → 续火花）**：打开「定时唤醒」，设唤醒时间和启动方式（自动 / 仅 root / 仅免 root），保持「调度兜底」开启。
 
-抽屉四个入口：**状态看板 / 模板 / 设置 / 使用文档**，右上角 ⚙ 直达设置。
+**手动发 / 补发**：勾选会话 → 右下角「立即发送 N 个」→ 确认（不受自动名单限制）。设置里可开「补发重试」（时间 / 条数 / 间隔 / 轮数）和「任务收尾与运行」（回原应用 / 关抖音 / 留在抖音、静音）。
 
-**状态看板**：深色卡上是**三个大数字**（26sp 等分，左中右贴边）——左「自动发送」（名单人数）、中「已续」、右「已燃」，只报绝对数不摆分母；下面一行小字是名单构成（固定发 / 有火花 / 不续）和「自动续火花已开启 · 下一轮 HH:MM」。
+**确认成功**：续火花设置 → 运行日志看每轮发了谁、跳过谁、失败原因；自动发送每会话每天最多一条。
 
-往下是**两行分段**：第一行火花五档（全部 / 已燃 / 待互动 / 待发 / 无火花），第二行发送名单两档（自动发送 N / 不发送 N）。两行互斥——点哪一行就按哪一行的口径看列表，再点一次同一档退出。
+**B 版多出来的**：工具台（81 个工具）、调试（curl 示例）、媒体明细（先在抖音打开目标作品，回来点「采当前作品」直接后台读取，不切前台；读不到会提示）、关系变化（打开抖音自动采集，或点「立即采集」直接后台采集，不切前台；页面里可开每日自动采集，快照带编号和日期时间、可自选对比基准）。MCP：续火花设置 → MCP 服务 → 启用 MCP 服务，地址 `127.0.0.1:19320`（`/api`、`/mcp`，电脑先 `adb forward tcp:19320 tcp:19320`）。
 
-每一行会话是两行结构：第一行名字 + 🔥火花天数（群聊多一个蓝色「群」徽章）；第二行「规则 / 固定发 / 固定不发」三态徽章 + 状态徽章（已燃 / 待互动 / 待发 / 重燃中 / 无火花）+ 没文案时的「未配文案」+ 一句说明。行尾：看板档是勾选开关，名单档是「恢复规则 / 固定发 / 固定不发」按钮。
+**常见问题**：不自动发先看行内标签和运行日志（未配文案 / 固定不发 / 不在时段 / 被规则筛掉 / 总开关或唤醒权限没开）；重装后在 KernelSU / Magisk 重新授权并重跑唤醒权限自检。
 
-**自动发送名单**：只回答「总开关开着、今天该续的时候，谁会被自动续」，跟今天续没续过**完全无关**。有火花就默认在名单里（已燃只是今天续过了，明天照样续）；固定发让没火花的也每天发；固定不发永远不自动续，点「恢复规则」放回抖音判定。名单里没文案的人排在最前并标「未配文案」，自动发送会跳过。手动勾选发送不受名单影响。
+## 从源码构建
 
-**模板**：内置两张 + 我的模板。每张卡底部平铺五个等宽按钮：**编辑 / 预览 / 克隆 / 重命名 / 删除**（删除是浅红，破坏性放最后），不再有「更多」二级菜单。克隆是**多选**：勾一批人一次写完，顶部按火花状态分**六档**（全部 / 已燃 / 重燃中 / 待互动 / 待发 / 无火花）筛选，并有「全选 / 清空」和已选计数，已经继承这个模板的会预勾上并标「已继承」；主按钮跟着勾选数变，一个没勾时压暗成「先勾几个会话」。
-
-**变量**：不再单独占一页。变量是**模板配置**——模板里写 `<名字>` + `<表达式>`，脚本里用 `${ctx.template.vars["名字"]}` 取；编辑器里的「变量」按钮只负责把路径插进光标处，内置路径都是 `ctx.builtin.*` / `ctx.io.*`，会话层同名覆盖模板层。
-
-**设置**：固定四张卡——续火花（总开关 / 定时唤醒 / 唤醒时间 / 启动方式 / 唤醒权限 / 调度兜底 / 唤醒日志 / 只在设定时间检查 / 检查范围）→ 续火花规则（规则状态 / 续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 会话间随机间隔 / 连续失败上限 / 单条发送超时）→ 补发重试 → 任务收尾。上级开关关闭时，下级行保留可见但置灰不可点。顶部有概览卡（自动续火花状态 · 每天几点唤醒 · 调度兜底 · 只在设定时间）。
-
-**编辑弹层**：会话模式底部四个按钮——模板 / 表情 / 变量 / 预览（模板模式没有「模板」按钮）。表情点开是 21 个表情的网格，内容空就插整句、非空就插片段。保存时自动清掉零宽字符和中文引号。
-
-## 什么时候会发
-
-抖音冷启动（等 5 秒起探测）、回到前台、跨天补跑、定时唤醒、手动点发送。
-
-- 自动轮只发「待发」，且必须在自动发送名单里（固定不发除外），其他档可以手动勾选发
-- 每会话每天最多一条，跨天重置
-- 抖音没在运行就发不出去（模块注入在抖音进程里）
-- 一个会话可以分多条发（脚本里 `ctx.commit()` 切段），条数没有硬上限，但建议 1～3 条
-
-**总开关只管自动轮，不拦手动点**。
-
-## 定时唤醒（root 优先，回退免 root）
-
-模块代码跑在抖音进程里，抖音不启动就没人干活。所以到点用 `AlarmManager` 把抖音拉起来：
-
-```
-到点 → AlarmManager 叫醒模块 → 优先 root：su -c monkey 直接拉起界面（不亮屏）
-                              （未授权或失败则回退抖音 preload provider 拉起后台进程）
-     → 扫描 → 发送 → 写标记 → 模块检测到已发 → am force-stop 关掉抖音
+```powershell
+.\build.ps1 -Flavor lite     # → release\douyinspark.apk
+.\build.ps1 -Flavor full     # → release\douyinpro.apk
 ```
 
-先走 root + `monkey`（`monkey` 只接受 root / shell 身份，普通 App 执行会被 `Killed`）；未授权或启动失败时回退免 root 的 `content://com.ss.android.ugc.aweme.depths.pre.load`（`acquireUnstableContentProviderClient` 会触发抖音主进程启动，不需要 su）。另外登记一个 15 分钟周期的 JobScheduler 作调度兜底，只负责把一次性闹钟重新排上，绝不重复触发发送。
+## 许可
 
-申请 4 个权限：`SCHEDULE_EXACT_ALARM` `USE_EXACT_ALARM` `RECEIVE_BOOT_COMPLETED` `WAKE_LOCK`。没有 `INTERNET`、没有悬浮窗、没有存储权限。
-
-注意：手动「一键清理」会把闹钟一起清掉，需要手动开一次本模块 App 恢复。
-
-## 任务完成后 / 静音 / 补发
-
-**任务完成后**（三选一）：`回到运行前的应用`（默认，运行前在哪个 App 就切回哪个）/ `关闭抖音` / `留在抖音`。运行前如果是息屏状态，跑完只关抖音、不点亮别的应用。
-
-**运行期间静音**：开跑前把媒体 / 铃声 / 通知音量降到 0，跑完恢复原音量（原音量存在模块侧，崩溃或被杀后下次启动也会还原，不会把手机永久静音）。
-
-**补发**（默认关）：对今天已经发过、但火花**还没点亮**的会话（状态仍是「待互动 / 重燃中」），隔一段时间**重复发同一条文案**，直到点亮或用完当天轮数。可设：
-
-- 开始补发时间：从几点起才允许补发，之前不补（默认 22:00，也可设为「不限」到点就补）；
-- 每次发几条：同一会话一次连发几条相同文案；
-- 补发间隔：两轮之间隔几分钟（受系统限制，实际最小约 15 分钟）；
-- 最多补发轮数：每天最多补几轮，用完即停，跨天自动清零。
-
-补发不改变「每会话每天最多一条」的常规口径 —— 它是对同一批仍未点亮会话的额外重试，条数和轮数都由你控制。
-
-## 脚本 API
-
-脚本是 JavaScript，跑在 Rhino 里，能力全挂在 `ctx` 上。
-
-```js
-// 最小写法：发一条文字
-ctx.result.push("火花 " + ctx.io.days + " 天啦");
-
-// 分条发：commit 一次切一条，条数没有硬上限（建议 1～3 条）
-ctx.result.push("早，今天也续上");
-ctx.commit();
-ctx.result.push("火花别断");
-
-// 发表情：自成一条，不跟文字合并
-ctx.result.push({ type: "emoji", name: "续火花" });
-```
-
-| 方法 | 作用 |
-|---|---|
-| `ctx.result.push(x)` | 加一行；空列表 = 这条不发 |
-| `ctx.commit()` | 把当前内容收成一条，之后接着攒 |
-| `ctx.submit()` / `ctx.exit()` | 收尾立刻结束 / 放弃这一轮 |
-| `ctx.emoji.list()` / `get(name)` / `emoji(name)` | 表情目录（21 个） |
-
-变量分两处：`ctx.builtin`（`date` `time` `weekday` `timestamp` `pick` `random` `shuffle` `countdown` `formatDate`）和 `ctx.io`（`nickname` `remark` `name` `days` `state` `stateText` `peerUid` `id`）。自定义变量在 `ctx.template.vars["名字"]`，**没有裸变量名**，写 `nickname` 会报 `ReferenceError`。
-
-报错会显示成 `失败：XXX（脚本第 3 行出错：missing variable name）`，行号是你的脚本里的行号。
-
-## 常见问题
-
-**「待发」是 0？** 今天该发的都发完了，明天再来。
-
-**发了没反应？** 确认抖音在运行；看「设置 → 运行日志」；改完 APK 必须重启抖音。
-
-**已燃和待互动的区别？** 已燃 = 抖音说今天已互动；待互动 = 我们发了但对方没回。
-
-**半夜突然发出去了？** 跨天补跑不受「只在设定时间检查」管辖，不想半夜发就把它打开。
-
-**闹钟响了抖音没起来？** ① KernelSU/Magisk 里给本模块授权；② 是否做过一键清理；③ 是否同时装了简版与全功能版、两版都在重复触发。
-
-**给没火花的人发？** 在「无火花」档点进去写脚本，勾选后手动发。想让他每天都自动续，就在发送名单里把他设成「固定发」。
-
-**名单里那个人为什么显示「未配文案」？** 他没写脚本、也没挂宏——自动发送会跳过。模板正文不参与判定，所以「继承了模板」不算有文案。
-
-**名单里出现「已失联的会话」？** 那个人删了好友或换了会话 id，你之前设的固定发/固定不发还留着。点「恢复规则」清掉。
-
-**配置会不会丢？** 覆盖安装不会，换签名或卸载会。先导出备份。
-
-## 数据与许可
-
-配置在 `/data/data/io.github.tiantong007.douyinspark/files/spark_config.json`，头像和表情图缓存在同 App 的 `cache/` 下。**不上报任何数据**。
-
-Apache-2.0，全文见 [LICENSE](LICENSE)。部分抖音 IM 协议细节参考了 [yfishyon/doumcp](https://github.com/yfishyon/doumcp)（Apache-2.0）的公开实现。
-
+Apache-2.0，见 [LICENSE](LICENSE)。接口与工具见 [docs/接口契约.md](docs/接口契约.md)、[docs/工具目录.md](docs/工具目录.md)。致谢 [yfishyon/doumcp](https://github.com/yfishyon/doumcp)、[WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)（Apache-2.0）。
 </script>
 <script>
 
@@ -528,7 +401,7 @@ const ic = (k, sz, col) => '<span class="ic" style="font-size:' + (sz||15) + 'px
 const S = {page:'home', filter:0, pfilter:0, mstat:-1, picked:new Set(), enabled:D.enabled, checkAtAlarm:false,
   alarm:[D.ah, D.am], alarmOn:true, perm:{exact:true, auto:false, battery:false, lock:false}, drawer:false, tpls:D.tpl.slice(), sheet:null, preview:null, gsec:{group:false, person:false}, afterRun:'restore', muteOn:true, retryOn:false, retryStart:22, retryRepeat:1, retryInterval:15, retryMax:3, launchMode:'auto', checkWindow:10, rules:{state2:true, state3:true, minDays:0, state3MinDays:0, skipGroups:false, winS:'', winE:'', sendGapMin:0, sendGapMax:0, maxFail:2, timeout:15}};
 
-const TITLES = {home:'状态看板', templates:'模板', settings:'设置', docs:'使用文档'};
+const TITLES = {home:'状态看板', templates:'模板', settings:'续火花设置', docs:'使用文档'};
 // 无火花：没有 flame_infos / hasSpark=false
 // 状态口径全部来自真机快照字段：x=state(-1 无火/1 在燃/2 待回/3 重燃中)、rn=needsRenewal、hs=hasSpark
 // 显示口径：一律用真机真实状态（hs=hasSpark / x=state），任何设置都不改显示。
@@ -1055,7 +928,7 @@ function settings(){
 
   h += secHead('关于', '');
   h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
-  h += erow('ℹ️', '版本', '', 'v3.6.24（306024）', null, true);
+  h += erow('ℹ️', '版本', '', 'v3.6.28（306028）', null, true);
   h += erow('📜', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')", true);
   h += erow('🔗', '源码', '', 'GitHub', "toast('浏览器里打开仓库')", true);
   h += erow('📘', '使用文档', '', '查看', "go('docs')", true);
@@ -1133,9 +1006,9 @@ window.addEventListener('load', function(){
 
 function renderDrawer(){
   const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
-['settings','gear','设置',0]];
+['settings','gear','续火花设置',0]];
   $('drawer').innerHTML =
-    '<div class="head"><b>抖音续火花cc</b><span>v3.6.24（306024）· 装于 12-02 12:50</span></div>' +
+    '<div class="head"><b>抖音续火花cc</b><span>v3.6.28（306028）· 装于 12-02 12:50</span></div>' +
     '<div class="dnav">' + items.map(it =>
       '<a class="' + (S.page === it[0] ? 'on' : '') + '" onclick="go(\'' + it[0] + '\')">' +
       '<span class="ic">' + IC[it[1]] + '</span>' + it[2] +
@@ -1740,30 +1613,6 @@ function renderMd(md){
   return out.join('\n');
 }
 
-
-// spec 表
-document.getElementById('spec').innerHTML = [
-  ['横向内距','16dp','.viewport padding 0 16px'],
-  ['hero 圆角','22dp + 135° 渐变','#1B1D24 → #2B2F3A，右上 170dp 红光'],
-  ['大数字','34sp / 750','hero 里「5」'],
-  ['胶囊','12sp，pad 8/11，min 28','rgba(255,255,255,.10)，fire 变体粉'],
-  ['分段控件','槽 r12 pad3，块 r9','#E7E9EE 槽 + 白块'],
-  ['列表行','pad 12/15，gap 12','头像 42 圆，底部 1px 线'],
-  ['头像','42dp','统一占位头像（蓝色渐变人像）'],
-  ['名字','14.5sp / 600','已续时降到 #B9BEC8'],
-  ['标签','10.5sp，pad 0/7，h19，r6','已燃绿#12B886 / 待互动·待发橙#F59E0B / 重燃中#B45309 / 群蓝#3B82F6 / 无火花灰#A0A5B0'],
-  ['天数','15sp / 700 + 「天」10.5',''],
-  ['开关','44×26，钮 20','关 #DDE0E6，开 #FE2C55'],
-  ['卡片','r18 pad 15/16','阴影 0 1px 3px rgba(0,0,0,.045)'],
-  ['按钮 mini','12.5sp pad 8/13 r10','主按钮红底'],
-  ['按钮 主要','13.5sp pad 11/16 r12',''],
-  ['编辑框','深色 r14 pad 13/14','#17191F，等宽 12sp，行高 +3dp'],
-  ['弹层','顶圆 24，max-h 86%','抓手 38×4 #DDE0E6'],
-  ['气泡','13sp pad 9/12','r 14/14/4/14，右对齐 max-w 82%'],
-  ['表情','78×78','浅灰底 r16，只显示表情贴图'],
-  ['抽屉','宽 266dp','r11 项，选中粉底红字'],
-  ['动画','.24s cubic-bezier(.32,.72,0,1)','抽屉与弹层']
-].map(r => '<tr><td>' + r[0] + '</td><td><code>' + r[1] + '</code></td><td>' + r[2] + '</td></tr>').join('');
 
 render();
 </script>

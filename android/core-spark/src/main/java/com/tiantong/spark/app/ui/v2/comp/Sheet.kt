@@ -122,12 +122,16 @@ fun Context.confirm(
     onOk: () -> Unit,
 ) {
     runCatching {
-        android.app.AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(positive) { _, _ -> onOk() }
-            .setNegativeButton(negative, null)
-            .show()
+        val dialog =
+            android.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(positive) { _, _ -> onOk() }
+                .setNegativeButton(negative, null)
+                .show()
+        if (danger) {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(Tokens.DANGER)
+        }
     }
 }
 

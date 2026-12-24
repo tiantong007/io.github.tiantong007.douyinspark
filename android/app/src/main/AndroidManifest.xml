@@ -4,6 +4,7 @@
      没有 SYSTEM_ALERT_WINDOW（定时唤醒走 root + monkey；设置页的「悬浮引导」是
      PopupWindow，不需要该权限），也没有 READ/WRITE_EXTERNAL_STORAGE
      （配置在 App 私有目录，跨进程走 ConfigProvider）。
+     媒体明细读 127.0.0.1:19320 用的 INTERNET 只放在 full flavor 清单里，lite 不带。
 
      applicationId 按 flavor 区分：lite = io.github.tiantong007.douyinspark（保持 base），full = io.github.tiantong007.douyinpro；
      provider 的 authority 用 ${applicationId}.config 展开，两版各用各的 authority；

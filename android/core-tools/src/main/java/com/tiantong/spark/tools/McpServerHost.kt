@@ -25,6 +25,7 @@ import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.header
+import io.ktor.server.request.path
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -264,6 +265,7 @@ object McpServerHost {
     private fun io.ktor.server.application.Application.installAuth(token: String) {
         if (token.isEmpty()) return
         intercept(ApplicationCallPipeline.Plugins) {
+            if (call.request.path().startsWith("/internal/")) return@intercept
             if (call.request.header("Authorization") != "Bearer $token") {
                 call.respondText("unauthorized", status = HttpStatusCode.Unauthorized)
                 finish()
@@ -272,6 +274,37 @@ object McpServerHost {
     }
 
     private fun io.ktor.server.routing.Routing.installRoutes() {
+
+            post("/internal/relation/collect") {
+                val outcome =
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            val ctx = com.tiantong.spark.core.HostRuntime.requireContext()
+                            com.tiantong.spark.app.relation.RelationCollector.collectIfNeeded(
+                                com.tiantong.spark.app.relation.RelationSourceRegistry.source,
+                                com.tiantong.spark.app.relation.ProviderRelationBackend(ctx),
+                                force = true,
+                            )
+                        }.getOrNull()
+                    }
+                if (outcome == null) {
+                    call.respondText(
+                        org.json.JSONObject().put("ok", false).put("error", "采集失败（宿主未就绪或数据源不可用）").toString(),
+                        ContentType.Application.Json,
+                        HttpStatusCode.InternalServerError,
+                    )
+                } else {
+                    call.respondText(
+                        org.json.JSONObject()
+                            .put("ok", outcome.ok)
+                            .put("message", outcome.message)
+                            .put("error", if (outcome.ok) "" else outcome.message)
+                            .toString(),
+                        ContentType.Application.Json,
+                        if (outcome.ok) HttpStatusCode.OK else HttpStatusCode.InternalServerError,
+                    )
+                }
+            }
 
             get("/api") {
                 call.respondText(

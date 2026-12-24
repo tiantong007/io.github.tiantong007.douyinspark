@@ -8,122 +8,63 @@
   <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark" alt="Issue"></a>
 </p>
 
-抖音「自动续火花」LSPosed 模块，一套代码出两个包：**A 版 抖音续火花cc（只续火花）** 与 **B 版 抖音procc（续火花 + 81 工具 + MCP）**。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
+抖音「自动续火花」LSPosed 模块：给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-<!-- version-anchor: v3.6.24 (306024) -->
-**v3.6.24**（versionCode 306024）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
-
-一套代码出两个包：**lite = 抖音续火花cc（只续火花）· full = 抖音procc（+81 工具 · MCP）**
-
-| 包 | 应用名 | 产物 | 内容 |
+| 版本 | 应用名 | 产物 | 内容 |
 |---|---|---|---|
-| **A 版（lite）** | 抖音续火花cc | [`release/douyinspark.apk`](release/douyinspark.apk) | 只续火花，干净、无工具层、无接口 |
-| **B 版（full / MCP 版）** | 抖音procc | [`release/douyinpro.apk`](release/douyinpro.apk) | 续火花 + 81 个抖音工具（私信/评论/发布/数据库…）+ 本机调试接口（REST/MCP） |
+| **A 版（lite）** | 抖音续火花cc | `release/douyinspark.apk` | 只续火花 |
+| **B 版（full / MCP 版）** | 抖音procc | `release/douyinpro.apk` | 续火花 + 81 个工具 + REST / MCP 接口 |
 
-两包**签名相同、包名各自独立**（lite=`io.github.tiantong007.douyinspark`，full=`io.github.tiantong007.douyinpro`），**可同时安装**；同时安装时 lite 自动让位、不重复发续火花，配置需各自导出/导入。
+两包签名相同、包名独立，可同时安装；同装时 lite 自动让位。**只要续火花装 A 版；要工具和 MCP 接口装 B 版。**
 
-**只需要续火花，推荐装 A 版；需要 81 个工具、本机 HTTP 或 MCP 接口，装 B 版（MCP 版）。**
+<!-- version-anchor: v3.6.28 (306028) -->
+**v3.6.28**（versionCode 306028）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
-## 界面原型
+## 界面预览
 
-两版各有独立可点原型，截图即入口：
-
-**A 版 · 抖音续火花cc**（[网页在线预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html)）
-
-<p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="380" alt="A版 状态看板"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer.png" width="380" alt="A版 侧边栏"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-settings.png" width="380" alt="A版 设置页"></a>
-</p>
-
-<p align="center"><sub>状态看板 · 侧边栏 · 设置页（点击进入 A 版可点原型）</sub></p>
-
-**B 版 · 抖音procc（MCP）**（[网页在线预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)）
+[在线原型 A 版](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html) · [在线原型 B 版](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html)
 
 <p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="380" alt="B版 状态看板"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer-b.png" width="380" alt="B版 侧边栏"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-tools.png" width="380" alt="B版 工具台"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-debug.png" width="380" alt="B版 调试页"></a>
+  <img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="230" alt="状态看板">
+  <img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer.png" width="230" alt="A版 侧边栏">
+  <img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer-b.png" width="230" alt="B版 侧边栏">
 </p>
 
-<p align="center"><sub>状态看板 · 侧边栏 · 工具台 · 调试（点击进入 B 版可点原型）</sub></p>
-
-原型与原生 App 的同步规则见 [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md)。
-
-## 它能做什么
-
-- **自动续火花**：五档分类（全部 / 已燃 / 待互动 / 待发 / 无火花）；第二行发送名单（自动发送 / 不发送）。
-- **真实状态驱动**：徽章永远显示抖音真实状态（已燃 / 待发 / 待互动 / N 天后消失 / 重燃中 / 无火花），规则只决定「谁被自动续」，绝不改写真实状态。
-- **可自定义规则**：续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 发送间隔 / 失败上限 / 单条超时。
-- **定时唤醒**：每天到点拉起抖音，发完关掉。默认「自动」：有 root 就先直接启动界面，失败再回退抖音 provider 拉起后台进程；「仅 root」失败即报错、不回退；「仅免 root」只走 provider（需抖音「自启动」为允许）。15 分钟 JobScheduler 兜底；重装应用后需在 KernelSU / Magisk 里重新授权。
-- **唤醒权限自检**：设置页逐项检测精确闹钟、电池优化、本应用自启动、抖音自启动（读系统 appops），每行可直达系统页；「测试唤醒」立即跑一次并显示走的是 root 还是免 root 通道。
-- **执行与补发**：任务跑完可回原应用 / 关抖音 / 留抖音；运行期静音；待互动可按条数/间隔/轮数补发。
-- **模板**：内置 2 个，自定义支持继承（跟随父模板）与克隆。
-- **零联网**（A 版不申请 INTERNET）：头像表情由抖音进程取好推过来，表情图运行时缓存。
-
-## B 版（MCP 版）额外能力
-
-- **81 个工具**：私信 11 / 账号 9 / 视频 6 / 搜索 2 / 评论 6 / 互动 3 / 发布 3 / 数据库 4 / 通知 2 / 系统 2 / 逆向调试 33。清单见 [docs/工具目录.md](docs/工具目录.md)。
-- **本机 HTTP**：抖音进程内起 `127.0.0.1:19320`——`GET /api` 列表、`POST /api/{工具名}` 调用、`/mcp` 给 AI 客户端。
-- **App 内「工具台 / 调试」两页**：工具台按分组列出全部工具；调试页显示接口地址、宿主存活、快照数、工具数、curl 示例。
-- **AutoJs 只读接口**：ContentProvider `<applicationId>.config`（lite=`io.github.tiantong007.douyinspark.config`、full=`io.github.tiantong007.douyinpro.config`），见 [docs/接口契约.md](docs/接口契约.md)。
+<p align="center"><sub>状态看板 · A 版侧边栏 · B 版侧边栏</sub></p>
 
 ## 安装
 
-1. 装 APK（A 或 B，二选一）。
-2. LSPosed 里启用，勾作用域「抖音」。
-3. **强制停止抖音再打开**。
-4. 打开模块 App 一次，看「设置 → 运行日志」有内容即接通。
-5. **设置 → 定时唤醒 → 唤醒权限**：确认「精确闹钟 / 电池不限制 / 本应用自启动 / 抖音自启动」四项都显示已开启，缺哪项点进去开；最后点「测试唤醒」，提示「已拉起抖音」即通。
+1. 装 APK（A 或 B），LSPosed 里启用并勾作用域「抖音」。
+2. 强制停止抖音再打开；打开模块 App 一次，看「续火花设置 → 运行日志」有内容即接通。
+3. 续火花设置 → 打开「自动续火花」→「唤醒权限」四项（精确闹钟 / 电池不限制 / 本应用自启动 / 抖音自启动）全部开启 →「测试唤醒」提示已拉起抖音即通。
 
-覆盖安装不丢配置；换签名或卸载会丢（配置在 App 私有目录，可 root 备份）。
+覆盖安装不丢配置；换签名或卸载会丢。
+
+## 怎么用
+
+**看板**：第一行 `全部 / 已燃 / 待互动 / 待发 / 无火花` 和 `自动发送 / 不发送` 只是筛选。徽章是抖音真实状态（`已燃 / 待发 / 待互动 / N 天后消失 / 重燃中 / 无火花`）；名字下 `规则 / 固定发 / 固定不发` 是发送判定；红色 `未配文案` 表示没写文案，不会发送。**点某一行**进会话编辑写文案或改固定发；**行尾开关**是勾选手动发送。
+
+**配文案（侧边栏 → 模板）**：内置 2 个模板可「用这个建模板」，我的模板可编辑 / 克隆 / 删除，也能批量克隆到会话。**每条会话必须写脚本或挂宏才会发**，只改模板正文不算。
+
+**规则（续火花设置 → 续火花规则）**：选谁被自动续（待发 / 待重燃 / 门槛 / 最少天数 / 群聊 / 发送时段 / 间隔 / 失败上限 / 单条超时），默认有火花全续，可恢复默认；规则只决定发不发，不改徽章。续火花设置页顶部「自动续火花」是总开关。
+
+**定时唤醒（续火花设置 → 续火花）**：打开「定时唤醒」，设唤醒时间和启动方式（自动 / 仅 root / 仅免 root），保持「调度兜底」开启。
+
+**手动发 / 补发**：勾选会话 → 右下角「立即发送 N 个」→ 确认（不受自动名单限制）。设置里可开「补发重试」（时间 / 条数 / 间隔 / 轮数）和「任务收尾与运行」（回原应用 / 关抖音 / 留在抖音、静音）。
+
+**确认成功**：续火花设置 → 运行日志看每轮发了谁、跳过谁、失败原因；自动发送每会话每天最多一条。
+
+**B 版多出来的**：工具台（81 个工具）、调试（curl 示例）、媒体明细（先在抖音打开目标作品，回来点「采当前作品」直接后台读取，不切前台；读不到会提示）、关系变化（打开抖音自动采集，或点「立即采集」直接后台采集，不切前台；页面里可开每日自动采集，快照带编号和日期时间、可自选对比基准）。MCP：续火花设置 → MCP 服务 → 启用 MCP 服务，地址 `127.0.0.1:19320`（`/api`、`/mcp`，电脑先 `adb forward tcp:19320 tcp:19320`）。
+
+**常见问题**：不自动发先看行内标签和运行日志（未配文案 / 固定不发 / 不在时段 / 被规则筛掉 / 总开关或唤醒权限没开）；重装后在 KernelSU / Magisk 重新授权并重跑唤醒权限自检。
 
 ## 从源码构建
 
 ```powershell
-# 环境：JAVA_HOME / ANDROID_HOME / 签名口令（见 keystore/local.env.ps1）
 .\build.ps1 -Flavor lite     # → release\douyinspark.apk
 .\build.ps1 -Flavor full     # → release\douyinpro.apk
 ```
 
-构建前跑一致性检查：
-
-```bash
-python tools/gen_tools_catalog.py     # 扫描源码生成工具清单（改了工具就跑）
-python tools/check_consistency.py     # 命名/版本锚点/文档一致性
-python tools/make-self-ui.py          # 由 index.html 生成 index-b.html
-```
-
-## 文档
-
-| 文档 | 内容 |
-|---|---|
-| [docs/接口契约.md](docs/接口契约.md) | Provider / REST / MCP / 工具清单 |
-| [docs/工具目录.md](docs/工具目录.md) | 81 个工具（自动生成） |
-| [docs/UI与原型同步规范.md](docs/UI与原型同步规范.md) | 原生与网页原型如何保持一致 |
-| [docs/Git与文档管理.md](docs/Git与文档管理.md) | 哪些进仓库、哪些只留本地 |
-| [docs/ui/状态徽章规则.md](docs/ui/状态徽章规则.md) | 火花状态、徽章铁律、排序与续火花规则 |
-
-## 已知限制
-
-- 配置字段在 `SparkConfig`、`ConfigCodec`、`ConfigProvider` 三处同步；新增或删除字段时要一起改，否则 UI 与宿主可能读到不同的规则。
-- 原生设置页与网页原型是两套实现，只保证效果一致，不做长期强制同步；改 UI 时两边都要手动对齐。
-
-## 致谢
-
-- [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：B 版的工具命名与参数、部分抖音 IM 协议和表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
-- [WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)：本项目 v1.5.x 阶段基于该项目（Apache-2.0）二次开发，后续调度与注入层已重写。感谢其早期工作。
-
 ## 许可
 
-Apache-2.0，见 [LICENSE](LICENSE)。
-
-## 命名约定
-
-- 包名统一前缀 `com.tiantong.spark`：`core-spark`（业务/UI）、`tools`（工具层）、`shell`（入口）。
-- **跨层不允许同名类**。工具层与宿主层同类概念一律加 `Tool` 前缀区分，例如：
-  - 宿主层 `HostRuntime / ModLog / Reflect / DouToastHelper` ↔ 工具层 `ToolHostRuntime / ToolModLog / ToolReflect / ToolToast`
-  - 宿主层 `ImBridge / ImMsgBridge / ImUserBridge / AccountBridge` ↔ 工具层 `ImToolBridge / ImMsgToolBridge / ImUserToolBridge / AccountToolBridge`
-- 新增文件前先过三问（是否必要 / 是否已有同类 / 是否落到正确模块）。
-
+Apache-2.0，见 [LICENSE](LICENSE)。接口与工具见 [docs/接口契约.md](docs/接口契约.md)、[docs/工具目录.md](docs/工具目录.md)。致谢 [yfishyon/doumcp](https://github.com/yfishyon/doumcp)、[WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)（Apache-2.0）。

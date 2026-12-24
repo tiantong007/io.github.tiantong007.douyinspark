@@ -56,9 +56,12 @@ if (-not $key)   { $key = $store }
 
 if (-not (Test-Path $ks)) { throw "找不到 keystore: $ks（用 SPARK_KS_FILE 指定）" }
 
-# 使用手册是 README 的副本（不入库），构建前强制同步，避免两份漂移
-New-Item -ItemType Directory -Force (Join-Path $root "android\core-spark\src\main\assets\docs") | Out-Null
-Copy-Item (Join-Path $root "README.md") (Join-Path $root "android\core-spark\src\main\assets\docs\manual.md") -Force
+# 使用手册 = README 清洗版（不入库）；构建前同步 App 内 manual.md 与两个原型的 manualMd，避免漂移
+$syncManual = Join-Path $root "tools\sync_manual.py"
+if (Test-Path $syncManual) {
+    & python $syncManual
+    if ($LASTEXITCODE -ne 0) { throw "使用文档同步失败（tools\sync_manual.py）" }
+}
 
 # 构建前自检：版本号公式/锚点/是否已发过（tools\verify.py；-SkipCheck 可跳过）
 $verify = Join-Path $root "tools\verify.py"

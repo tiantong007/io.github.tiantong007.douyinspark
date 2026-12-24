@@ -178,11 +178,19 @@ def check_mirror():
         err("sync-mirror.py --dry-run 失败：" + (p.stderr or p.stdout or "").strip())
 
 
+def check_manual():
+    p = run([sys.executable, str(ROOT / "tools" / "sync_manual.py"), "--check"])
+    if p.returncode != 0:
+        for ln in (p.stdout or "").splitlines():
+            if ln.startswith("FAIL"):
+                err(ln[6:].strip())
+
+
 STAGE_CHECKS = {
     "prebuild": ("formula", "anchors", "bump"),
-    "precommit": ("formula", "anchors", "consistency", "hostapi", "mirror", "wakelog"),
+    "precommit": ("formula", "anchors", "consistency", "hostapi", "mirror", "wakelog", "manual"),
     "prepush": ("formula", "anchors", "bump"),
-    "ci": ("formula", "anchors", "consistency", "hostapi", "mirror", "wakelog"),
+    "ci": ("formula", "anchors", "consistency", "hostapi", "mirror", "wakelog", "manual"),
     "release": ("formula", "anchors", "bump", "build"),
 }
 
@@ -225,6 +233,8 @@ def main():
         check_mirror()
     if "wakelog" in checks:
         check_wakelog()
+    if "manual" in checks:
+        check_manual()
     if "build" in checks:
         check_build_meta(args.stage)
     check_ps1_encoding()

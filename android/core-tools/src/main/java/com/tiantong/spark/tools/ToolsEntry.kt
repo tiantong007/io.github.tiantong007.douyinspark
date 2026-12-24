@@ -8,6 +8,7 @@ import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.app.config.ConfigClient
+import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.relation.ProviderRelationBackend
 import com.tiantong.spark.app.relation.RelationCollector
 import com.tiantong.spark.app.relation.RelationSourceRegistry
@@ -127,6 +128,8 @@ object ToolsEntry {
     @Volatile
     private var lastResumeCheckMs = 0L
 
+    private val capturing = AtomicBoolean(false)
+
     private fun onHostResumed(context: Context) {
         if (HostRuntime.processName != context.packageName) return
         val now = System.currentTimeMillis()
@@ -138,7 +141,7 @@ object ToolsEntry {
                 collectRelationSnapshot(context)
             }
             if (cfg?.mediaCaptureRequested == true) {
-                captureMedia(context)
+                captureMedia(context, cfg)
             }
         }.onFailure { ModLog.w("工具层：前台补采失败", it) }
     }
@@ -172,39 +175,44 @@ object ToolsEntry {
             runCatching { FeatureWarmup.warmUpIfNeeded() }
                 .onFailure { ModLog.e("适配预热失败", it) }
         }
-        captureMedia(appContext)
+        captureMedia(appContext, mcpCfg)
         McpServerHost.start(ModulePrefs.getPort(appContext))
     }
 
-    private fun captureMedia(context: Context) {
+    private fun captureMedia(context: Context, cfg: SparkConfig?) {
         if (HostRuntime.processName != context.packageName) return
-        if (runCatching { ConfigClient.read(context)?.mediaCaptureRequested }.getOrNull() != true) return
+        if (cfg?.mediaCaptureRequested != true) return
+        if (!capturing.compareAndSet(false, true)) return
         Thread {
-            runCatching {
-                val raw = currentAwemeForCapture()
-                val obj = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
-                if (obj == null || !obj.optBoolean("ok")) return@runCatching
-                val aid = obj.optString("aid").ifBlank { obj.optString("awemeId") }
-                val desc = obj.optString("desc")
-                val author = obj.optJSONObject("author")?.optString("nickname").orEmpty()
-                val slim = JSONObject()
-                for (k in SLIM_FIELDS) {
-                    if (obj.has(k)) slim.put(k, obj.get(k))
-                }
-                val stamp = TimeFmt.fmt("yyyy-MM-dd HH:mm:ss")
-                val record =
-                    JSONObject().apply {
-                        put("id", "$stamp#$aid")
-                        put("capturedAt", stamp)
-                        put("aid", aid)
-                        put("desc", desc)
-                        put("authorName", author)
-                        put("payload", slim.toString())
+            try {
+                runCatching {
+                    val raw = currentAwemeForCapture()
+                    val obj = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    if (obj == null || !obj.optBoolean("ok")) return@runCatching
+                    val aid = obj.optString("aid").ifBlank { obj.optString("awemeId") }
+                    val desc = obj.optString("desc")
+                    val author = obj.optJSONObject("author")?.optString("nickname").orEmpty()
+                    val slim = JSONObject()
+                    for (k in SLIM_FIELDS) {
+                        if (obj.has(k)) slim.put(k, obj.get(k))
                     }
-                if (ConfigClient.putMediaRecord(context, record.toString())) {
-                    ConfigClient.consumeMediaRequest(context)
-                }
-            }.onFailure { ModLog.w("工具层：媒体采集失败", it) }
+                    val stamp = TimeFmt.fmt("yyyy-MM-dd HH:mm:ss")
+                    val record =
+                        JSONObject().apply {
+                            put("id", "$stamp#$aid")
+                            put("capturedAt", stamp)
+                            put("aid", aid)
+                            put("desc", desc)
+                            put("authorName", author)
+                            put("payload", slim.toString())
+                        }
+                    if (ConfigClient.putMediaRecord(context, record.toString())) {
+                        ConfigClient.consumeMediaRequest(context)
+                    }
+                }.onFailure { ModLog.w("工具层：媒体采集失败", it) }
+            } finally {
+                capturing.set(false)
+            }
         }.apply {
             isDaemon = true
             name = "dyspark-media"

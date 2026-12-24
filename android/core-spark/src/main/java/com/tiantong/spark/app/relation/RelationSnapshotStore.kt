@@ -22,9 +22,9 @@ object RelationSnapshotStore {
         context: Context,
         snapshot: RelationSnapshot,
     ): Boolean {
-        val all = load(context).filter { it.date != snapshot.date }.toMutableList()
+        val all = load(context).filter { it.sortKey() != snapshot.sortKey() }.toMutableList()
         all.add(snapshot)
-        all.sortBy { it.date }
+        all.sortBy { it.sortKey() }
         val trimmed = if (all.size > KEEP) all.subList(all.size - KEEP, all.size).toList() else all
         return runCatching {
             file(context).writeText(RelationSnapshotCodec.encodeList(trimmed), Charsets.UTF_8)
@@ -32,8 +32,8 @@ object RelationSnapshotStore {
         }.getOrElse { false }
     }
 
-    fun latest(context: Context): RelationSnapshot? = load(context).maxByOrNull { it.date }
+    fun latest(context: Context): RelationSnapshot? = load(context).maxByOrNull { it.sortKey() }
 
     fun previous(context: Context): RelationSnapshot? =
-        load(context).sortedBy { it.date }.let { if (it.size >= 2) it[it.size - 2] else null }
+        load(context).sortedBy { it.sortKey() }.let { if (it.size >= 2) it[it.size - 2] else null }
 }

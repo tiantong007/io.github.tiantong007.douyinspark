@@ -55,7 +55,8 @@ object RelationCollector {
 
         val today = TimeFmt.fmt("yyyy-MM-dd", locale = java.util.Locale.US)
         val snapshot = RelationSnapshot(today, true, following.users, followers.users, TimeFmt.fmt("yyyy-MM-dd HH:mm:ss", locale = java.util.Locale.US))
-        val prev = (existing ?: backend.readAll()).filter { it.date != today && it.complete }.maxByOrNull { it.date }
+        val curKey = snapshot.sortKey()
+        val prev = (existing ?: backend.readAll()).filter { it.complete && it.sortKey() < curKey }.maxByOrNull { it.sortKey() }
 
         if (!backend.write(snapshot)) {
             return CollectionOutcome(false, "快照写入失败", null)

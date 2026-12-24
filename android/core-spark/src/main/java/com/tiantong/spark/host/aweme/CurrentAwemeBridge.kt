@@ -1,10 +1,15 @@
 package com.tiantong.spark.host.aweme
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.Location
+import android.location.LocationManager
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import kotlin.math.roundToInt
 
 object CurrentAwemeBridge {
@@ -103,6 +108,41 @@ object CurrentAwemeBridge {
         return meters.roundToInt().takeIf { it >= 0 }
     }
 
+    private fun serializedField(holder: Any, serializedName: String): Any? {
+        val annName = "com.google.gson.annotations.SerializedName"
+        for (f in Reflect.fieldsOf(holder.javaClass).values) {
+            val ann = f.annotations.firstOrNull { a ->
+                a.javaClass.name == annName || a.javaClass.interfaces.any { it.name == annName }
+            } ?: continue
+            val name = runCatching { ann.javaClass.getMethod("value").invoke(ann) as? String }.getOrNull()
+            if (name == serializedName) return runCatching { f.get(holder) }.getOrNull()
+        }
+        return null
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun lastKnownLocation(): Location? {
+        val ctx = HostRuntime.context ?: return null
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        var best: Location? = null
+        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, "fused")) {
+            val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
+            if (best == null || loc.time > best.time) best = loc
+        }
+        return best
+    }
+
+    private fun distanceFromCurrentLocation(latitude: Double, longitude: Double): Pair<Int, String>? {
+        val loc = lastKnownLocation() ?: return null
+        val results = FloatArray(1)
+        Location.distanceBetween(loc.latitude, loc.longitude, latitude, longitude, results)
+        val metersFloat = results[0]
+        if (!metersFloat.isFinite() || metersFloat < 0f) return null
+        val meters = metersFloat.roundToInt()
+        val text = if (meters >= 1000) String.format(Locale.US, "%.1fkm", meters / 1000.0) else "${meters}m"
+        return meters to text
+    }
+
     private fun poiOf(aweme: Any): JSONObject? {
         val poi =
             Reflect.field(aweme, "poiStruct")
@@ -120,23 +160,41 @@ object CurrentAwemeBridge {
 
         val name = str("poiName", "name")
         val poiId = str("poiId", "id")
-        val distance = str("distance")
+        val latitude = (Reflect.field(poi, "poiLatitude") as? Number)?.toDouble()
+        val longitude = (Reflect.field(poi, "poiLongitude") as? Number)?.toDouble()
+        var distance = str("distance")
+        if (distance.isEmpty()) {
+            distance = (Reflect.field(aweme, "distance") as? String)?.trim().orEmpty()
+        }
+        var distanceMeters = parseDistanceMeters(distance)
+        if (distance.isEmpty() && latitude != null && longitude != null) {
+            distanceFromCurrentLocation(latitude, longitude)?.let { (meters, text) ->
+                distance = text
+                distanceMeters = meters
+            }
+        }
         val city = str("poiBusinessAreaName", "city", "cityName")
         val area = str("poiOptionName")
         val addressObj = Reflect.field(poi, "address")
-        val address = if (addressObj != null) (Reflect.field(addressObj, "address")?.toString() ?: addressObj.toString()) else str("address")
+        val address = when (addressObj) {
+            null -> str("address")
+            is String -> addressObj
+            else -> serializedField(addressObj, "address")?.toString()
+                ?: serializedField(addressObj, "simple_addr")?.toString()
+                ?: ""
+        }
         if (name.isEmpty() && distance.isEmpty() && city.isEmpty() && poiId.isEmpty() && address.isEmpty()) return null
 
         return JSONObject().apply {
             put("poiName", name)
             put("poiId", poiId)
             put("distance", distance)
-            parseDistanceMeters(distance)?.let { put("distanceMeters", it) }
+            distanceMeters?.let { put("distanceMeters", it) }
             put("city", city)
             if (area.isNotEmpty()) put("area", area)
             put("address", address)
-            (Reflect.field(poi, "poiLatitude") as? Number)?.let { put("latitude", it.toDouble()) }
-            (Reflect.field(poi, "poiLongitude") as? Number)?.let { put("longitude", it.toDouble()) }
+            latitude?.let { put("latitude", it) }
+            longitude?.let { put("longitude", it) }
             (Reflect.field(poi, "poiType") as? Number)?.toInt()?.takeIf { it != 0 }?.let { put("poiType", it) }
             (Reflect.field(poi, "poiRating") as? Number)?.toDouble()?.takeIf { it > 0 }?.let { put("rating", it) }
         }

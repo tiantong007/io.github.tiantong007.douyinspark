@@ -15,7 +15,9 @@ data class RelationSnapshot(
     val following: List<RelationUser>,
     val followers: List<RelationUser>,
     val collectedAt: String = "",
-)
+) {
+    fun sortKey(): String = "$date $collectedAt"
+}
 
 data class RelationDiff(
     val date: String,
