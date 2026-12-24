@@ -32,6 +32,13 @@
 
 <p align="center"><sub>状态看板 · A 版侧边栏 · B 版侧边栏</sub></p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-media.png" width="230" alt="媒体明细">
+  <img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-relation.png" width="230" alt="关系变化">
+</p>
+
+<p align="center"><sub>媒体明细 · 关系变化（B 版）</sub></p>
+
 ## 安装
 
 1. 装 APK（A 或 B），LSPosed 里启用并勾作用域「抖音」。

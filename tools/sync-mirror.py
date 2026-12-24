@@ -116,6 +116,13 @@ Apache-2.0，见 [LICENSE](LICENSE)。
 
 <p align="center"><sub>状态看板 · 侧边栏（点图进入可点原型）</sub></p>
 
+<p align="center">
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-media.png" width="300" alt="媒体明细"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-relation.png" width="300" alt="关系变化"></a>
+</p>
+
+<p align="center"><sub>媒体明细 · 关系变化（点图进入可点原型）</sub></p>
+
 抖音「自动续火花 + Pro 工具层」LSPosed 模块 · **全功能版（full）**：在续火花之外，额外提供 81 个抖音工具与本机 REST / MCP 接口。
 
 > **关于本版**：全功能版 **full**（含工具层），独立包名 `io.github.tiantong007.douyinpro`，可与简版同时安装；同时安装时全功能版优先、简版自动让位。只需要续火花可装简版（另一商店条目）。
