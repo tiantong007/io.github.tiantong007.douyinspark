@@ -17,8 +17,8 @@
 
 两包签名相同、包名独立，可同时安装；同装时 lite 自动让位。**只要续火花装 A 版；要工具和 MCP 接口装 B 版。**
 
-<!-- version-anchor: v3.6.28 (306028) -->
-**v3.6.28**（versionCode 306028）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.6.29 (306029) -->
+**v3.6.29**（versionCode 306029）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 ## 界面预览
 

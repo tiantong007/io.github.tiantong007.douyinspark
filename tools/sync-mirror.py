@@ -64,41 +64,37 @@ STORE_README = {
 ## 界面预览
 
 <p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="360" alt="状态看板"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer.png" width="360" alt="侧边栏"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="300" alt="状态看板"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer.png" width="300" alt="侧边栏"></a>
 </p>
 
 <p align="center"><sub>状态看板 · 侧边栏（点图进入可点原型）</sub></p>
 
-抖音「自动续火花」LSPosed 模块 · **简版（lite，只续火花）**。给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
+抖音「自动续火花」LSPosed 模块 · **简版（lite，只续火花）**：给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
 
-> **关于本版本**：简版 **lite**（仅续火花），独立包名 `io.github.tiantong007.douyinspark`，可与全功能版同时安装；同时安装时简版会自动让位给全功能版、不重复发送。需要工具层请装全功能版（另一商店条目）。
+> **关于本版**：简版 **lite**（仅续火花），独立包名 `io.github.tiantong007.douyinspark`，不申请 INTERNET 权限；可与全功能版同时安装，同时安装时简版自动让位、不重复发送。需要 81 个工具 / MCP 接口请装全功能版（另一商店条目）。
 
 **下载**：见本仓库 [Releases]({RELEASES})。
 
-## 它能做什么
-
-- **自动续火花**：五档分类（全部 / 已燃 / 待互动 / 待发 / 无火花）；第二行发送名单（自动发送 / 不发送）。
-- **真实状态驱动**：徽章永远显示抖音真实状态（已燃 / 待发 / 待互动 / N 天后消失 / 重燃中 / 无火花），规则只决定「谁被自动续」，绝不改写真实状态。
-- **可自定义规则**：续待发 / 续待重燃 / 待重燃门槛 / 火花最少天数 / 群聊续火花 / 允许发送时段 / 发送间隔 / 失败上限 / 单条超时。
-- **定时唤醒**：每天到点拉起抖音，发完关掉。默认「自动」：有 root 就先直接启动界面，失败再回退抖音 provider 拉起后台进程；「仅 root」失败即报错、不回退；「仅免 root」只走 provider（需抖音「自启动」为允许）。15 分钟 JobScheduler 兜底。
-- **唤醒权限自检**：设置页逐项检测精确闹钟、电池优化、本应用自启动、抖音自启动，每行可直达系统页；「测试唤醒」立即跑一次并显示走的是 root 还是免 root 通道。
-- **执行与补发 / 模板 / 零联网**：任务跑完可回原应用 / 关抖音 / 留抖音，运行期静音；内置 2 个模板、支持继承与克隆；**不申请 INTERNET 权限**，头像表情由抖音进程取好推过来。
-
 ## 安装
 
-1. 装本 APK。
-2. LSPosed 里启用，勾作用域「抖音」。
-3. **强制停止抖音再打开**。
-4. 打开模块 App 一次，看「设置 → 运行日志」有内容即接通。
-5. 设置 → 定时唤醒 → 唤醒权限：确认「精确闹钟 / 电池不限制 / 本应用自启动 / 抖音自启动」四项都开启，点「测试唤醒」提示「已拉起抖音」即通。
+1. 装本 APK，LSPosed 里启用并勾作用域「抖音」。
+2. 强制停止抖音再打开；打开模块 App 一次，看「续火花设置 → 运行日志」有内容即接通。
+3. 续火花设置 → 打开「自动续火花」→「唤醒权限」四项（精确闹钟 / 电池不限制 / 本应用自启动 / 抖音自启动）全部开启 →「测试唤醒」提示已拉起抖音即通。
 
-## 致谢
+## 怎么用
 
-- [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：本项目的部分抖音 IM 协议与表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
-- [WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)：本项目 v1.5.x 阶段基于该项目（Apache-2.0）二次开发，后续调度与注入层已重写。感谢其早期工作。
+- **看板**：`全部 / 已燃 / 待互动 / 待发 / 无火花` 和 `自动发送 / 不发送` 只是筛选；徽章是抖音真实状态（已燃 / 待发 / 待互动 / N 天后消失 / 重燃中 / 无火花）；名字下 `规则 / 固定发 / 固定不发` 是发送判定，红色 `未配文案` 表示没写文案不会发。点某一行进会话编辑写文案或改固定发；行尾开关是勾选手动发送。
+- **配文案（模板）**：内置 2 个模板可「用这个建模板」，我的模板可编辑 / 克隆 / 删除；每条会话必须写脚本或挂宏才会发，只改模板正文不算。
+- **规则（续火花设置 → 续火花规则）**：选谁被自动续（待发 / 待重燃 / 门槛 / 最少天数 / 群聊 / 发送时段 / 间隔 / 失败上限 / 单条超时），默认有火花全续，可恢复默认；规则只决定发不发，不改徽章。设置页顶部「自动续火花」是总开关。
+- **定时唤醒（续火花设置 → 续火花）**：打开「定时唤醒」，设唤醒时间和启动方式（自动 / 仅 root / 仅免 root），保持「调度兜底」开启。
+- **手动发 / 补发**：勾选会话 → 右下角「立即发送 N 个」→ 确认（不受自动名单限制）。续火花设置里可开「补发重试」和「任务收尾与运行」。
+- **确认成功**：续火花设置 → 运行日志看每轮发了谁、跳过谁、失败原因；自动发送每会话每天最多一条。
 
-## 许可
+## 致谢与许可
+
+- [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：部分抖音 IM 协议与表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
+- [WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)：本项目 v1.5.x 阶段基于该项目（Apache-2.0）二次开发，后续调度与注入层已重写。
 
 Apache-2.0，见 [LICENSE](LICENSE)。
 """,
@@ -114,44 +110,36 @@ Apache-2.0，见 [LICENSE](LICENSE)。
 ## 界面预览
 
 <p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="360" alt="状态看板"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer-b.png" width="360" alt="侧边栏"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="300" alt="状态看板"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer-b.png" width="300" alt="侧边栏"></a>
 </p>
 
 <p align="center"><sub>状态看板 · 侧边栏（点图进入可点原型）</sub></p>
 
-抖音「自动续火花 + Pro 工具层」LSPosed 模块 · **全功能版（full）**。一套代码的 Pro 形态：在续火花之外，额外提供 81 个抖音工具与本机 REST / MCP 接口。
+抖音「自动续火花 + Pro 工具层」LSPosed 模块 · **全功能版（full）**：在续火花之外，额外提供 81 个抖音工具与本机 REST / MCP 接口。
 
-> **关于本版本**：全功能版 **full**（含工具层），独立包名 `io.github.tiantong007.douyinpro`，可与简版同时安装；同时安装时全功能版优先、简版自动让位。只需要续火花可装简版（另一商店条目）。
+> **关于本版**：全功能版 **full**（含工具层），独立包名 `io.github.tiantong007.douyinpro`，可与简版同时安装；同时安装时全功能版优先、简版自动让位。只需要续火花可装简版（另一商店条目）。
 
 **下载**：见本仓库 [Releases]({RELEASES})。
 
-## 它能做什么
-
-- **自动续火花**：给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条；五档分类（全部 / 已燃 / 待互动 / 待发 / 无火花）+ 发送名单。
-- **真实状态驱动**：徽章永远显示抖音真实状态，规则只决定「谁被自动续」，绝不改写真实状态。
-- **定时唤醒**：每天到点拉起抖音，发完关掉；自动 / 仅 root / 仅免 root 三种通道，失败可回退；15 分钟 JobScheduler 兜底。
-
-## Pro 功能（本版独有）
-
-- **81 个抖音工具**：私信 / 账号 / 视频 / 搜索 / 评论 / 互动 / 发布 / 数据库 / 通知 / 系统 / 逆向调试。
-- **本机 HTTP 接口**：抖音进程内起 `127.0.0.1:19320` —— `GET /api` 列表、`POST /api/{工具名}` 调用、`/mcp` 给 AI 客户端。
-- **App 内工具台 / 调试页**：工具台按分组列出全部工具；调试页显示接口地址、宿主存活、工具数、curl 示例。
-- **AutoJs 只读接口**：ContentProvider `io.github.tiantong007.douyinpro.config`，供外部脚本只读取数。
-
 ## 安装
 
-1. 装本 APK。
-2. LSPosed 里启用，勾作用域「抖音」。
-3. **强制停止抖音再打开**。
-4. 打开模块 App 一次，看「设置 → 运行日志」有内容即接通。
-5. 设置 → 定时唤醒 → 唤醒权限：四项确认开启，点「测试唤醒」提示「已拉起抖音」即通。
+1. 装本 APK，LSPosed 里启用并勾作用域「抖音」。
+2. 强制停止抖音再打开；打开模块 App 一次，看「续火花设置 → 运行日志」有内容即接通。
+3. 续火花设置 → 打开「自动续火花」→「唤醒权限」四项全部开启 →「测试唤醒」提示已拉起抖音即通。
 
-## 致谢
+## 怎么用
+
+- **续火花部分与简版一致**：看板看真实徽章和发送判定，会话点进去写文案或改固定发，模板里建文案，续火花规则决定谁被自动续，定时唤醒负责到点拉起抖音；续火花设置 → 运行日志看每轮结果。
+- **侧边栏顺序**：状态看板 → 模板 → 续火花设置 → 媒体明细 → 关系变化 → 工具台 → 调试。
+  - **媒体明细**：先在抖音打开目标作品，回来点「采当前作品」直接后台读取（不切前台），可复制文案 / 分享链接 / 视频直链 / 音频链接；需开启 MCP 服务。
+  - **关系变化**：打开抖音自动采集，或点「立即采集」直接后台采集（不切前台）；快照带编号和日期时间，可选基准快照对比；页面里可开每日自动采集。
+  - **工具台**：按分组列出 81 个工具；**调试**：接口地址、宿主存活、现成 curl 示例。
+- **本机接口**：抖音进程内起 `127.0.0.1:19320`，`GET /api` 列工具、`POST /api/{工具名}` 调用、`/mcp` 给 AI 客户端（电脑先 `adb forward tcp:19320 tcp:19320`）。前提：续火花设置 → MCP 服务 → 启用 MCP 服务，且抖音已打开过。AutoJs 走只读 ContentProvider `io.github.tiantong007.douyinpro.config`。
+
+## 致谢与许可
 
 - [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：本版的工具命名与参数、部分抖音 IM 协议和表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
-
-## 许可
 
 Apache-2.0，见 [LICENSE](LICENSE)。
 """,
