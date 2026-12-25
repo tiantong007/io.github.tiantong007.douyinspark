@@ -17,7 +17,6 @@ object ImToolBridge {
     private val EXT_KEYS_PET =
         listOf(
             "a:pet_elf_avatar",
-            "a:pet_elf_parenting",
             "a:pet_v2_closeness",
             "a:pet_v2_deploy_status",
         )
