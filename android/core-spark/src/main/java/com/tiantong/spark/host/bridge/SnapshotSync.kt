@@ -46,12 +46,14 @@ fun refreshSnapshot(context: Context, light: Boolean = false, syncMedia: Boolean
                 expireText = spark?.optString("expireText") ?: "",
                 hasSpark = spark?.optBoolean("hasSpark") == true,
                 needsRenewal = spark?.optBoolean("needsRenewal") == true,
+                petElf = spark?.optBoolean("petElf") == true,
                 isGroup = conversation.optBoolean("isGroup"),
                 updatedAt = now,
             )
     }
+    val enriched = withCloseness(context, snapshots)
     traceConversations(context, fetched)
-    val written = ConfigClient.putSnapshots(context, snapshots)
+    val written = ConfigClient.putSnapshots(context, enriched)
     if (!written) return RefreshOutcome(false, "快照写入配置失败（跨进程通道不可用）")
 
     if (syncMedia) {
@@ -303,3 +305,21 @@ internal fun fetchConversations(light: Boolean = false): Fetched =
             Fetched(null, json.optString("error").ifBlank { "会话列表读取失败" })
         }
     }.getOrElse { Fetched(null, it.message ?: it.toString()) }
+
+private fun withCloseness(
+    context: Context,
+    snapshots: List<ConversationSnapshot>,
+): List<ConversationSnapshot> {
+    val wanted = snapshots.filter { it.petElf }.map { it.conversationId }.toSet()
+    if (wanted.isEmpty()) return snapshots
+    val found = PetElfBridge.closeness(context, wanted)
+    if (found.isEmpty()) return snapshots
+    return snapshots.map { snapshot ->
+        val closeness = found[snapshot.conversationId] ?: return@map snapshot
+        snapshot.copy(
+            petLevel = closeness.level,
+            petCloseness = closeness.closeness,
+            petClosenessTarget = closeness.target,
+        )
+    }
+}

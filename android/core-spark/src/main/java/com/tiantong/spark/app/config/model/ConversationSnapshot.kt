@@ -23,6 +23,14 @@ data class ConversationSnapshot(
     val updatedAt: Long,
 
     val missCount: Int = 0,
+
+    val petElf: Boolean = false,
+
+    val petLevel: Int = 0,
+
+    val petCloseness: Int = 0,
+
+    val petClosenessTarget: Int = 0,
 ) {
     val displayName: String get() = remark.ifBlank { name }.ifBlank { idTail() }
 

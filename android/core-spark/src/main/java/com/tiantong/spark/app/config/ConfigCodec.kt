@@ -105,7 +105,11 @@ object ConfigCodec {
                     .put("needsRenewal", snapshot.needsRenewal)
                     .put("isGroup", snapshot.isGroup)
                     .put("updatedAt", snapshot.updatedAt)
-                    .put("missCount", snapshot.missCount),
+                    .put("missCount", snapshot.missCount)
+                    .put("petElf", snapshot.petElf)
+                    .put("petLevel", snapshot.petLevel)
+                    .put("petCloseness", snapshot.petCloseness)
+                    .put("petClosenessTarget", snapshot.petClosenessTarget),
             )
         }
         return array
@@ -359,6 +363,10 @@ object ConfigCodec {
                         isGroup = item.optBoolean("isGroup"),
                         updatedAt = item.optLong("updatedAt"),
                         missCount = item.optInt("missCount"),
+                        petElf = item.optBoolean("petElf"),
+                        petLevel = item.optInt("petLevel"),
+                        petCloseness = item.optInt("petCloseness"),
+                        petClosenessTarget = item.optInt("petClosenessTarget"),
                     )
             }
         }

@@ -343,8 +343,8 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 两包签名相同、包名独立，可同时安装；同装时 lite 自动让位。**只要续火花装 A 版；要工具和 MCP 接口装 B 版。**
 
-<!-- version-anchor: v3.6.29 (306029) -->
-**v3.6.29**（versionCode 306029）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.7.3 (307003) -->
+**v3.7.3**（versionCode 307003）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 ## 界面预览
 
@@ -401,7 +401,7 @@ const ic = (k, sz, col) => '<span class="ic" style="font-size:' + (sz||15) + 'px
 const S = {page:'home', filter:0, pfilter:0, mstat:-1, picked:new Set(), enabled:D.enabled, checkAtAlarm:false,
   alarm:[D.ah, D.am], alarmOn:true, perm:{exact:true, auto:false, battery:false, lock:false}, drawer:false, tpls:D.tpl.slice(), sheet:null, preview:null, gsec:{group:false, person:false}, afterRun:'restore', muteOn:true, retryOn:false, retryStart:22, retryRepeat:1, retryInterval:15, retryMax:3, launchMode:'auto', checkWindow:10, rules:{state2:true, state3:true, minDays:0, state3MinDays:0, skipGroups:false, winS:'', winE:'', sendGapMin:0, sendGapMax:0, maxFail:2, timeout:15}};
 
-const TITLES = {home:'状态看板', templates:'模板', settings:'续火花设置', docs:'使用文档'};
+const TITLES = {home:'状态看板', templates:'续火花模板', settings:'续火花设置', docs:'使用文档'};
 // 无火花：没有 flame_infos / hasSpark=false
 // 状态口径全部来自真机快照字段：x=state(-1 无火/1 在燃/2 待回/3 重燃中)、rn=needsRenewal、hs=hasSpark
 // 显示口径：一律用真机真实状态（hs=hasSpark / x=state），任何设置都不改显示。
@@ -928,7 +928,7 @@ function settings(){
 
   h += secHead('关于', '');
   h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
-  h += erow('ℹ️', '版本', '', 'v3.6.29（306029）', null, true);
+  h += erow('ℹ️', '版本', '', 'v3.7.3（307003）', null, true);
   h += erow('📜', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')", true);
   h += erow('🔗', '源码', '', 'GitHub', "toast('浏览器里打开仓库')", true);
   h += erow('📘', '使用文档', '', '查看', "go('docs')", true);
@@ -1005,10 +1005,10 @@ window.addEventListener('load', function(){
 });
 
 function renderDrawer(){
-  const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','模板',S.tpls.length],
+  const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','续火花模板',S.tpls.length],
 ['settings','gear','续火花设置',0]];
   $('drawer').innerHTML =
-    '<div class="head"><b>抖音续火花cc</b><span>v3.6.29（306029）· 装于 12-02 12:50</span></div>' +
+    '<div class="head"><b>抖音续火花cc</b><span>v3.7.3（307003）· 装于 12-02 12:50</span></div>' +
     '<div class="dnav">' + items.map(it =>
       '<a class="' + (S.page === it[0] ? 'on' : '') + '" onclick="go(\'' + it[0] + '\')">' +
       '<span class="ic">' + IC[it[1]] + '</span>' + it[2] +

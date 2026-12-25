@@ -41,6 +41,7 @@ import com.tiantong.spark.app.ui.v2.screen.ToolsScreen
 import com.tiantong.spark.app.ui.v2.screen.DebugScreen
 import com.tiantong.spark.app.ui.v2.screen.RelationScreen
 import com.tiantong.spark.app.ui.v2.screen.MediaScreen
+import com.tiantong.spark.app.ui.v2.screen.PetScreen
 import com.tiantong.spark.app.media.MediaRecordStore
 import com.tiantong.spark.app.relation.RelationDiffEngine
 import com.tiantong.spark.app.relation.RelationSnapshotStore
@@ -352,6 +353,7 @@ class SparkActivity : Activity(), Shell {
     private fun countOf(page: Page): Int = when (page) {
         Page.HOME -> state.pending().size
         Page.TEMPLATES -> state.config.groups.size
+        Page.PET -> state.config.snapshots.count { it.petElf }
         Page.RELATION -> relationChangeCount()
         Page.MEDIA -> MediaRecordStore.load(this).size
         else -> 0
@@ -444,6 +446,7 @@ class SparkActivity : Activity(), Shell {
         Page.HOME -> HomeScreen(this)
         Page.TEMPLATES -> TemplatesScreen(this)
         Page.SETTINGS -> SettingsScreen(this)
+        Page.PET -> PetScreen(this)
         Page.TOOLS -> ToolsScreen(this)
         Page.DEBUG -> DebugScreen(this)
         Page.RELATION -> RelationScreen(this)

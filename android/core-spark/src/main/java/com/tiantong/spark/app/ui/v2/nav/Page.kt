@@ -5,8 +5,9 @@ import com.tiantong.spark.app.ui.v2.theme.Tokens
 
 enum class Page(val label: String, val glyph: String) {
     HOME("状态看板", Tokens.Icon.FIRE),
-    TEMPLATES("模板", Tokens.Icon.TEMPLATE),
+    TEMPLATES("续火花模板", Tokens.Icon.TEMPLATE),
     SETTINGS("续火花设置", Tokens.Icon.GEAR),
+    PET("精灵", Tokens.Icon.FIRE),
     MEDIA("媒体明细", Tokens.Icon.PLAY),
     RELATION("关系变化", Tokens.Icon.LINK),
     TOOLS("工具台", Tokens.Icon.SERVER),
@@ -24,7 +25,7 @@ enum class Page(val label: String, val glyph: String) {
         val main: List<Page>
             get() = entries.filter {
                 if (it == DOCS) return@filter false
-                if (it == TOOLS || it == DEBUG || it == MEDIA || it == RELATION) return@filter toolsVisible
+                if (it == TOOLS || it == DEBUG || it == MEDIA || it == RELATION || it == PET) return@filter toolsVisible
                 true
             }
     }
