@@ -343,8 +343,8 @@ font-size:13px;padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;z-i
 
 两包签名相同、包名独立，可同时安装；同装时 lite 自动让位。**只要续火花装 A 版；要工具和 MCP 接口装 B 版。**
 
-<!-- version-anchor: v3.7.5 (307005) -->
-**v3.7.5**（versionCode 307005）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
+<!-- version-anchor: v3.7.6 (307006) -->
+**v3.7.6**（versionCode 307006）· Android 9+ / Root / LSPosed 2.x · 全 ABI 通用
 
 ## 界面预览
 
@@ -928,7 +928,7 @@ function settings(){
 
   h += secHead('关于', '');
   h += '<div class="card" style="padding-top:8px;padding-bottom:8px">';
-  h += erow('ℹ️', '版本', '', 'v3.7.5（307005）', null, true);
+  h += erow('ℹ️', '版本', '', 'v3.7.6（307006）', null, true);
   h += erow('📜', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')", true);
   h += erow('🔗', '源码', '', 'GitHub', "toast('浏览器里打开仓库')", true);
   h += erow('📘', '使用文档', '', '查看', "go('docs')", true);
@@ -1008,7 +1008,7 @@ function renderDrawer(){
   const items = [['home','fire','状态看板',PENDING().length],['templates','tpl','续火花模板',S.tpls.length],
 ['settings','gear','续火花设置',0]];
   $('drawer').innerHTML =
-    '<div class="head"><b>抖音续火花cc</b><span>v3.7.5（307005）· 装于 12-02 12:50</span></div>' +
+    '<div class="head"><b>抖音续火花cc</b><span>v3.7.6（307006）· 装于 12-02 12:50</span></div>' +
     '<div class="dnav">' + items.map(it =>
       '<a class="' + (S.page === it[0] ? 'on' : '') + '" onclick="go(\'' + it[0] + '\')">' +
       '<span class="ic">' + IC[it[1]] + '</span>' + it[2] +
