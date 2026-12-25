@@ -44,20 +44,24 @@ object ImUserToolBridge {
 
         return runCatching {
             val paramType = method.parameterTypes.first()
-            val param = paramType.getDeclaredConstructor().newInstance()
-
-            var uidSet = false
-            for (field in Reflect.fieldsOf(paramType).values) {
-                if (!uidSet && field.type == String::class.java) {
-                    field.set(param, uid)
-                    uidSet = true
-                } else if (field.type.isEnum) {
-                    val scene =
-                        field.type.enumConstants
-                            ?.firstOrNull { (it as Enum<*>).name == "CACHE_DB_NET" }
-                    if (scene != null) field.set(param, scene)
-                }
-            }
+            val param =
+                buildParamViaBuilder(paramType, uid)
+                    ?: run {
+                        val p = paramType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+                        var uidSet = false
+                        for (field in Reflect.fieldsOf(paramType).values) {
+                            if (!uidSet && field.type == String::class.java) {
+                                field.set(p, uid)
+                                uidSet = true
+                            } else if (field.type.isEnum) {
+                                val scene =
+                                    field.type.enumConstants
+                                        ?.firstOrNull { (it as Enum<*>).name == "CACHE_DB_NET" }
+                                if (scene != null) field.set(p, scene)
+                            }
+                        }
+                        p
+                    }
 
             val function1 = HostRuntime.requireClassLoader().loadClass("kotlin.jvm.functions.Function1")
             val latch = CountDownLatch(1)
@@ -116,5 +120,22 @@ object ImUserToolBridge {
         }
         return out.takeIf { it.optString("nickname").isNotEmpty() || it.optString("remarkName").isNotEmpty() }
     }
+
+    private fun buildParamViaBuilder(
+        paramType: Class<*>,
+        uid: String,
+    ): Any? =
+        runCatching {
+            val builderType = Class.forName("${paramType.name}\$Builder", false, paramType.classLoader)
+            val builder = builderType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+            runCatching { builderType.getMethod("setUid", String::class.java).invoke(builder, uid) }
+            runCatching { builderType.getMethod("setSource", String::class.java).invoke(builder, "spark") }
+            val sceneMethod = builderType.methods.firstOrNull { it.name == "setScene" && it.parameterCount == 1 }
+            if (sceneMethod != null) {
+                val sceneVal = sceneMethod.parameterTypes[0].enumConstants?.firstOrNull { (it as Enum<*>).name == "CACHE_DB_NET" }
+                if (sceneVal != null) runCatching { sceneMethod.invoke(builder, sceneVal) }
+            }
+            builderType.getMethod("build").invoke(builder)
+        }.getOrNull()
 
 }

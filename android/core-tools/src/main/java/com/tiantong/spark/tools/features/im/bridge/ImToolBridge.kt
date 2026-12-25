@@ -161,7 +161,16 @@ object ImToolBridge {
 
         Reflect.getter(conv, "getCoreInfo")?.let { coreInfo ->
             if (isGroup) {
-                json.put("name", Reflect.getter(coreInfo, "getName")?.toString() ?: "")
+                val coreName = Reflect.getter(coreInfo, "getName")?.toString().orEmpty()
+                val groupName =
+                    coreName.ifBlank {
+                        val ext = Reflect.getter(coreInfo, "getExt") as? Map<*, *>
+                        ext?.let { map ->
+                            listOf("a:s_group_name", "group_name", "name")
+                                .firstNotNullOfOrNull { key -> map[key]?.toString()?.takeIf { it.isNotBlank() } }
+                        }.orEmpty()
+                    }
+                json.put("name", groupName)
             }
             if (!json.has("peerAvatar")) {
                 (Reflect.getter(coreInfo, "getIcon") as? String)?.let { json.put("peerAvatar", it) }
