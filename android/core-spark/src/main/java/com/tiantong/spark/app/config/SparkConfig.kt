@@ -134,6 +134,17 @@ data class SparkConfig(
     val mediaCaptureRequested: Boolean = false,
     val lastAutoDay: String = "",
     val lastAutoRunAt: Long = 0L,
+
+    val petAutoFeed: Boolean = false,
+    val petAutoTask: Boolean = false,
+    val petAutoClaimCloseness: Boolean = false,
+    val petRefreshRequested: Boolean = false,
+    val petFeedRequested: Boolean = false,
+    val petClosenessRequested: Boolean = false,
+    val petStateJson: String = "",
+    val petLastAutoFeedDay: String = "",
+    val petLastAutoTaskAt: Long = 0L,
+    val petLastResult: String = "",
 ) {
     fun group(id: String?): TemplateGroup? = groups.firstOrNull { it.id == id }
 

@@ -19,7 +19,11 @@ plugins {
  */
 val contentEntries: List<Pair<String, File>> =
     buildList {
-        rootProject.file("../README.md").takeIf { it.isFile }?.let { add("assets/docs/manual.md" to it) }
+        layout.projectDirectory
+            .file("src/main/assets/docs/manual.md")
+            .asFile
+            .takeIf { it.isFile }
+            ?.let { add("assets/docs/manual.md" to it) }
         layout.projectDirectory
             .dir("src/main/assets/fonts")
             .asFile
@@ -85,20 +89,7 @@ dependencies {
 }
 
 /**
- * 使用文档：**仓库根的 `README.md` 是唯一来源**。
- *
- * README 既给网页看，也是 App 内「使用文档」的内容 —— 一份文件两处用，不会出现
- * 「网页上写了、App 里没更新」这种分叉。构建时复制进 `assets/docs/manual.md`，
- * 那份是构建产物，不入库（见 android/.gitignore）。
+ * 使用文档由 `tools/sync_manual.py` 在构建前生成（build.ps1 负责调用）。
+ * `manual.md` 是清洗后的构建产物，不入库；内容指纹必须对最终产物计算，
+ * 不能再从原始 README 复制覆盖，否则文档与指纹会同时失真。
  */
-val manualSource = layout.projectDirectory.file("../../README.md")
-
-val syncManual =
-    tasks.register<Copy>("syncManual") {
-        onlyIf { manualSource.asFile.exists() }
-        from(manualSource)
-        into(layout.projectDirectory.dir("src/main/assets/docs"))
-        rename { "manual.md" }
-    }
-
-tasks.named("preBuild") { dependsOn(syncManual) }

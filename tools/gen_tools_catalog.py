@@ -23,6 +23,7 @@ LABELS = {
     "im": "私信", "account": "账号", "video": "视频 / 作品", "search": "搜索",
     "comment": "评论", "interact": "互动", "publish": "发布", "database": "数据库",
     "notice": "通知", "system": "系统", "devtool": "逆向调试",
+    "pet": "精灵", "spark": "续火花", "config": "配置", "data": "数据",
 }
 
 NAME_RE = re.compile(r'name\s*=\s*"([^"]+)"')
@@ -65,7 +66,10 @@ def main() -> int:
     for name, (key, desc) in found.items():
         groups.setdefault(key, []).append({"name": name, "desc": desc})
 
-    order = ["im", "account", "video", "search", "comment", "interact", "publish", "database", "notice", "system", "devtool"]
+    order = [
+        "im", "account", "video", "search", "comment", "interact", "publish",
+        "database", "notice", "pet", "spark", "config", "data", "system", "devtool",
+    ]
     keys = [k for k in order if k in groups] + [k for k in groups if k not in order]
     catalog = {
         "count": len(found),
@@ -76,7 +80,11 @@ def main() -> int:
     }
 
     ASSET.parent.mkdir(parents=True, exist_ok=True)
-    ASSET.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    ASSET.write_text(
+        json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
 
     lines = ["# 工具目录", "", f"> 共 **{catalog['count']}** 个工具。本文件由 `tools/gen_tools_catalog.py` 自动生成，勿手改。", ""]
     for g in catalog["groups"]:

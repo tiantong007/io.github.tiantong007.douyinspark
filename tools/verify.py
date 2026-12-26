@@ -8,7 +8,8 @@
 - 「版本号自洽」和「版本号涨了」是两件事：前者防号码写错，后者防同号覆盖发布。
   前者每个阶段都硬拦，后者只在 release 阶段硬拦，日常编译只警告。
 - APK 与源码的对应关系靠 build.json 记录，不靠 mtime——mtime 会被复制、检出、
-  解压改掉，commit + sha256 不会。
+   解压改掉；版本 + 源码指纹 + APK sha256 才是可复用的判据。commit 仅作溯源，
+   不要求等于当前 HEAD。
 """
 
 import argparse
@@ -19,6 +20,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_fingerprint import compute_source_sha256
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -128,24 +132,115 @@ def check_bump(code, stage):
         err(f"versionCode {code} 已发布（{tag}），其后 android/ 又有改动；先涨版本号再发")
 
 
+def android_sdk_dir():
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if sdk and Path(sdk).is_dir():
+        return Path(sdk)
+    local = ROOT / "android" / "local.properties"
+    if local.is_file():
+        for line in local.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if not line.strip().startswith("sdk.dir="):
+                continue
+            value = line.split("=", 1)[1].strip()
+            value = value.replace("\\:", ":").replace("\\\\", "\\")
+            if Path(value).is_dir():
+                return Path(value)
+    return None
+
+
+def find_aapt2():
+    sdk = android_sdk_dir()
+    if not sdk:
+        return None
+    build_tools = sdk / "build-tools"
+    if not build_tools.is_dir():
+        return None
+    versions = sorted((p for p in build_tools.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True)
+    for version in versions:
+        for exe in ("aapt2.exe", "aapt2"):
+            candidate = version / exe
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def read_apk_badging(apk):
+    aapt2 = find_aapt2()
+    if not aapt2:
+        return None
+    p = subprocess.run(
+        [str(aapt2), "dump", "badging", str(apk)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if p.returncode != 0:
+        return None
+    first = next((ln for ln in p.stdout.splitlines() if ln.startswith("package:")), "")
+    package = re.search(r"package: name='([^']+)'", first)
+    code = re.search(r"versionCode='(\d+)'", first)
+    name = re.search(r"versionName='([^']*)'", first)
+    if not package or not code or not name:
+        return None
+    return package.group(1), int(code.group(1)), name.group(1)
+
+
 def check_build_meta(stage):
     if stage != "release":
         return
-    head = run(["git", "rev-parse", "HEAD"]).stdout.strip()
-    for name in APKS:
-        apk = RELEASE_DIR / name
+    code, version_name = read_version()
+    apk_flavors = {
+        "douyinspark.apk": ("lite", "io.github.tiantong007.douyinspark", ""),
+        "douyinpro.apk": ("full", "io.github.tiantong007.douyinpro", "-full"),
+    }
+    source_hashes = {}
+    for apk_name in APKS:
+        flavor, expected_package, version_suffix = apk_flavors[apk_name]
+        apk = RELEASE_DIR / apk_name
         meta = apk.with_suffix(".apk.build.json")
         if not apk.is_file():
             err(f"缺少 {apk.relative_to(ROOT)}，先跑 build.ps1")
             continue
         if not meta.is_file():
-            err(f"{name} 没有构建记录，重新跑 build.ps1（会写 .build.json）")
+            err(f"{apk_name} 没有构建记录，重新跑 build.ps1（会写 .build.json）")
             continue
         data = json.loads(meta.read_text(encoding="utf-8-sig"))
-        if data.get("commit") != head:
-            err(f"{name} 构建自 {data.get('commit', '?')[:7]}，不是当前 HEAD {head[:7]}")
         if data.get("sha256") != sha256(apk):
-            err(f"{name} 的 sha256 与构建记录不符（构建后被替换过）")
+            err(f"{apk_name} 的 sha256 与构建记录不符（构建后被替换过）")
+        if data.get("flavor") and data.get("flavor") != flavor:
+            err(f"{apk_name} 的构建 flavor 为 {data.get('flavor')}，应为 {flavor}")
+
+        current_hash = source_hashes.get(flavor)
+        if current_hash is None:
+            current_hash = compute_source_sha256(ROOT, flavor)
+            source_hashes[flavor] = current_hash
+        built_hash = data.get("sourceHash")
+        if not built_hash:
+            err(f"{apk_name} 的构建记录缺少 sourceHash，无法确认与当前源码一致")
+        elif built_hash != current_hash:
+            err(
+                f"{apk_name} 的源码指纹与当前源码不一致"
+                f"（构建 {built_hash[:12]} != 当前 {current_hash[:12]}），需要重新构建"
+            )
+
+        if data.get("versionCode") is not None and int(data["versionCode"]) != code:
+            err(f"{apk_name} 的构建版本码 {data.get('versionCode')} 与当前 {code} 不一致")
+        if data.get("versionName") and data.get("versionName") != version_name:
+            err(f"{apk_name} 的构建版本名 {data.get('versionName')} 与当前 {version_name} 不一致")
+
+        badging = read_apk_badging(apk)
+        if badging is None:
+            err(f"{apk_name} 无法读取 APK 版本，需要 Android build-tools 的 aapt2")
+            continue
+        package, apk_code, apk_name = badging
+        if package != expected_package:
+            err(f"{apk_name} 的包名 {package} 与期望 {expected_package} 不一致")
+        if apk_code != code:
+            err(f"{apk_name} 的 APK versionCode {apk_code} 与当前 {code} 不一致")
+        expected_name = version_name + version_suffix
+        if apk_name != expected_name:
+            err(f"{apk_name} 的 APK versionName {apk_name} 与当前 {expected_name} 不一致")
 
 
 def check_consistency():

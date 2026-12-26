@@ -37,11 +37,16 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
     implementation(project(":core-spark"))
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
     // Xposed API 仅注入进程内可见，compileOnly 不进 APK
     compileOnly(libs.libxposed.api)
     implementation(libs.mcp.sdk.server)

@@ -1,7 +1,6 @@
 package com.tiantong.spark.host.bridge
 
 import android.content.Context
-import android.os.Build
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
@@ -15,9 +14,7 @@ data class PetCloseness(
 
 object PetElfBridge {
 
-    private const val HOST_VERSION_CODE = 410001L
-
-    private val PET_CACHE_CLASS = "X.1LlN".also { "obfuscated-ok: 宿主 PetElfInfoCache 混淆名，按宿主版本 410001 定位" }
+    private val PET_CACHE_CLASS = "X.1L2N".also { "obfuscated-ok: 宿主 PetElfInfoCache 混淆名，按宿主版本 410701 定位" }
     private const val PET_CACHE_METHOD = "LIZ"
     private const val PET_MODULE_CLASS = "com.ss.android.ugc.aweme.im.streak.model.PetInfoModule"
     private const val CONVERSATION_CLASS = "com.bytedance.im.core.model.Conversation"
@@ -25,18 +22,42 @@ object PetElfBridge {
 
     fun closeness(context: Context, wanted: Set<String>): Map<String, PetCloseness> {
         if (wanted.isEmpty()) return emptyMap()
-        if (hostVersion(context) != HOST_VERSION_CODE) return emptyMap()
         return runCatching { read(wanted) }.getOrElse {
             ModLog.w("精灵亲密度读取失败", it)
             emptyMap()
         }
     }
 
-    private fun hostVersion(context: Context): Long =
-        runCatching {
-            val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-        }.getOrDefault(0L)
+    fun friendConversationShortIds(
+        context: Context,
+        preferredFullIds: Set<String> = emptySet(),
+    ): List<String> = friendConversationIds(context, preferredFullIds).map { it.second }
+
+    fun friendConversationIds(
+        context: Context,
+        preferredFullIds: Set<String> = emptySet(),
+    ): List<Pair<String, String>> {
+        return runCatching {
+            val friends =
+                conversations().mapNotNull { conv ->
+                    conv ?: return@mapNotNull null
+                    val type = (Reflect.getter(conv, "getConversationType") as? Number)?.toInt()
+                    if (type != 1) return@mapNotNull null
+                    val shortId =
+                        (Reflect.getter(conv, "getConversationShortId") as? Number)
+                            ?.toLong()
+                            ?.takeIf { it > 0 }
+                            ?.toString()
+                            ?: return@mapNotNull null
+                    val fullId = Reflect.getter(conv, "getConversationId")?.toString().orEmpty()
+                    fullId to shortId
+                }
+            val preferred = friends.filter { it.first in preferredFullIds }
+            (preferred + friends).distinctBy { it.second }
+        }.onFailure {
+            ModLog.w("读取精灵会话短 ID 失败", it)
+        }.getOrDefault(emptyList())
+    }
 
     private fun read(wanted: Set<String>): Map<String, PetCloseness> {
         val loader = HostRuntime.requireClassLoader()

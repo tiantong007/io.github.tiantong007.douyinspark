@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""判断自上次 lite 构建以来 core-spark 是否有改动，决定是否需要重建 lite 包。
+"""判断 lite 构建是否仍对应当前源码，决定是否需要重建 lite 包。
 
 lite = 仅 :core-spark（续火花），full = :core-spark + :core-tools（MCP 工具）。
 日常研究工具阶段只构建 full；lite 只在 core-spark 有实质改动或发布时才需要重建。
@@ -10,6 +10,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_fingerprint import compute_source_sha256
 
 ROOT = Path(__file__).resolve().parent.parent
 META = ROOT / "release" / "douyinspark.apk.build.json"
@@ -26,6 +29,16 @@ def main():
         return 1
 
     meta = json.loads(META.read_text(encoding="utf-8-sig"))
+    built_hash = meta.get("sourceHash")
+    if built_hash:
+        current_hash = compute_source_sha256(ROOT, "lite")
+        if built_hash == current_hash:
+            print("lite 的源码指纹与当前源码一致 → 不需要构建 lite")
+            return 0
+        print("lite 的源码指纹与当前源码不一致 → 需要构建 lite")
+        return 1
+
+    print("lite 构建记录缺少 sourceHash，回退按 commit 判断")
     commit = meta.get("commit", "")
     if not commit:
         print("build.json 缺少 commit → 需要构建 lite")

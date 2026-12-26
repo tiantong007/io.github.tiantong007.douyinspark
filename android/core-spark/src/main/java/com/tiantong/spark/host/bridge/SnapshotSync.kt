@@ -130,7 +130,7 @@ fun installRefreshReceiver(context: Context) {
     }.onFailure { ModLog.e("刷新会话广播注册失败", it) }
 }
 
-internal fun refreshAndNotify(context: Context) {
+fun refreshAndNotify(context: Context) {
     wakeModule(context)
     val outcome = refreshSnapshot(context, syncMedia = true)
     HostTrace.add(context, if (outcome.ok) "手动刷新成功：${outcome.detail}" else "手动刷新失败：${outcome.detail}")
@@ -139,7 +139,7 @@ internal fun refreshAndNotify(context: Context) {
         .onFailure { ModLog.e("快照更新广播发送失败", it) }
 }
 
-internal fun runAutoRound(context: Context) {
+fun runAutoRound(context: Context) {
     if (renewRunning.get()) return
     Thread(
         {

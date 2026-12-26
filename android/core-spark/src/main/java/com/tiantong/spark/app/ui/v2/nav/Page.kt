@@ -2,6 +2,7 @@ package com.tiantong.spark.app.ui.v2.nav
 
 import android.view.View
 import com.tiantong.spark.app.ui.v2.theme.Tokens
+import java.util.concurrent.ConcurrentHashMap
 
 enum class Page(val label: String, val glyph: String) {
     HOME("状态看板", Tokens.Icon.FIRE),
@@ -25,10 +26,23 @@ enum class Page(val label: String, val glyph: String) {
         val main: List<Page>
             get() = entries.filter {
                 if (it == DOCS) return@filter false
-                if (it == TOOLS || it == DEBUG || it == MEDIA || it == RELATION || it == PET) return@filter toolsVisible
+                if (it == PET) return@filter PageFactoryRegistry.isRegistered(PET)
+                if (it == TOOLS || it == DEBUG || it == MEDIA || it == RELATION) return@filter toolsVisible
                 true
             }
     }
+}
+
+object PageFactoryRegistry {
+    private val factories = ConcurrentHashMap<Page, (Shell) -> PageView>()
+
+    fun register(page: Page, factory: (Shell) -> PageView) {
+        factories[page] = factory
+    }
+
+    fun isRegistered(page: Page): Boolean = factories.containsKey(page)
+
+    fun create(page: Page, shell: Shell): PageView? = factories[page]?.invoke(shell)
 }
 
 interface PageView {

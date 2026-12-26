@@ -40,6 +40,8 @@ object ConfigContract {
 
     const val METHOD_WRITE = "write"
 
+    const val METHOD_PET_UPDATE = "petUpdate"
+
     const val METHOD_MARK_SENT = "markSent"
 
     const val METHOD_MARK_SENT_BATCH = "markSentBatch"
@@ -131,7 +133,7 @@ class ConfigProvider : ContentProvider() {
         extras: Bundle?,
     ): Bundle {
         val context = context ?: return Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
-        val isWrite = method == ConfigContract.METHOD_WRITE
+        val isWrite = method == ConfigContract.METHOD_WRITE || method == ConfigContract.METHOD_PET_UPDATE
         if (!isTrustedCaller(isWrite)) {
             throw SecurityException("caller not allowed: uid=${Binder.getCallingUid()}")
         }
@@ -151,6 +153,20 @@ class ConfigProvider : ContentProvider() {
                 } else {
                     ConfigStore.save(context, ConfigCodec.decode(json))
                     Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
+                }
+            }
+
+            ConfigContract.METHOD_PET_UPDATE -> {
+                val json = extras?.getString(ConfigContract.KEY_JSON)
+                if (json == null) {
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
+                } else {
+                    val ok =
+                        runCatching {
+                            val patch = JSONObject(json)
+                            ConfigStore.update(context) { config -> applyPetPatch(config, patch) }
+                        }.isSuccess
+                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, ok) }
                 }
             }
 
@@ -378,6 +394,53 @@ class ConfigProvider : ContentProvider() {
         if ("com.android.shell" in pkgs) return true
         return pkgs.any { it.startsWith("org.autojs.autojs") || it.startsWith("io.github.supermonster003.autojs6") }
     }
+
+    private fun applyPetPatch(config: SparkConfig, patch: JSONObject): SparkConfig =
+        config.copy(
+            petAutoFeed = patch.readBoolean("petAutoFeed", config.petAutoFeed),
+            petAutoTask = patch.readBoolean("petAutoTask", config.petAutoTask),
+            petAutoClaimCloseness = patch.readBoolean("petAutoClaimCloseness", config.petAutoClaimCloseness),
+            petRefreshRequested = patch.readBoolean("petRefreshRequested", config.petRefreshRequested),
+            petFeedRequested = patch.readBoolean("petFeedRequested", config.petFeedRequested),
+            petClosenessRequested = patch.readBoolean("petClosenessRequested", config.petClosenessRequested),
+            petStateJson =
+                when {
+                    patch.has("petStateMerge") ->
+                        mergePetState(config.petStateJson, patch.optJSONObject("petStateMerge"))
+                    else -> patch.readString("petStateJson", config.petStateJson)
+                },
+            petLastAutoFeedDay = patch.readString("petLastAutoFeedDay", config.petLastAutoFeedDay),
+            petLastAutoTaskAt = patch.readLong("petLastAutoTaskAt", config.petLastAutoTaskAt),
+            petLastResult = patch.readString("petLastResult", config.petLastResult),
+        )
+
+    private fun mergePetState(baseText: String, patch: JSONObject?): String {
+        if (patch == null) return baseText
+        val out =
+            if (baseText.isBlank()) {
+                JSONObject()
+            } else {
+                runCatching { JSONObject(baseText) }.getOrElse { JSONObject() }
+            }
+        for (key in patch.keys()) {
+            val value = patch.opt(key)
+            if (value == null || value == JSONObject.NULL) {
+                out.remove(key)
+            } else {
+                out.put(key, value)
+            }
+        }
+        return out.toString()
+    }
+
+    private fun JSONObject.readBoolean(key: String, fallback: Boolean): Boolean =
+        if (has(key)) optBoolean(key, fallback) else fallback
+
+    private fun JSONObject.readString(key: String, fallback: String): String =
+        if (has(key)) optString(key, fallback) else fallback
+
+    private fun JSONObject.readLong(key: String, fallback: Long): Long =
+        if (has(key)) optLong(key, fallback) else fallback
 
     private fun bridgeEnabled(): Boolean = runCatching {
         val ctx = context ?: return false

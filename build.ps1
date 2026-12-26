@@ -3,6 +3,11 @@
 # 用法:
 #   .\build.ps1                    签 A 版(lite)  → release\douyinspark.apk
 #   .\build.ps1 -Flavor full       签 B 版(full)  → release\douyinpro.apk
+#   .\build.ps1 -Flavor full -CompileOnly   只做编译检查：不打包、不写 release\、不生成 .build.json
+#   .\build.ps1 -Flavor full -TestOnly      只跑单元测试：不打包、不写 release\、不生成 .build.json
+#   .\build.ps1 -Flavor full -NoDaemon      本次用一次性 Gradle 进程（旧行为，排障用）
+#
+# 默认复用常驻 Gradle 守护进程，省去每次冷启动；Kotlin 编译仍在进程内（见 android\gradle.properties）。
 #
 # 工程无 native 库，只出一个通用 APK（不再按 ABI 分包）。
 # -Arm64Only 仅为兼容旧脚本保留，无实际作用。
@@ -18,10 +23,13 @@
 #   2) 文件      keystore\signing.txt —— 第一行 store 口令，第二行 key 口令
 #
 # 产物: release\douyinspark.apk / release\douyinpro.apk
-#       另写同名 .build.json，记录 commit + sha256，发版时用来确认包与源码同源
+#       另写同名 .build.json，记录 commit + 版本 + 源码指纹 + sha256，发版时用来确认包与当前源码一致
 param(
     [switch]$Arm64Only,
     [switch]$SkipCheck,
+    [switch]$CompileOnly,
+    [switch]$TestOnly,
+    [switch]$NoDaemon,
     [ValidateSet("lite","full")]
     [string]$Flavor = "lite"
 )
@@ -35,6 +43,41 @@ if (Test-Path $localEnv) { . $localEnv }
 
 if (-not $env:JAVA_HOME)    { throw "缺少 JAVA_HOME：设置环境变量，或在 keystore\local.env.ps1 里定义" }
 if (-not $env:ANDROID_HOME) { throw "缺少 ANDROID_HOME：设置环境变量，或在 keystore\local.env.ps1 里定义" }
+
+# 仅编译检查：只验证编译，不需要签名口令，不跑手册同步/版本校验，不产出安装包或构建记录
+if ($CompileOnly) {
+    $flavorCap = $Flavor.Substring(0,1).ToUpper() + $Flavor.Substring(1)
+    $compileTask = ":app:compile${flavorCap}ReleaseKotlin"
+    Write-Host "[编译检查] ${compileTask}（不打包、不写 release\）..." -ForegroundColor Cyan
+    $compileArgs = @($compileTask, "--console=plain")
+    if ($NoDaemon) { $compileArgs += "--no-daemon" }
+    Push-Location "$root\android"
+    & .\gradlew.bat @compileArgs
+    $compileCode = $LASTEXITCODE
+    Pop-Location
+    if ($compileCode -ne 0) { throw "编译检查失败" }
+    Write-Host "`n编译检查通过（未生成安装包）" -ForegroundColor Green
+    exit 0
+}
+
+if ($TestOnly) {
+    $testTasks =
+        if ($Flavor -eq "full") {
+            @(":core-spark:test", ":core-tools:test")
+        } else {
+            @(":core-spark:test")
+        }
+    Write-Host "[单元测试] $($testTasks -join ' ')（不打包、不写 release\）..." -ForegroundColor Cyan
+    $testArgs = @($testTasks + @("--console=plain"))
+    if ($NoDaemon) { $testArgs += "--no-daemon" }
+    Push-Location "$root\android"
+    & .\gradlew.bat @testArgs
+    $testCode = $LASTEXITCODE
+    Pop-Location
+    if ($testCode -ne 0) { throw "单元测试失败" }
+    Write-Host "`n单元测试通过（未生成安装包）" -ForegroundColor Green
+    exit 0
+}
 
 $btVersion = if ($env:SPARK_BUILD_TOOLS) { $env:SPARK_BUILD_TOOLS } else { "36.0.0" }
 $bt    = Join-Path $env:ANDROID_HOME "build-tools\$btVersion"
@@ -80,11 +123,13 @@ if ($Flavor -eq "full") {
 }
 
 Write-Host "[1/4] 编译 (assemble${Flavor}Release)..." -ForegroundColor Cyan
-$gradleArgs = @(":app:assemble${Flavor}Release", "--console=plain", "--no-daemon")
+$gradleArgs = @(":app:assemble${Flavor}Release", "--console=plain")
+if ($NoDaemon) { $gradleArgs += "--no-daemon" }
 Push-Location "$root\android"
 & .\gradlew.bat @gradleArgs
-if ($LASTEXITCODE -ne 0) { Pop-Location; throw "编译失败" }
+$gradleCode = $LASTEXITCODE
 Pop-Location
+if ($gradleCode -ne 0) { throw "编译失败" }
 
 $outDir = "$root\android\app\build\outputs\apk\$Flavor\release"
 
@@ -106,12 +151,28 @@ Write-Host "[4/4] 校验 ..." -ForegroundColor Cyan
 & "$bt\apksigner.bat" verify --print-certs $signed | Select-Object -First 3
 Get-Item $signed | Select-Object Name, Length
 
-# 构建记录：发版时 verify.py --stage release 用它确认包与当前 HEAD 同源
+# 构建记录：发版时 verify.py --stage release 用它确认包与当前版本/源码一致
+$fingerprint = Join-Path $root "tools\source_fingerprint.py"
+if (-not (Test-Path $fingerprint)) { throw "缺少源码指纹脚本：$fingerprint" }
+$sourceHash = (& python $fingerprint --flavor $Flavor | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $sourceHash -notmatch '^[0-9a-f]{64}$') {
+    throw "源码指纹计算失败（tools\source_fingerprint.py）"
+}
+$gradleFile = Join-Path $root "android\app\build.gradle.kts"
+$gradleText = Get-Content -LiteralPath $gradleFile -Raw
+$codeMatch = [regex]::Match($gradleText, 'sparkCode\s*=\s*(\d+)')
+$nameMatch = [regex]::Match($gradleText, 'sparkName\s*=\s*"([^"]+)"')
+if (-not $codeMatch.Success -or -not $nameMatch.Success) {
+    throw "无法从 android\app\build.gradle.kts 读取 sparkCode / sparkName"
+}
 $meta = [ordered]@{
-    commit  = (git -C $root rev-parse HEAD).Trim()
-    flavor  = $Flavor
-    builtAt = (Get-Date).ToString("o")
-    sha256  = (Get-FileHash $signed -Algorithm SHA256).Hash.ToLower()
+    commit      = (git -C $root rev-parse HEAD).Trim()
+    flavor      = $Flavor
+    versionCode = [int]$codeMatch.Groups[1].Value
+    versionName = $nameMatch.Groups[1].Value
+    sourceHash  = $sourceHash
+    builtAt     = (Get-Date).ToString("o")
+    sha256      = (Get-FileHash $signed -Algorithm SHA256).Hash.ToLower()
 }
 $json = $meta | ConvertTo-Json
 [System.IO.File]::WriteAllText("$signed.build.json", $json, (New-Object System.Text.UTF8Encoding($false)))

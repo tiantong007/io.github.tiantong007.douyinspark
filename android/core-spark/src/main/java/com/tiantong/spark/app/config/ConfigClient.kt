@@ -25,6 +25,11 @@ object ConfigClient {
             putString(ConfigContract.KEY_JSON, ConfigCodec.encode(config))
         }
 
+    fun petUpdate(context: Context, patch: org.json.JSONObject): Boolean =
+        ok(context, ConfigContract.METHOD_PET_UPDATE) {
+            putString(ConfigContract.KEY_JSON, patch.toString())
+        }
+
     fun markSent(context: Context, conversationId: String, day: String): Boolean =
         ok(context, ConfigContract.METHOD_MARK_SENT, conversationId) {
             putString(ConfigContract.KEY_DAY, day)

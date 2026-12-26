@@ -18,11 +18,11 @@ import com.tiantong.spark.app.config.model.SandboxVar
 import com.tiantong.spark.app.script.TemplateVarPrelude
 import com.tiantong.spark.core.DouToastHelper
 
-internal fun sendNowAndNotify(
+fun sendNowAndNotify(
     context: Context,
     targets: List<String>,
     toast: Boolean = false,
-) {
+): String {
     wakeModule(context)
     val summary = runRenew(context, respectEnabled = false, only = targets.toSet(), ignoreSentToday = true)
 
@@ -48,6 +48,7 @@ internal fun sendNowAndNotify(
             Intent(ConfigContract.ACTION_SEND_DONE).putExtra(ConfigContract.EXTRA_SUMMARY, line),
         )
     }.onFailure { ModLog.e("发送结果广播失败", it) }
+    return line
 }
 
 fun manualSendInPlace(context: Context) {

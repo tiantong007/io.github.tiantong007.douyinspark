@@ -3,15 +3,17 @@ package com.tiantong.spark.app.config
 import android.content.Context
 import com.tiantong.spark.core.ModLog
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicReference
 
 object ConfigStore {
     private const val FILE_NAME = "spark_config.json"
-    private const val ABSENT = -1L
+    private const val LOCK_NAME = "$FILE_NAME.lock"
 
-    private data class Cached(val config: SparkConfig, val modifiedAt: Long, val size: Long)
-
-    private val cache = AtomicReference<Cached?>(null)
+    private val cache = AtomicReference<SparkConfig?>(null)
 
     @Volatile
     private var corrupt = false
@@ -21,63 +23,93 @@ object ConfigStore {
         private set
 
     @Synchronized
-    fun load(context: Context): SparkConfig {
-        val file = configFile(context)
-        val present = file.exists()
-        val modifiedAt = if (present) file.lastModified() else ABSENT
-        val size = if (present) file.length() else ABSENT
-
-        cache.get()?.let { c ->
-            if (!corrupt && c.modifiedAt == modifiedAt && c.size == size) return c.config
+    fun load(context: Context): SparkConfig =
+        withFileLock(context) {
+            loadUnlocked(context)
         }
 
-        if (!present) {
+    @Synchronized
+    fun save(context: Context, config: SparkConfig) {
+        withFileLock(context) {
+            saveUnlocked(context, config)
+        }
+    }
+
+    @Synchronized
+    fun update(context: Context, block: (SparkConfig) -> SparkConfig): SparkConfig =
+        withFileLock(context) {
+            val base = loadUnlocked(context)
+            if (corrupt) {
+                throw IllegalStateException(
+                    "配置文件损坏，已备份到 " + (brokenBackupPath ?: "spark_config.json.broken-*") +
+                        "，为避免覆盖数据本次不保存",
+                )
+            }
+            block(base).also { saveUnlocked(context, it) }
+        }
+
+    private fun loadUnlocked(context: Context): SparkConfig {
+        val file = configFile(context)
+        if (!file.exists()) {
             corrupt = false
-            return SparkConfig().also { cache.set(Cached(it, modifiedAt, size)) }
+            brokenBackupPath = null
+            return SparkConfig().also { cache.set(it) }
         }
 
         val parsed = readFile(file)
         if (parsed != null) {
             corrupt = false
             brokenBackupPath = null
-            cache.set(Cached(parsed, modifiedAt, size))
+            cache.set(parsed)
             return parsed
         }
 
         corrupt = true
         backUpBroken(context, file)
-        return cache.get()?.config ?: SparkConfig()
+        return cache.get() ?: SparkConfig()
     }
 
-    @Synchronized
-    fun save(context: Context, config: SparkConfig) {
+    private fun saveUnlocked(context: Context, config: SparkConfig) {
         val file = configFile(context)
         val temp = File(context.filesDir, "$FILE_NAME.tmp")
-        temp.writeText(ConfigCodec.encode(config), Charsets.UTF_8)
-
-        if (!temp.renameTo(file)) {
-            runCatching {
-                if (file.exists()) file.delete()
-                if (temp.renameTo(file)) return@runCatching
-                file.writeText(temp.readText(Charsets.UTF_8), Charsets.UTF_8)
-            }.onFailure { throw it }
-            temp.delete()
+        try {
+            FileOutputStream(temp).use { output ->
+                output.write(ConfigCodec.encode(config).toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            try {
+                Files.move(
+                    temp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    temp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
         }
 
         corrupt = false
-        cache.set(Cached(config, file.lastModified(), file.length()))
+        brokenBackupPath = null
+        cache.set(config)
     }
 
-    @Synchronized
-    fun update(context: Context, block: (SparkConfig) -> SparkConfig): SparkConfig {
-        val base = load(context)
-        if (corrupt) {
-            throw IllegalStateException(
-                "配置文件损坏，已备份到 " + (brokenBackupPath ?: "spark_config.json.broken-*") +
-                    "，为避免覆盖数据本次不保存",
-            )
+    private inline fun <T> withFileLock(context: Context, block: () -> T): T {
+        val lock = File(context.filesDir, LOCK_NAME)
+        return FileOutputStream(lock, true).use { output ->
+            val fileLock = output.channel.lock()
+            try {
+                block()
+            } finally {
+                fileLock.release()
+            }
         }
-        return block(base).also { save(context, it) }
     }
 
     private fun configFile(context: Context) = File(context.filesDir, FILE_NAME)

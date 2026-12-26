@@ -1,13 +1,16 @@
 # 构建与验证纪律
 
-## 编译：只走 build.ps1
+## 编译与检查：只走 build.ps1
 
 ```powershell
-./build.ps1 -Flavor lite     # → release/douyinspark.apk
-./build.ps1 -Flavor full     # → release/douyinpro.apk
+./build.ps1 -Flavor lite                 # 出包 → release/douyinspark.apk
+./build.ps1 -Flavor full                 # 出包 → release/douyinpro.apk
+./build.ps1 -Flavor full -CompileOnly    # 只做编译检查：不打包、不写 release\、不生成 .build.json
 ```
 
-`build.ps1` 会读 `keystore/local.env.ps1` 设置 `JAVA_HOME=D:\czj\xxrj\jdk21`，再调 gradlew。
+`build.ps1` 会读 `keystore/local.env.ps1` 设置 `JAVA_HOME=D:\czj\xxrj\jdk21`，再调 gradlew。默认复用常驻 Gradle 守护进程，省去每次冷启动；排障时加 `-NoDaemon` 恢复旧的一次性进程。
+
+`-CompileOnly` 只跑到编译任务，不检查签名口令、不同步手册、不跑版本校验，不能替代出包或真机验证。
 
 **不要直接跑 `./gradlew.bat`**。机器默认 JDK 不是 21，会报：
 
@@ -16,18 +19,14 @@
 > Task :core-spark:compileReleaseJavaWithJavac FAILED
 ```
 
-这不是代码错误，是环境没设。确实需要单独编译时，显式带上：
-
-```bash
-JAVA_HOME="D:/czj/xxrj/jdk21" PATH="D:/czj/xxrj/jdk21/bin:$PATH" ./gradlew.bat :app:compileFullReleaseKotlin --console=plain --no-daemon
-```
+这不是代码错误，是环境没设。确实需要单独编译时用上面的 `-CompileOnly`，不要手工拼环境。
 
 ## 版本号
 
 - 三段语义：`PATCH`（第三位）只装修复；`MINOR`（第二位）装新功能，归零 PATCH；`MAJOR`（第一位）装不兼容的大改，归零后两位。跨级时低位一律归零。
 - `versionCode = MAJOR*100000 + MINOR*1000 + PATCH`，`versionName = "vMAJOR.MINOR.PATCH"`。
-- **一直涨 PATCH**：同一功能的多轮调试只占一个 PATCH——调试期不构建，代码定稿、要真机验证时才构建并涨一次号。
-- **一次构建 = 一个新号**：构建前先涨 `android/app/build.gradle.kts` 的 `sparkCode` / `sparkName`；已装机留存过的号绝不重发。
+- **一直涨 PATCH**：同一功能的多轮调试只占一个 PATCH；源码不变时复用已有构建，不因提交动作重打。
+- **同一源码可复用构建**：只要 APK 的版本、源码指纹、SHA-256 都与当前源码一致，提交前后都可直接发布；对外发布的新源码必须升版本，已发布过的版本号不得复用。
 - **PATCH 到 900 升 MINOR**：`PATCH` 只有三位，最大 999；涨到 900 时统一升 `MINOR`、`PATCH` 归零，避免撞墙。
 - 改版本要同步四处锚点：`README.md`、`android/core-spark/src/main/assets/docs/manual.md`、`docs/ui/index.html`、`docs/ui/index-b.html`。`tools/verify.py` 会查。
 
@@ -41,14 +40,14 @@ JAVA_HOME="D:/czj/xxrj/jdk21" PATH="D:/czj/xxrj/jdk21/bin:$PATH" ./gradlew.bat :
 2. 验证失败、改完代码再验（号再涨 1）；
 3. 要发布。
 
-不许构建：探针阶段、只改日志、只想看效果、仅做编译检查（编译检查用 `./gradlew.bat :app:compileFullReleaseKotlin`，不打包）。
+不许出包构建：探针阶段、只改日志、只想看效果、仅做编译检查。编译检查用 `./build.ps1 -Flavor full -CompileOnly`，只编译，不打包、不写 `release\`。
 
 ## lite / full 何时构建
 
 - `lite` = 仅 `:core-spark`（续火花）；`full` = `:core-spark` + `:core-tools`（MCP 工具层）。
 - 日常研究工具阶段**只构建 full**，lite 不动。
-- 判断 lite 该不该重建：`python tools/need_lite.py`（读 `release/douyinspark.apk.build.json` 的 commit，比对 `git log <commit>..HEAD -- android/core-spark/src/main`）。`build.ps1 -Flavor full` 会自动跑一次并提示。
-- **发布前必须重建 lite**（xposed 镜像仓只收 lite）。
+- 判断 lite 该不该重建：`python tools/need_lite.py`（优先比对 `release/douyinspark.apk.build.json` 的 `sourceHash`；旧记录无指纹时才回退 commit 判断）。`build.ps1 -Flavor full` 会自动跑一次并提示。
+- **发布前确认 lite 对应当前源码**（xposed 镜像仓只收 lite）：版本和源码指纹一致就无需重打，不一致才重建。
 
 ## 装机生效（真机验证前必做）
 
@@ -72,13 +71,13 @@ python tools/verify.py --stage precommit
 ## 发布前
 
 ```bash
-python tools/verify.py --stage release     # 含构建产物与 build.json 的 commit 校验
+python tools/verify.py --stage release     # 校验 APK 版本、源码指纹、包哈希与 build.json
 git push origin main                        # 先把主干推上去，否则 tag 指向的提交不在 main 上
 git tag {code}-{name} && git push origin {tag}
 python tools/publish.py publish --notes .tmp/release-notes.md
 ```
 
-`build.json` 记录构建时的 HEAD，所以**先提交、再构建、再打 tag**。顺序反了 verify 会报「构建自 xxx，不是当前 HEAD」。
+`build.json` 记录 commit、版本、源码指纹和 SHA-256；commit 只作溯源，发布校验要求 APK 的版本与当前版本一致、源码指纹与当前源码一致、文件哈希一致。构建与提交先后均可，只要构建对应最新源码就无需重打。
 
 只推 tag 不推 main 会让默认分支停在旧提交——别人 clone main 看到的是旧代码，只有翻到 tag 才是新版。`publish.py` 会校验 tag 的提交已在 `origin/main` 上，缺这步直接报错。
 

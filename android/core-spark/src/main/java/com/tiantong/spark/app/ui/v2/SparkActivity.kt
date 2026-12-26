@@ -31,6 +31,7 @@ import com.tiantong.spark.app.ui.v2.comp.shape
 import com.tiantong.spark.app.ui.v2.comp.text
 import com.tiantong.spark.app.ui.v2.comp.tip
 import com.tiantong.spark.app.ui.v2.nav.Page
+import com.tiantong.spark.app.ui.v2.nav.PageFactoryRegistry
 import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.screen.DocsScreen
@@ -41,7 +42,6 @@ import com.tiantong.spark.app.ui.v2.screen.ToolsScreen
 import com.tiantong.spark.app.ui.v2.screen.DebugScreen
 import com.tiantong.spark.app.ui.v2.screen.RelationScreen
 import com.tiantong.spark.app.ui.v2.screen.MediaScreen
-import com.tiantong.spark.app.ui.v2.screen.PetScreen
 import com.tiantong.spark.app.media.MediaRecordStore
 import com.tiantong.spark.app.relation.RelationDiffEngine
 import com.tiantong.spark.app.relation.RelationSnapshotStore
@@ -446,7 +446,7 @@ class SparkActivity : Activity(), Shell {
         Page.HOME -> HomeScreen(this)
         Page.TEMPLATES -> TemplatesScreen(this)
         Page.SETTINGS -> SettingsScreen(this)
-        Page.PET -> PetScreen(this)
+        Page.PET -> PageFactoryRegistry.create(Page.PET, this) ?: error("页面未注册：${page.name}")
         Page.TOOLS -> ToolsScreen(this)
         Page.DEBUG -> DebugScreen(this)
         Page.RELATION -> RelationScreen(this)

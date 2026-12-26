@@ -15,6 +15,7 @@ import com.tiantong.spark.app.relation.RelationSourceRegistry
 import com.tiantong.spark.tools.features.account.bridge.RelationSourceImpl
 import com.tiantong.spark.tools.features.devtool.bridge.ObjectHandles
 import com.tiantong.spark.tools.features.devtool.bridge.WatchBridge
+import com.tiantong.spark.tools.features.pet.PetAutomation
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -82,12 +83,15 @@ object ToolsEntry {
         hostClassLoader = cl
         HostRuntime.classLoader = cl
         startMcpServer(m, context)
+        runCatching { PetAutomation.onHotReloaded(m, context) }
+            .onFailure { ModLog.e("工具层：精灵自动化热重载失败", it) }
     }
 
     fun stop() {
         runCatching { McpServerHost.stop() }
         runCatching { WatchBridge.stop() }
         runCatching { ObjectHandles.clear() }
+        runCatching { PetAutomation.stop() }
         runCatching { executor.shutdownNow() }
         runCatching { executor.awaitTermination(3, TimeUnit.SECONDS) }
     }
@@ -100,7 +104,15 @@ object ToolsEntry {
         m.hook(attach).intercept { chain ->
             if (attached.compareAndSet(false, true)) {
                 val raw = chain.getArg(0) as Context
-                runCatching { startMcpServer(m, raw.applicationContext ?: raw) }
+                val ctx = raw.applicationContext ?: raw
+                appContext = ctx
+                HostRuntime.context = ctx
+                HostRuntime.versionCode = hostVersionCode(ctx)
+                if (HostRuntime.processName == ctx.packageName) {
+                    runCatching { PetAutomation.install(m, ctx) }
+                        .onFailure { ModLog.e("工具层：精灵自动化安装失败", it) }
+                }
+                runCatching { startMcpServer(m, ctx) }
                     .onFailure {
                         ModLog.e("工具层：MCP 启动失败，允许下次 attach 重试", it)
                         attached.set(false)
@@ -144,7 +156,15 @@ object ToolsEntry {
                 captureMedia(context, cfg)
             }
         }.onFailure { ModLog.w("工具层：前台补采失败", it) }
+        runCatching { PetAutomation.onHostResumed(context) }
+            .onFailure { ModLog.w("工具层：精灵自动化前台检查失败", it) }
     }
+
+    private fun hostVersionCode(context: Context): Long =
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        }.getOrDefault(0L)
 
     @Suppress("DEPRECATION")
     private fun startMcpServer(m: XposedModule, appContext: Context) {

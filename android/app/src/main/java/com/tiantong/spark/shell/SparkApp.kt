@@ -9,6 +9,7 @@ class SparkApp : Application() {
     override fun onCreate() {
         super.onCreate()
         ConfigContract.install(packageName)
+        FlavorBridge.installUi()
         ConfigClient.touchHost(this, System.currentTimeMillis())
     }
 }

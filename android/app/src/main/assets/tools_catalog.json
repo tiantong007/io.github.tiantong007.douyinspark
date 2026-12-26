@@ -1,5 +1,5 @@
 {
-  "count": 81,
+  "count": 105,
   "groups": [
     {
       "key": "im",
@@ -240,9 +240,129 @@
       ]
     },
     {
+      "key": "pet",
+      "label": "精灵",
+      "tools": [
+        {
+          "name": "petAuto",
+          "desc": "读取或修改精灵自动任务开关：petAutoFeed（每日自动喂养，只喂免费食物）/petAutoTask（每日任务同步）/ petAutoClaimCloseness（每日亲密度领取）。不传参数只读；传任一字段即按字段更新（原子 patch）"
+        },
+        {
+          "name": "petCloseness",
+          "desc": "立即执行一次精灵亲密度互动与领取（behavior 102 互动 + is_claimable 领取）"
+        },
+        {
+          "name": "petFeed",
+          "desc": "立即执行一次精灵喂养：使用 feed/get 里 price=0 且非多闪专属的免费食物（优先辣条 88204），以 GetBatchFeedInfo 的可喂养列表调用 BatchFeed；price>0 或今日无可喂养精灵会跳过，不消耗火星"
+        },
+        {
+          "name": "petRefresh",
+          "desc": "立即在宿主进程执行精灵刷新（get_list_by_uid 全局精灵列表 / feed/get 免费食物 + 火星余额 + 亲密度/等级），返回刷新后的 state 与 lastResult。等价于模块精灵页点「刷新」"
+        },
+        {
+          "name": "petState",
+          "desc": "读取精灵缓存状态：state（pets/food/closeness/sparkBalance/selectedConversationShortId 等；pets.name 优先备注名，无备注回退昵称）与 lastResult。只读配置，不发请求"
+        },
+        {
+          "name": "petTask",
+          "desc": "立即同步精灵任务列表（触发宿主成就刷新，事件回写 tasks 到 state）。需要先有 selectedConversationFullId，没有就先执行 petRefresh"
+        }
+      ]
+    },
+    {
+      "key": "spark",
+      "label": "续火花",
+      "tools": [
+        {
+          "name": "sparkAutoRun",
+          "desc": "立即触发一轮自动续火花（后台线程执行，结果写入 hostNote）。不等同于手动发送，会遵守 enabled/固定发/固定不发规则"
+        },
+        {
+          "name": "sparkPin",
+          "desc": "设置会话的固定归属：conversationId + action（renew=固定发 / skip=固定不发 / none=清除固定）"
+        },
+        {
+          "name": "sparkRefresh",
+          "desc": "立即刷新会话快照（火花状态、petElf、头像同步）。同步执行并返回结果"
+        },
+        {
+          "name": "sparkSend",
+          "desc": "对指定会话立即手动发送续火花消息（targets 为 conversationId 数组，必填且不能为空）。会真实发送消息，返回发送结果摘要"
+        },
+        {
+          "name": "sparkSettings",
+          "desc": "读取续火花相关设置（开关、唤醒时间、窗口、重试、运行模式、精灵自动开关、renewRules）"
+        },
+        {
+          "name": "sparkSettingsUpdate",
+          "desc": "更新续火花设置（仅允许白名单字段：enabled/alarmHour/alarmMinute/checkAtAlarmOnly/checkWindowMinutes/launchMode/afterRunAction/muteDuringRun/retry*/renewRules/mcpEnabled/petAutoFeed/petAutoTask/petAutoClaimCloseness）"
+        },
+        {
+          "name": "sparkState",
+          "desc": "读取续火花状态看板：统计（总数/有火花/待续/精灵/今日已发/固定发/固定不发）、闹钟设置、最近自动轮次与每个会话摘要（含 petElf/needsRenewal/sentToday）。只读"
+        },
+        {
+          "name": "sparkTemplateDelete",
+          "desc": "删除续火花模板：kind=group|conversation，id=模板 id（会话模板为 conversationId）"
+        },
+        {
+          "name": "sparkTemplateSave",
+          "desc": "新增或更新续火花模板（按 id 覆盖，缺 id 自动生成）。group：{id?,name,body,variables?,updatedAt?}；conversation：{conversationId,inheritFrom?,body,parentHashAtSync?,autoSync?,updatedAt?,variables?}"
+        },
+        {
+          "name": "sparkTemplates",
+          "desc": "读取续火花模板：groups（分组模板）与 conversations（会话模板）"
+        }
+      ]
+    },
+    {
+      "key": "config",
+      "label": "配置",
+      "tools": [
+        {
+          "name": "configRead",
+          "desc": "读取模块配置（与模块 UI 同一份 config）。section 可选：只返回该顶层字段（如 snapshots / groups / conversations / petStateJson 等）。默认返回完整配置 JSON"
+        },
+        {
+          "name": "configUpdate",
+          "desc": "按顶层字段合并更新配置：patch 为 JSON 对象，只覆盖 patch 里出现的字段（未出现的保持不变）。例：{\\\"alarmHour\\\":0,\\\"alarmMinute\\\":0,\\\"checkAtAlarmOnly\\\":true}。会真实写入配置，请谨慎"
+        }
+      ]
+    },
+    {
+      "key": "data",
+      "label": "数据",
+      "tools": [
+        {
+          "name": "hostLog",
+          "desc": "读取宿主侧运行日志：hostNote（最近操作轨迹）、wakeLog、hostAliveAt、最近自动轮次时间"
+        },
+        {
+          "name": "mediaCapture",
+          "desc": "采集当前抖音正在播放/可见的作品，写入媒体明细（等价于模块的「采集当前作品」）"
+        },
+        {
+          "name": "mediaRecords",
+          "desc": "读取媒体明细记录（采集过的作品快照）"
+        },
+        {
+          "name": "relationSnapshot",
+          "desc": "关系变化数据：collect=true 时先采集（force=true 强制重采），然后返回已存储的关系快照 JSON"
+        },
+        {
+          "name": "snapshots",
+          "desc": "读取会话快照（火花/精灵/头像信息）。filter 可选：petElf / hasSpark / needsRenewal / group / noSpark。compact 默认 true（省略 avatar/raw 字段），传 compact=false 返回完整快照"
+        }
+      ]
+    },
+    {
       "key": "system",
       "label": "系统",
       "tools": [
+        {
+          "name": "diagnostics",
+          "desc": "一站式自检：宿主/模块版本、配置与快照健康度（快照数/精灵数/空头像/缺名/待续）、精灵状态摘要（pets/tasks/选中会话/火星余额/最近结果）、宿主日志长度、已注册工具数。只读"
+        },
         {
           "name": "getCurrentTime",
           "desc": "获取抖音设备上的当前时间（本地时区）。format（可选）：iso=yyyy-MM-dd HH:mm:ss（默认）、ms=毫秒时间戳、s=秒时间戳，或任意 SimpleDateFormat 模式（如 yyyy-MM-dd、HH:mm:ss）。抖音数据库的时间字段大多是毫秒时间戳（13 位数字）；个别字段（如火花 ext）是秒（10 位）。换算时先看位数判断单位"

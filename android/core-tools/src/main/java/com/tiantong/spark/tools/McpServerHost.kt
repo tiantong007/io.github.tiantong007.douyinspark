@@ -7,6 +7,8 @@ import com.tiantong.spark.tools.core.addDouMcpTool
 import com.tiantong.spark.tools.features.account.tool.registerAccountTools
 import com.tiantong.spark.tools.features.comment.tool.registerCommentPublishTools
 import com.tiantong.spark.tools.features.comment.tool.registerCommentTools
+import com.tiantong.spark.tools.features.config.tool.registerConfigTools
+import com.tiantong.spark.tools.features.data.tool.registerDataTools
 import com.tiantong.spark.tools.features.database.tool.registerDatabaseTools
 import com.tiantong.spark.tools.features.devtool.tool.registerDevtoolRuntimeTools
 import com.tiantong.spark.tools.features.devtool.tool.registerDevtoolSearchTools
@@ -14,8 +16,10 @@ import com.tiantong.spark.tools.features.devtool.tool.registerDevtoolWatchTools
 import com.tiantong.spark.tools.features.im.tool.registerImTools
 import com.tiantong.spark.tools.features.interact.tool.registerInteractTools
 import com.tiantong.spark.tools.features.notice.tool.registerNoticeTools
+import com.tiantong.spark.tools.features.pet.tool.registerPetTools
 import com.tiantong.spark.tools.features.publish.tool.registerPublishTools
 import com.tiantong.spark.tools.features.search.tool.registerSearchTools
+import com.tiantong.spark.tools.features.spark.tool.registerSparkTools
 import com.tiantong.spark.tools.features.system.tool.registerSystemTools
 import com.tiantong.spark.tools.features.video.tool.registerVideoTools
 import io.ktor.http.ContentType
@@ -386,6 +390,10 @@ object McpServerHost {
                 "notice" to { registerNoticeTools() },
                 "system" to { registerSystemTools() },
                 "database" to { registerDatabaseTools() },
+                "pet" to { registerPetTools() },
+                "config" to { registerConfigTools() },
+                "spark" to { registerSparkTools() },
+                "data" to { registerDataTools() },
             )
 
         registrations += "devtool_search" to { registerDevtoolSearchTools() }

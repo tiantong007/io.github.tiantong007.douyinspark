@@ -51,6 +51,16 @@ object ConfigCodec {
     private const val KEY_MEDIA_CAPTURE_REQUEST = "mediaCaptureRequested"
     private const val KEY_LAST_AUTO_DAY = "lastAutoDay"
     private const val KEY_LAST_AUTO_RUN_AT = "lastAutoRunAt"
+    private const val KEY_PET_AUTO_FEED = "petAutoFeed"
+    private const val KEY_PET_AUTO_TASK = "petAutoTask"
+    private const val KEY_PET_AUTO_CLAIM_CLOSENESS = "petAutoClaimCloseness"
+    private const val KEY_PET_REFRESH_REQUESTED = "petRefreshRequested"
+    private const val KEY_PET_FEED_REQUESTED = "petFeedRequested"
+    private const val KEY_PET_CLOSENESS_REQUESTED = "petClosenessRequested"
+    private const val KEY_PET_STATE_JSON = "petStateJson"
+    private const val KEY_PET_LAST_AUTO_FEED_DAY = "petLastAutoFeedDay"
+    private const val KEY_PET_LAST_AUTO_TASK_AT = "petLastAutoTaskAt"
+    private const val KEY_PET_LAST_RESULT = "petLastResult"
     private const val KEY_MACROS = "macros"
     private const val KEY_FUNCTIONS = "functions"
         private const val KEY_SANDBOX = "sandbox"
@@ -224,6 +234,16 @@ object ConfigCodec {
             .put(KEY_MEDIA_CAPTURE_REQUEST, config.mediaCaptureRequested)
             .put(KEY_LAST_AUTO_DAY, config.lastAutoDay)
             .put(KEY_LAST_AUTO_RUN_AT, config.lastAutoRunAt)
+            .put(KEY_PET_AUTO_FEED, config.petAutoFeed)
+            .put(KEY_PET_AUTO_TASK, config.petAutoTask)
+            .put(KEY_PET_AUTO_CLAIM_CLOSENESS, config.petAutoClaimCloseness)
+            .put(KEY_PET_REFRESH_REQUESTED, config.petRefreshRequested)
+            .put(KEY_PET_FEED_REQUESTED, config.petFeedRequested)
+            .put(KEY_PET_CLOSENESS_REQUESTED, config.petClosenessRequested)
+            .put(KEY_PET_STATE_JSON, config.petStateJson)
+            .put(KEY_PET_LAST_AUTO_FEED_DAY, config.petLastAutoFeedDay)
+            .put(KEY_PET_LAST_AUTO_TASK_AT, config.petLastAutoTaskAt)
+            .put(KEY_PET_LAST_RESULT, config.petLastResult)
             .toString()
     }
 
@@ -291,6 +311,16 @@ object ConfigCodec {
             mediaCaptureRequested = root.optBoolean(KEY_MEDIA_CAPTURE_REQUEST, false),
             lastAutoDay = root.optString(KEY_LAST_AUTO_DAY, ""),
             lastAutoRunAt = root.optLong(KEY_LAST_AUTO_RUN_AT, 0L),
+            petAutoFeed = root.optBoolean(KEY_PET_AUTO_FEED, false),
+            petAutoTask = root.optBoolean(KEY_PET_AUTO_TASK, false),
+            petAutoClaimCloseness = root.optBoolean(KEY_PET_AUTO_CLAIM_CLOSENESS, false),
+            petRefreshRequested = root.optBoolean(KEY_PET_REFRESH_REQUESTED, false),
+            petFeedRequested = root.optBoolean(KEY_PET_FEED_REQUESTED, false),
+            petClosenessRequested = root.optBoolean(KEY_PET_CLOSENESS_REQUESTED, false),
+            petStateJson = root.optString(KEY_PET_STATE_JSON, ""),
+            petLastAutoFeedDay = root.optString(KEY_PET_LAST_AUTO_FEED_DAY, ""),
+            petLastAutoTaskAt = root.optLong(KEY_PET_LAST_AUTO_TASK_AT, 0L),
+            petLastResult = root.optString(KEY_PET_LAST_RESULT, ""),
         )
     }
 
