@@ -37,7 +37,7 @@ internal fun SettingsScreen.addRenewCard(root: LinearLayout) {
                 addView(
                     ctx.toggleRow("定时唤醒", "开启后到点自动打开抖音，锁屏也能发", alarmOn, emoji = "⏰", enabled = autoOn) { on ->
                         if (on) {
-                            val h = if (config.alarmHour < 0) 8 else config.alarmHour
+                            val h = if (config.alarmHour < 0) 0 else config.alarmHour
                             val m = if (config.alarmHour < 0) 0 else config.alarmMinute
                             shell.state.update { it.copy(alarmHour = h, alarmMinute = m, alarmAsked = true) }
                             DailyAlarm.schedule(ctx, h, m)

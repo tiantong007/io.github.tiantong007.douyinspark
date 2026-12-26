@@ -16,7 +16,7 @@ internal fun SettingsScreen.formatClock(hour: Int, minute: Int): String =
 
 internal fun SettingsScreen.pickTime() {
         val config = shell.state.config
-        val hour = if (config.alarmHour < 0) 8 else config.alarmHour
+        val hour = if (config.alarmHour < 0) 0 else config.alarmHour
         val minute = if (config.alarmHour < 0) 0 else config.alarmMinute
         runCatching {
             TimePickerDialog(
