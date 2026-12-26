@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -160,18 +161,7 @@ object ImBridge {
 
         private fun fillName(conv: Any, json: JSONObject) {
             val core = Reflect.getter(conv, "getCoreInfo") ?: return
-            val coreName = (Reflect.getter(core, "getName") as? String)?.takeIf { it.isNotEmpty() }
-            if (coreName != null) {
-                json.put("name", coreName)
-            } else if (json.optBoolean("isGroup")) {
-                val ext = Reflect.getter(core, "getExt") as? Map<*, *>
-                val fallbackName =
-                    ext?.let { map ->
-                        listOf("a:s_group_name", "group_name", "name")
-                            .firstNotNullOfOrNull { key -> map[key]?.toString()?.takeIf { it.isNotBlank() } }
-                    }
-                if (fallbackName != null) json.put("name", fallbackName)
-            }
+            (Reflect.getter(core, "getName") as? String)?.takeIf { it.isNotEmpty() }?.let { json.put("name", it) }
             if (!json.has("peerAvatar")) {
                 (Reflect.getter(core, "getIcon") as? String)?.let { json.put("peerAvatar", it) }
             }
@@ -266,13 +256,12 @@ private object UserProfiles {
     private const val REPO = "com.ss.android.ugc.aweme.im.sdk.core.IMUserRepository"
     private const val IM_USER = "com.ss.android.ugc.aweme.im.service.model.IMUser"
     private const val FUNCTION1 = "kotlin.jvm.functions.Function1"
-    private const val UID_FIELD = "LIZ"
-    private const val SCENE = "CACHE_DB_NET"
     private const val CALLBACK_TIMEOUT_SEC = 3L
     private const val LOOKUP_TIMEOUT_MS = 6_000L
     private const val CACHE_CAP = 128
 
     private var chainMissLogged = false
+    private var strategyLogged = false
     private val AVATAR_GETTERS =
         arrayOf("getDisplayAvatar", "getAvatarThumb", "getAvatar", "getAvatarPreview", "getLocalAvatar")
 
@@ -297,7 +286,6 @@ private object UserProfiles {
     private class Chain(
         val repositories: List<Any>,
         val fetchers: List<Method>,
-        val directFetchers: List<Method>,
         val requestType: Class<*>,
         val builderType: Class<*>?,
         val uidFields: List<Field>,
@@ -352,19 +340,18 @@ private object UserProfiles {
                 }
                 return null
             }
-        queryDirect(link, uid)?.let { found ->
-            cache[uid] = found
-            return found
-        }
-        buildRequestViaBuilder(link, uid)?.let { builtReq ->
-            queryWithRequest(link, uid, builtReq)?.let { found ->
+        ImUserRequestFactory.buildWithBuilder(link.requestType, link.builderType, uid)?.let { request ->
+            queryWithRequest(link, uid, request)?.let { found ->
+                logStrategy("Builder")
                 cache[uid] = found
                 return found
             }
         }
         for (field in link.uidFields) {
-            val found = queryOnce(link, uid, field)
+            val request = ImUserRequestFactory.buildLegacy(link.requestType, field, link.sceneField, uid) ?: continue
+            val found = queryWithRequest(link, uid, request)
             if (found != null) {
+                logStrategy("旧版无参构造")
                 cache[uid] = found
                 return found
             }
@@ -390,7 +377,20 @@ private object UserProfiles {
         return result
     }
 
-    private fun extractProfile(link: Chain, uid: String, user: Any): Profile? {
+    private fun logStrategy(strategy: String) {
+        if (strategyLogged) return
+        synchronized(this) {
+            if (strategyLogged) return
+            strategyLogged = true
+        }
+        ModLog.i("IM 资料查询路径=$strategy")
+    }
+
+    private fun extractProfile(
+        link: Chain,
+        uid: String,
+        user: Any,
+    ): Profile? {
         val gotUid = link.uidReader?.let { runCatching { it.invoke(user) as? String }.getOrNull() }
         if (!gotUid.isNullOrBlank() && gotUid != uid) return null
         val nickname = Reflect.getter(user, "getNickname") as? String ?: ""
@@ -400,37 +400,13 @@ private object UserProfiles {
         return Profile(nickname, remark, avatar)
     }
 
-    private fun queryDirect(link: Chain, uid: String): Profile? {
-        for (method in link.directFetchers) {
-            val isStatic = java.lang.reflect.Modifier.isStatic(method.modifiers)
-            val targets: List<Any?> = if (isStatic) listOf(null) else link.repositories
-            for (target in targets) {
-                val user = runCatching { method.invoke(target, uid, "", "spark", false) }.getOrNull() ?: continue
-                extractProfile(link, uid, user)?.let { return it }
-            }
-        }
-        return null
-    }
-
-    private fun buildRequestViaBuilder(link: Chain, uid: String): Any? {
-        val bType = link.builderType ?: return null
-        return runCatching {
-            val builder = bType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
-            runCatching { bType.getMethod("setUid", String::class.java).invoke(builder, uid) }
-            runCatching { bType.getMethod("setSource", String::class.java).invoke(builder, "spark") }
-            val sceneMethod = bType.methods.firstOrNull { it.name == "setScene" && it.parameterCount == 1 }
-            if (sceneMethod != null) {
-                val enumType = sceneMethod.parameterTypes[0]
-                val sceneVal = enumType.enumConstants?.firstOrNull { (it as Enum<*>).name == SCENE }
-                if (sceneVal != null) runCatching { sceneMethod.invoke(builder, sceneVal) }
-            }
-            bType.getMethod("build").invoke(builder)
-        }.getOrNull()
-    }
-
-    private fun queryWithRequest(link: Chain, uid: String, request: Any): Profile? {
+    private fun queryWithRequest(
+        link: Chain,
+        uid: String,
+        request: Any,
+    ): Profile? {
         for (fetcher in link.fetchers) {
-            val isStatic = java.lang.reflect.Modifier.isStatic(fetcher.modifiers)
+            val isStatic = Modifier.isStatic(fetcher.modifiers)
             val targets: List<Any?> = if (isStatic) listOf(null) else link.repositories
             for (target in targets) {
                 val user = callFetcher(fetcher, target, request) ?: continue
@@ -440,29 +416,12 @@ private object UserProfiles {
         return null
     }
 
-    private fun queryOnce(
-        link: Chain,
-        uid: String,
-        uidField: Field,
-    ): Profile? {
-        val request =
-            runCatching {
-                link.requestType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
-            }.getOrNull() ?: return null
-        runCatching { uidField.set(request, uid) }
-        link.sceneField?.let { scene ->
-            scene.type.enumConstants?.firstOrNull { (it as Enum<*>).name == SCENE }?.let {
-                runCatching { scene.set(request, it) }
-            }
-        }
-        return queryWithRequest(link, uid, request)
-    }
-
     private fun callFetcher(
         fetcher: Method,
         repository: Any?,
         request: Any,
     ): Any? {
+        if (!Modifier.isStatic(fetcher.modifiers) && repository == null) return null
         val function1 =
             runCatching { HostRuntime.requireClassLoader().loadClass(FUNCTION1) }.getOrNull() ?: return null
         val latch = CountDownLatch(1)
@@ -525,13 +484,11 @@ private object UserProfiles {
         val repoClass = Class.forName(REPO, false, classLoader)
         val repositories =
             buildList {
-                runCatching { repoClass.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null) }
-                    .getOrNull()?.let { add(it) }
                 repoClass.declaredFields
-                    .filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == repoClass }
+                    .filter { Modifier.isStatic(it.modifiers) && it.type == repoClass }
                     .forEach { field ->
                         runCatching { field.apply { isAccessible = true }.get(null) }
-                            .getOrNull()?.let { inst -> if (inst !in this) add(inst) }
+                            .getOrNull()?.let { instance -> if (instance !in this) add(instance) }
                     }
                 runCatching { repoClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance() }
                     .getOrNull()?.let { add(it) }
@@ -544,38 +501,22 @@ private object UserProfiles {
                     it.returnType.name == IM_USER && it.parameterCount == 2 && it.parameterTypes[1].name == FUNCTION1
                 }.onEach { it.isAccessible = true }
                 .sortedBy { if (it.name == "getUser") 0 else 1 }
-
-        val directFetchers =
-            repoClass.declaredMethods
-                .filter {
-                    it.returnType.name == IM_USER &&
-                        it.parameterCount == 4 &&
-                        it.parameterTypes[0] == String::class.java &&
-                        it.parameterTypes[1] == String::class.java &&
-                        it.parameterTypes[2] == String::class.java &&
-                        it.parameterTypes[3] == Boolean::class.javaPrimitiveType
-                }.onEach { it.isAccessible = true }
-
-        val hasStatic =
-            fetchers.any { java.lang.reflect.Modifier.isStatic(it.modifiers) } ||
-                directFetchers.any { java.lang.reflect.Modifier.isStatic(it.modifiers) }
+        if (fetchers.isEmpty()) error("IMUserRepository 未找到 (请求, 回调) 形式的查询方法")
+        val requestType = fetchers.first().parameterTypes[0]
+        val hasStatic = fetchers.any { Modifier.isStatic(it.modifiers) }
         if (repositories.isEmpty() && !hasStatic) error("IMUserRepository 实例获取失败")
-        if (fetchers.isEmpty() && directFetchers.isEmpty()) error("IMUserRepository 未找到可用查询方法")
+        val builderType = ImUserRequestFactory.builderType(requestType, classLoader)
 
-        val requestType = fetchers.firstOrNull()?.parameterTypes?.firstOrNull() ?: Any::class.java
-        val builderType = runCatching { Class.forName("${requestType.name}\$Builder", false, classLoader) }.getOrNull()
-
-        val fields = if (requestType != Any::class.java) Reflect.fieldsOf(requestType).values.toList() else emptyList()
-        val uidFields = fields.filter { it.type == String::class.java }.sortedBy { if (it.name == UID_FIELD) 0 else 1 }
-        val sceneField =
-            fields.firstOrNull { field ->
-                field.type.isEnum && field.type.enumConstants?.any { (it as Enum<*>).name == SCENE } == true
-            }
+        val uidFields = ImUserRequestFactory.uidFields(requestType)
+        if (uidFields.isEmpty() && builderType == null) error("请求参数既无 Builder 也无 String 字段")
+        val sceneField = ImUserRequestFactory.sceneField(requestType)
+        ModLog.i(
+            "IM 资料链已建立：实例=${repositories.size} 静态方法=$hasStatic Builder=${builderType != null}",
+        )
 
         return Chain(
             repositories = repositories,
             fetchers = fetchers,
-            directFetchers = directFetchers,
             requestType = requestType,
             builderType = builderType,
             uidFields = uidFields,

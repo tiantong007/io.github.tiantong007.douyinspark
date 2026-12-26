@@ -3,9 +3,11 @@ package com.tiantong.spark.tools.features.im.bridge
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.core.Reflect
+import com.tiantong.spark.host.im.ImUserRequestFactory
 import com.tiantong.spark.tools.features.im.resolver.ImResolver
 import org.json.JSONObject
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -26,6 +28,18 @@ object ImUserToolBridge {
     @Volatile
     private var repoInstance: Any? = null
 
+    @Volatile
+    private var requestType: Class<*>? = null
+
+    @Volatile
+    private var builderType: Class<*>? = null
+
+    @Volatile
+    private var sceneField: java.lang.reflect.Field? = null
+
+    private val avatarGetters =
+        arrayOf("getDisplayAvatar", "getAvatarThumb", "getAvatar", "getAvatarPreview", "getLocalAvatar")
+
     fun resolve(uid: String): JSONObject? {
         if (uid.isBlank()) return null
         cache[uid]?.let { return it }
@@ -37,105 +51,94 @@ object ImUserToolBridge {
                 val pair = ImResolver.resolveUserFetch() ?: return null
                 fetchMethod = pair.first
                 repoInstance = pair.second
+                val type = pair.first.parameterTypes.first()
+                requestType = type
+                builderType = ImUserRequestFactory.builderType(type, HostRuntime.requireClassLoader())
+                sceneField = ImUserRequestFactory.sceneField(type)
             }
             method = fetchMethod ?: return null
             instance = repoInstance
         }
 
         return runCatching {
-            val paramType = method.parameterTypes.first()
-            val param =
-                buildParamViaBuilder(paramType, uid)
-                    ?: run {
-                        val p = paramType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
-                        var uidSet = false
-                        for (field in Reflect.fieldsOf(paramType).values) {
-                            if (!uidSet && field.type == String::class.java) {
-                                field.set(p, uid)
-                                uidSet = true
-                            } else if (field.type.isEnum) {
-                                val scene =
-                                    field.type.enumConstants
-                                        ?.firstOrNull { (it as Enum<*>).name == "CACHE_DB_NET" }
-                                if (scene != null) field.set(p, scene)
-                            }
-                        }
-                        p
-                    }
-
-            val function1 = HostRuntime.requireClassLoader().loadClass("kotlin.jvm.functions.Function1")
-            val latch = CountDownLatch(1)
-            val callbackBox = arrayOfNulls<Any>(1)
-            val callback =
-                Proxy.newProxyInstance(
-                    function1.classLoader,
-                    arrayOf(function1),
-                ) { _, m, args ->
-                    if (m.name == "invoke") {
-                        callbackBox[0] = args?.firstOrNull { it != null }
-                        latch.countDown()
-                        Unit
-                    } else {
-                        null
+            val type = requestType ?: method.parameterTypes.first()
+            val params =
+                buildList {
+                    ImUserRequestFactory.buildWithBuilder(type, builderType, uid)?.let { add(it) }
+                    for (field in ImUserRequestFactory.uidFields(type)) {
+                        ImUserRequestFactory.buildLegacy(type, field, sceneField, uid)?.let { add(it) }
                     }
                 }
-
-            val useInstance = repoInstance != null
-            val direct =
-                if (useInstance) {
-                    method.invoke(repoInstance, param, callback)
-                } else {
-                    method.invoke(null, param, callback)
-                }
-            val imUser =
-                direct ?: run {
-                    if (!latch.await(CALLBACK_TIMEOUT_SEC, TimeUnit.SECONDS)) {
-                        ModLog.w("im_user uid=$uid 回调超时")
-                        return null
-                    }
-                    callbackBox[0]
-                } ?: return null
-
-            extractUserInfo(imUser, uid)?.also { cache[uid] = it }
+            for (param in params) {
+                val imUser = fetch(method, instance, param) ?: continue
+                val info = extractUserInfo(imUser, uid) ?: continue
+                cache[uid] = info
+                return@runCatching info
+            }
+            null
         }.onFailure { ModLog.w("im_user uid=$uid 失败: $it") }.getOrNull()
+    }
+
+    private fun fetch(
+        method: Method,
+        instance: Any?,
+        param: Any,
+    ): Any? {
+        val target = if (Modifier.isStatic(method.modifiers)) null else instance ?: return null
+        val function1 = HostRuntime.requireClassLoader().loadClass("kotlin.jvm.functions.Function1")
+        val latch = CountDownLatch(1)
+        val callbackBox = arrayOfNulls<Any>(1)
+        val callback =
+            Proxy.newProxyInstance(
+                function1.classLoader,
+                arrayOf(function1),
+            ) { _, m, args ->
+                if (m.name == "invoke") {
+                    callbackBox[0] = args?.firstOrNull { it != null }
+                    latch.countDown()
+                    Unit
+                } else {
+                    null
+                }
+            }
+        method.invoke(target, param, callback)?.let { return it }
+        if (!latch.await(CALLBACK_TIMEOUT_SEC, TimeUnit.SECONDS)) {
+            ModLog.w("im_user 回调超时")
+            return null
+        }
+        return callbackBox[0]
     }
 
     private fun extractUserInfo(
         imUser: Any,
         uid: String,
     ): JSONObject? {
+        val gotUid = Reflect.getter(imUser, "getUid") as? String
+        if (!gotUid.isNullOrBlank() && gotUid != uid) return null
         val out = JSONObject()
         out.put("uid", uid)
         out.put("nickname", Reflect.getter(imUser, "getNickname") as? String ?: "")
         (Reflect.getter(imUser, "getRemarkName") as? String)?.let { out.put("remarkName", it) }
         (Reflect.getter(imUser, "getSecUid") as? String)?.let { out.put("secUid", it) }
 
-        val avatar =
-            Reflect.getter(imUser, "getDisplayAvatar")
-                ?: Reflect.getter(imUser, "getAvatarThumb")
-        avatar?.let {
-            (Reflect.field(it, "urlList") as? List<*>)?.firstOrNull()?.let { url ->
-                out.put("avatarUrl", url.toString())
+        for (name in avatarGetters) {
+            val avatar = Reflect.getter(imUser, name) ?: continue
+            val url =
+                if (avatar is String) {
+                    avatar
+                } else {
+                    (Reflect.field(avatar, "urlList") as? List<*>)?.firstOrNull()?.toString()
+                        ?: (Reflect.getter(avatar, "getUrlList") as? List<*>)?.firstOrNull()?.toString()
+                }
+            if (!url.isNullOrBlank()) {
+                out.put("avatarUrl", url)
+                break
             }
         }
-        return out.takeIf { it.optString("nickname").isNotEmpty() || it.optString("remarkName").isNotEmpty() }
+        return out.takeIf {
+            it.optString("nickname").isNotEmpty() ||
+                it.optString("remarkName").isNotEmpty() ||
+                it.optString("avatarUrl").isNotEmpty()
+        }
     }
-
-    private fun buildParamViaBuilder(
-        paramType: Class<*>,
-        uid: String,
-    ): Any? =
-        runCatching {
-            val builderType = Class.forName("${paramType.name}\$Builder", false, paramType.classLoader)
-            val builder = builderType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
-            runCatching { builderType.getMethod("setUid", String::class.java).invoke(builder, uid) }
-            runCatching { builderType.getMethod("setSource", String::class.java).invoke(builder, "spark") }
-            val sceneMethod = builderType.methods.firstOrNull { it.name == "setScene" && it.parameterCount == 1 }
-            if (sceneMethod != null) {
-                val sceneVal = sceneMethod.parameterTypes[0].enumConstants?.firstOrNull { (it as Enum<*>).name == "CACHE_DB_NET" }
-                if (sceneVal != null) runCatching { sceneMethod.invoke(builder, sceneVal) }
-            }
-            builderType.getMethod("build").invoke(builder)
-        }.getOrNull()
-
 }
