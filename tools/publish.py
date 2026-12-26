@@ -180,7 +180,7 @@ def cmd_publish(args):
     title = f"{name}（{code}）"
 
     if args.dry_run:
-        print(f"dry-run：{tag}｜origin<-{LITE},{FULL},{CHECKSUMS.name}"
+        print(f"dry-run：{tag}｜origin<-{LITE},{FULL},{CHECKSUMS}"
               f"｜full→{REPO_MIRROR_FULL}｜lite→{REPO_MIRROR_LITE}")
         return
 
