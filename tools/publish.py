@@ -88,8 +88,9 @@ def require_local_tag(tag):
         raise SystemExit(f"本地没有 tag {tag}，先 git tag -a {tag} -m '{tag}'")
     head = run(["git", "rev-parse", "HEAD"]).stdout.strip()
     tagged = run(["git", "rev-list", "-n", "1", tag]).stdout.strip()
-    if head != tagged:
-        raise SystemExit(f"tag {tag} 不指向 HEAD（{tagged[:7]} != {head[:7]}）")
+    ancestor = run(["git", "merge-base", "--is-ancestor", tagged, head], check=False)
+    if ancestor.returncode != 0:
+        raise SystemExit(f"tag {tag} 不是 HEAD 的祖先（{tagged[:7]} 不在 {head[:7]} 的历史中）")
 
 
 def require_pushed(tag):
