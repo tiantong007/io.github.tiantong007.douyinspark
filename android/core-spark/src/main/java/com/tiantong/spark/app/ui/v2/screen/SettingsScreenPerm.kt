@@ -112,7 +112,7 @@ internal fun SettingsScreen.showAlarmPerm() {
                         title,
                         sub,
                         state,
-                        glyphColor = if (ok == true) 0xFF35D0A5.toInt() else Tokens.INK_DIM,
+                    glyphColor = if (ok == true) Tokens.OK else Tokens.INK_DIM,
                         onClick = if (ok != true && act != null) ({ openSys(act) }) else null,
                     ),
                 )

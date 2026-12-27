@@ -109,7 +109,7 @@ class HomeScreen(private val shell: Shell) : PageView {
                 val online = state.hostOnline()
                 addView(
                     View(ctx).apply {
-                        background = ctx.shape(if (online) 0xFF35D0A5.toInt() else 0xFF8A8F98.toInt(), 5)
+                        background = ctx.shape(if (online) Tokens.OK else Tokens.STATUS_OFF, 5)
                     },
                     ctx.lp(5, 5, right = 7),
                 )

@@ -162,7 +162,7 @@ class SettingsScreen(internal val shell: Shell) : PageView {
             ctx.row().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(
-                    View(ctx).apply { background = ctx.shape(if (on) 0xFF35D0A5.toInt() else 0xFF8A8F98.toInt(), 5) },
+                    View(ctx).apply { background = ctx.shape(if (on) Tokens.OK else Tokens.STATUS_OFF, 5) },
                     ctx.lp(5, 5, right = 7),
                 )
                 addView(ctx.text("自动续火花 · " + (if (on) "已开启" else "已关闭") + " · 规则" + (if (config.renewRules.isDefault) "默认" else "自定义"), 11.5f, Tokens.ON_HERO_DIM))

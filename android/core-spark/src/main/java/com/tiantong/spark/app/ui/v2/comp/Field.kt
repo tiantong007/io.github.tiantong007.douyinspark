@@ -125,7 +125,7 @@ fun Context.stepperRow(
                 options.forEachIndexed { index, label2 ->
                     val on = index == selected
                     addView(
-                        text(label2, 12f, if (on) 0xFFFFFFFF.toInt() else Tokens.INK_DIM, bold = on).apply {
+                        text(label2, 12f, if (on) Tokens.ON_ACCENT else Tokens.INK_DIM, bold = on).apply {
                             setPadding(dp(11), dp(6), dp(11), dp(6))
                             rounded(if (on) Tokens.ACCENT else Tokens.SURFACE_SUNK, Tokens.R_PILL)
                             isClickable = true

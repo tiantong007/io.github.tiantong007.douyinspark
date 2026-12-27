@@ -369,9 +369,13 @@ internal object PetAutomation {
             JSONObject()
                 .put("petLastResult", buildResult(messages, error))
         if (statePatch.length() > 0) patch.put("petStateMerge", statePatch)
-        if (cfg.petRefreshRequested) patch.put("petRefreshRequested", false)
-        if (cfg.petFeedRequested) patch.put("petFeedRequested", false)
-        if (cfg.petClosenessRequested) patch.put("petClosenessRequested", false)
+        if (error == null) {
+            if (cfg.petRefreshRequested) patch.put("petRefreshRequested", false)
+            if (cfg.petFeedRequested) patch.put("petFeedRequested", false)
+            if (cfg.petClosenessRequested) patch.put("petClosenessRequested", false)
+        } else {
+            ModLog.w("精灵请求保留，等待下一轮重试：$error")
+        }
         if (autoFeedDone) patch.put("petLastAutoFeedDay", today)
         if (autoDailyDone) patch.put("petLastAutoTaskAt", now)
         if (!ConfigClient.petUpdate(context, patch)) {

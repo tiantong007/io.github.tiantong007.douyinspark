@@ -67,7 +67,7 @@ fun Context.iconTap(
     }
 
 fun Context.primaryButton(label: CharSequence, enabled: Boolean = true, onClick: () -> Unit): TextView =
-    text(label, 13.5f, 0xFFFFFFFF.toInt(), bold = true).apply {
+    text(label, 13.5f, Tokens.ON_ACCENT, bold = true).apply {
         gravity = Gravity.CENTER
         setPadding(dp(16), dp(11), dp(16), dp(11))
         rounded(if (enabled) Tokens.ACCENT else Tokens.MUTED, Tokens.R_MD)
@@ -143,8 +143,8 @@ fun Context.tbtn(
         setPadding(dp(11), dp(7), dp(11), dp(7))
         gravity = Gravity.CENTER_VERTICAL
         background = shape(if (fire) Tokens.ACCENT_SOFT else Tokens.SEG_BG, 9)
-        addView(icon(glyph, 12f, if (fire) Tokens.ACCENT else 0xFF4A4E58.toInt()), lp(WRAP, WRAP, right = 5))
-        addView(text(label, 12f, if (fire) Tokens.ACCENT else 0xFF4A4E58.toInt(), bold = fire), lp(WRAP, WRAP))
+        addView(icon(glyph, 12f, if (fire) Tokens.ACCENT else Tokens.CONTROL_INK), lp(WRAP, WRAP, right = 5))
+        addView(text(label, 12f, if (fire) Tokens.ACCENT else Tokens.CONTROL_INK, bold = fire), lp(WRAP, WRAP))
         isClickable = true
         setOnClickListener { onClick() }
     }
@@ -192,8 +192,8 @@ fun Context.sectionLabel(value: CharSequence): TextView =
 fun Context.card(pad: Int = 15): LinearLayout =
     column().apply {
         setPadding(dp(16), dp(pad), dp(16), dp(pad))
-        rounded(Tokens.SURFACE, 18)
-        layoutParams = lp(MATCH, WRAP, top = 12)
+        rounded(Tokens.SURFACE, Tokens.R_LG, strokeDp = 1, strokeColor = Tokens.CARD_BORDER)
+        layoutParams = lp(MATCH, WRAP, top = Tokens.CARD_GAP)
     }
 
 fun iconChipColor(glyph: String): Int =

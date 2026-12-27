@@ -23,6 +23,10 @@ object Tokens {
     val DANGER_SOFT = 0x14E5484D
     val INFO = 0xFF3B82F6.toInt()
     val INFO_SOFT = 0x143B82F6
+    val ON_ACCENT = 0xFFFFFFFF.toInt()
+    val CONTROL_INK = 0xFF4A4E58.toInt()
+    val STATUS_OFF = 0xFF8A8F98.toInt()
+    val CARD_BORDER = 0x12000000
 
     val HERO_START = 0xFF1B1D24.toInt()
     val HERO_END = 0xFF2B2F3A.toInt()
@@ -52,6 +56,7 @@ object Tokens {
     const val T_SUB = 13f
     const val T_TINY = 11f
     const val T_MONO = 13f
+    const val CARD_GAP = 10
 
     object Icon {
         const val FIRE = "\ueaf2"
