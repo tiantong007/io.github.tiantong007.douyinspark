@@ -32,11 +32,7 @@ object AccountToolBridge {
     }
 
     fun getCurrentUserId(): String? {
-        val serviceClass = Class.forName(ACCOUNT_PROXY_SERVICE, false, HostRuntime.requireClassLoader())
-        val userService = serviceClass.getDeclaredMethod("userService")
-        val userServiceInstance =
-            userService.invoke(null)
-                ?: return null
+        val userServiceInstance = resolveUserServiceInstance() ?: return null
         return userServiceInstance.javaClass.getMethod("getCurUserId").invoke(userServiceInstance) as? String
     }
 

@@ -164,7 +164,7 @@ object McpServerHost {
                 val token = activeToken
                 val request =
                     buildString {
-                        append("GET /api HTTP/1.1\r\n")
+                        append("GET /health HTTP/1.1\r\n")
                         append("Host: 127.0.0.1\r\n")
                         if (token.isNotEmpty()) append("Authorization: Bearer $token\r\n")
                         append("Connection: close\r\n\r\n")
@@ -319,6 +319,10 @@ object McpServerHost {
                         .toString(),
                     ContentType.Application.Json,
                 )
+            }
+
+            get("/health") {
+                call.respondText("{\"ok\":true}", ContentType.Application.Json)
             }
 
             post("/api/{name}") {

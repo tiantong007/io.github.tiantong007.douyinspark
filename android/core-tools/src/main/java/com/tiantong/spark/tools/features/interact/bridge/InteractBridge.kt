@@ -127,7 +127,8 @@ object InteractBridge {
         }
     }
 
-    private fun awaitSingle(single: Any): Any? {
+    private fun awaitSingle(single: Any?): Any? {
+        requireNotNull(single) { "收藏接口返回空结果" }
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = arrayOfNulls<Any>(1)
         val failure = arrayOfNulls<Throwable>(1)

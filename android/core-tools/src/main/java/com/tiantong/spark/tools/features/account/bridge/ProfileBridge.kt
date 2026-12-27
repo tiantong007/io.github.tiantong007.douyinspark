@@ -7,20 +7,11 @@ import com.tiantong.spark.tools.core.ObjectDump
 import com.tiantong.spark.tools.features.account.resolver.AccountResolver
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Collections
-import java.util.LinkedHashMap
 
 object ProfileBridge {
     private const val PROFILE_API_PATH = "/aweme/v1/user/profile/other/"
     private val AGE_RE = Regex("(\\d{1,2})\\s*岁")
     private val BIRTH_RE = Regex("(\\d{4})-(\\d{1,2})-(\\d{1,2})")
-
-    private val profileCache =
-        Collections.synchronizedMap(
-            object : LinkedHashMap<String, Any>(64, 0.75f, true) {
-                override fun removeEldestEntry(eldest: Map.Entry<String, Any>): Boolean = size > 128
-            },
-        )
 
     private fun buildUrl(uidOrSecUid: String): String {
         val key = if (uidOrSecUid.all { it.isDigit() }) "user_id" else "sec_user_id"
@@ -32,7 +23,6 @@ object ProfileBridge {
         full: Boolean = false,
     ): String {
         if (uidOrSecUid.isBlank()) return Json.err("参数为空")
-        profileCache[uidOrSecUid]?.let { return toJson(it, uidOrSecUid, full) }
 
         val fetchMethod =
             AccountResolver.resolveProfileFetchMethod()
@@ -45,7 +35,6 @@ object ProfileBridge {
             }.getOrElse { return Json.err("资料请求失败: ${it.cause ?: it}") }
 
         if (user == null) return Json.err("资料请求失败（用户可能不存在）")
-        profileCache[uidOrSecUid] = user
         return toJson(user, uidOrSecUid, full)
     }
 

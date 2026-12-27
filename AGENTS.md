@@ -6,11 +6,14 @@
 ./build.ps1 -Flavor lite                 # 出包 → release/douyinspark.apk
 ./build.ps1 -Flavor full                 # 出包 → release/douyinpro.apk
 ./build.ps1 -Flavor full -CompileOnly    # 只做编译检查：不打包、不写 release\、不生成 .build.json
+./build.ps1 -Flavor full -TestOnly       # 只跑单元测试（:core-spark:test :core-tools:test）：不打包、不写 release\
 ```
 
 `build.ps1` 会读 `keystore/local.env.ps1` 设置 `JAVA_HOME=D:\czj\xxrj\jdk21`，再调 gradlew。默认复用常驻 Gradle 守护进程，省去每次冷启动；排障时加 `-NoDaemon` 恢复旧的一次性进程。
 
 `-CompileOnly` 只跑到编译任务，不检查签名口令、不同步手册、不跑版本校验，不能替代出包或真机验证。
+
+`-TestOnly` 只跑单元测试，同样不打包、不写 `release\`；改了纯逻辑（状态判定、请求构造、配置编解码等）先跑它，成本低于完整出包。
 
 **不要直接跑 `./gradlew.bat`**。机器默认 JDK 不是 21，会报：
 
@@ -131,4 +134,3 @@ python tools/publish.py publish --notes .tmp/release-notes.md
 
 反例（真实案例）：`NoticeBridge.formatResponse` 曾写成 `comment_list ?: notice_list_v2 ?: items`，三个候选看着像"同一响应的三种形态"。实测发现是**两个不同接口共用一个格式化函数**——`MineCommentResponse` 只给 `comment_list`，`NoticeResponse` 只给 `notice_list_v2`，`items` 从来不存在。正确修法是把键名做成参数由两个调用点分别传入，而不是留轮询、也不是删到只剩一个（那样会打死另一个功能）。
 <!-- END rules:hostapi v3 -->
-

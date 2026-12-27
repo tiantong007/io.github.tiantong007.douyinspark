@@ -3,6 +3,7 @@ package com.tiantong.spark.tools.features.notice.bridge
 import com.tiantong.spark.core.Time
 import com.tiantong.spark.core.Json
 import com.tiantong.spark.core.HostRuntime
+import com.tiantong.spark.tools.core.BridgeReflect
 import com.tiantong.spark.tools.features.account.bridge.AccountToolBridge
 import com.tiantong.spark.tools.features.notice.resolver.NoticeResolver
 import org.json.JSONArray
@@ -245,11 +246,7 @@ object NoticeBridge {
     }
 
     private fun awaitObservable(observable: Any): Any? {
-        val method =
-            observable.javaClass.methods.firstOrNull {
-                it.name == "blockingFirst" && it.parameterCount == 0
-            } ?: throw IllegalStateException("Observable 缺少 blockingFirst")
-        return method.invoke(observable)
+        return BridgeReflect.blockingFirst(observable, requireMethod = true)
     }
 
     private fun gsonToJson(target: Any): String {

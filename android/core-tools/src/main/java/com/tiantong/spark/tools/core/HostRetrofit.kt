@@ -8,6 +8,8 @@ object HostRetrofit {
     @Volatile
     private var cachedRetrofit: Any? = null
 
+    private val serviceCache = java.util.concurrent.ConcurrentHashMap<Class<*>, Any>()
+
     private const val RETROFIT_SERVICE = "com.ss.android.ugc.aweme.services.RetrofitService"
     private const val I_RETROFIT_SERVICE = "com.ss.android.ugc.aweme.framework.services.IRetrofitService"
     private const val I_RETROFIT = "com.ss.android.ugc.aweme.framework.services.IRetrofit"
@@ -15,6 +17,7 @@ object HostRetrofit {
 
     fun create(apiClass: Class<*>): Any? =
         runCatching {
+            serviceCache[apiClass]?.let { return@runCatching it }
             val retrofit =
                 cachedRetrofit ?: run {
                     val service = service()
@@ -28,11 +31,14 @@ object HostRetrofit {
                         .invoke(service, prefix)
                         .also { cachedRetrofit = it }
                 }
-            HostRuntime
+            val service =
+                HostRuntime
                 .hostClass(I_RETROFIT)
                 .methods
                 .first { it.name == "create" && it.parameterCount == 1 }
                 .invoke(retrofit, apiClass)
+                    ?: error("宿主 Retrofit 服务代理为空: ${apiClass.name}")
+            serviceCache.putIfAbsent(apiClass, service) ?: service
         }.getOrElse {
             ModLog.e("宿主 Retrofit 创建失败", it.cause ?: it)
             null

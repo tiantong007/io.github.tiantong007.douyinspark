@@ -23,7 +23,7 @@ object UiListBridge {
 
     fun dumpCurrentList(all: Boolean = false, limit: Int = 200): String {
         val act = currentActivity() ?: return Json.err("当前没有可读取的前台 Activity（请先打开目标页面）")
-        val root = act.window?.decorView ?: act.findViewById(android.R.id.content)
+        val root: View? = act.window?.decorView ?: act.findViewById(android.R.id.content)
         if (root == null) return Json.err("拿不到页面根视图（${act.javaClass.simpleName}）")
 
         val stats = intArrayOf(0, 0)
@@ -90,7 +90,8 @@ object UiListBridge {
         for (l in found) {
             val head = l.firstOrNull() ?: continue
             if (!hasIdentity(head)) continue
-            if (best == null || l.size > best!!.size) best = l
+            val current = best
+            if (current == null || l.size > current.size) best = l
         }
         return best
     }

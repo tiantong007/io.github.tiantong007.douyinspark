@@ -60,6 +60,9 @@ internal object PetHostApi {
         val execute: Method,
     )
 
+    @Volatile
+    private var cachedNetworkCall: NetworkCall? = null
+
     fun networkCallMethod(): Method = networkCall().execute
 
     fun requestUrl(request: Any?): String? {
@@ -197,6 +200,7 @@ internal object PetHostApi {
 
     private fun networkCall(): NetworkCall {
         requireHostVersion()
+        cachedNetworkCall?.let { return it }
         val loader = HostRuntime.requireClassLoader()
         val requestClass = Class.forName(REQUEST_CLASS, false, loader)
         val methodClass = Class.forName(METHOD_CLASS, false, loader)
@@ -206,6 +210,7 @@ internal object PetHostApi {
         val execute =
             callerClass.getMethod(EXECUTE_METHOD, methodClass, requestClass, dependClass)
         return NetworkCall(requestClass, methodClass, holderClass, dependClass, execute)
+            .also { cachedNetworkCall = it }
     }
 
     private fun requireHostVersion() {

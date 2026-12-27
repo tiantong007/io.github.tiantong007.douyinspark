@@ -4,6 +4,9 @@ import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.tools.core.HostRetrofit
+import com.tiantong.spark.tools.core.BridgeReflect.blockingFirst
+import com.tiantong.spark.tools.core.BridgeReflect.fieldList
+import com.tiantong.spark.tools.core.BridgeReflect.pick
 import com.tiantong.spark.core.Json
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,10 +34,7 @@ object VisitorListBridge {
                     } else {
                         method.invoke(svc, cursor, count, 0L, 0, 0)
                     }
-                obs.javaClass.methods
-                    .firstOrNull { it.name == "blockingFirst" && it.parameterCount == 0 }
-                    ?.invoke(obs)
-                    ?: obs
+                blockingFirst(obs)
             }.getOrElse { return Json.err("调用失败: ${it.cause ?: it}") }
 
         val visitors = fieldList(raw, "visitorList")
@@ -42,10 +42,10 @@ object VisitorListBridge {
             .put("ok", true)
             .put("mode", if (history) "history" else "new")
             .put("count", visitors.size)
-            .put("hasMore", Reflect.field(raw, "hasMore"))
-            .put("nextCursor", Reflect.field(raw, "nextCursor"))
-            .put("filterCount", Reflect.field(raw, "filterCount"))
-            .put("filterText", Reflect.field(raw, "filterText"))
+            .put("hasMore", pick(raw, "hasMore"))
+            .put("nextCursor", pick(raw, "nextCursor"))
+            .put("filterCount", pick(raw, "filterCount"))
+            .put("filterText", pick(raw, "filterText"))
             .put("visitors", visitorsJson(visitors))
             .toString()
     }
@@ -100,14 +100,4 @@ object VisitorListBridge {
         if (value != null) o.put(key, value)
     }
 
-    private fun fieldList(target: Any, name: String): List<*> =
-        (runCatching { Reflect.field(target, name) }.getOrNull() as? List<*>) ?: emptyList<Any?>()
-
-    private fun pick(target: Any, vararg names: String): Any? {
-        for (name in names) {
-            val value = runCatching { Reflect.field(target, name) }.getOrNull()
-            if (value != null) return value
-        }
-        return null
-    }
 }

@@ -1,9 +1,11 @@
 package com.tiantong.spark.tools.features.account.bridge
 
 import com.tiantong.spark.core.HostRuntime
-import com.tiantong.spark.core.Reflect
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.tools.core.HostRetrofit
+import com.tiantong.spark.tools.core.BridgeReflect.blockingFirst
+import com.tiantong.spark.tools.core.BridgeReflect.fieldList
+import com.tiantong.spark.tools.core.BridgeReflect.pick
 import com.tiantong.spark.core.Json
 import org.json.JSONArray
 import org.json.JSONObject
@@ -123,10 +125,7 @@ object RelationListBridge {
                         relationFilterType,
                         scene,
                     )
-                obs.javaClass.methods
-                    .firstOrNull { it.name == "blockingFirst" && it.parameterCount == 0 }
-                    ?.invoke(obs)
-                    ?: obs
+                blockingFirst(obs)
             }.getOrElse { return Json.err("调用失败: ${it.cause ?: it}") }
 
         val items = fieldList(raw, "items")
@@ -173,14 +172,4 @@ object RelationListBridge {
         return users
     }
 
-    private fun fieldList(target: Any, name: String): List<*> =
-        (runCatching { Reflect.field(target, name) }.getOrNull() as? List<*>) ?: emptyList<Any?>()
-
-    private fun pick(target: Any, vararg names: String): Any? {
-        for (name in names) {
-            val value = runCatching { Reflect.field(target, name) }.getOrNull()
-            if (value != null) return value
-        }
-        return null
-    }
 }

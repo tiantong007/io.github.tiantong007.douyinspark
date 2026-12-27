@@ -21,6 +21,12 @@ internal object PetAutomation {
     private val installed = AtomicBoolean(false)
     private val running = AtomicBoolean(false)
 
+    @Volatile
+    private var boundModule: XposedModule? = null
+
+    @Volatile
+    private var boundContext: Context? = null
+
     private data class Outcome(
         val ok: Boolean,
         val completed: Boolean,
@@ -40,6 +46,28 @@ internal object PetAutomation {
         val hasPets: Boolean,
         val selectedShort: String,
     )
+
+    fun bind(module: XposedModule, context: Context) {
+        boundModule = module
+        boundContext = context.applicationContext ?: context
+    }
+
+    private fun anyPetFeature(cfg: SparkConfig): Boolean =
+        cfg.petRefreshRequested ||
+            cfg.petFeedRequested ||
+            cfg.petClosenessRequested ||
+            cfg.petAutoFeed ||
+            cfg.petAutoTask ||
+            cfg.petAutoClaimCloseness
+
+    private fun installIfNeeded(cfg: SparkConfig?): Boolean {
+        if (installed.get()) return true
+        if (cfg == null || !anyPetFeature(cfg)) return false
+        val m = boundModule ?: return false
+        val c = boundContext ?: return false
+        install(m, c)
+        return installed.get()
+    }
 
     fun install(module: XposedModule, context: Context) {
         if (!installed.compareAndSet(false, true)) return
@@ -64,23 +92,21 @@ internal object PetAutomation {
             .onFailure { ModLog.w("精灵宿主响应捕获安装失败", it) }
     }
 
-    fun stop() {
-        installed.set(false)
-    }
-
     fun onHotReloaded(module: XposedModule, context: Context) {
-        stop()
-        install(module, context)
+        bind(module, context)
+        if (installed.get()) return
+        val cfg = runCatching { ConfigClient.read(context) }.getOrNull()
+        installIfNeeded(cfg)
     }
 
-    fun onHostResumed(context: Context) {
-        if (!installed.get()) return
-        val cfg = runCatching { ConfigClient.read(context) }.getOrNull() ?: return
+    fun onHostResumed(context: Context, cfg: SparkConfig?) {
+        if (cfg == null) return
+        if (!installIfNeeded(cfg)) return
         if (!needsWork(cfg)) return
         if (!running.compareAndSet(false, true)) return
         Thread {
             try {
-                runIfNeeded(context)
+                runIfNeeded(context, cfg)
             } catch (t: Throwable) {
                 ModLog.w("精灵自动化执行异常", t)
             } finally {
@@ -99,6 +125,11 @@ internal object PetAutomation {
     fun closenessNow(context: Context): String = runNow(context, JSONObject().put("petClosenessRequested", true))
 
     fun taskNow(context: Context): String {
+        if (!installed.get()) {
+            val m = boundModule
+            val c = boundContext
+            if (m != null && c != null) install(m, c)
+        }
         if (!installed.get()) return nowError("精灵自动化未安装（宿主进程未加载或版本未适配）")
         if (!running.compareAndSet(false, true)) return nowError("精灵任务正在执行，请稍后再试")
         return try {
@@ -127,6 +158,11 @@ internal object PetAutomation {
         context: Context,
         patch: JSONObject,
     ): String {
+        if (!installed.get()) {
+            val m = boundModule
+            val c = boundContext
+            if (m != null && c != null) install(m, c)
+        }
         if (!installed.get()) return nowError("精灵自动化未安装（宿主进程未加载或版本未适配）")
         if (!running.compareAndSet(false, true)) return nowError("精灵任务正在执行，请稍后再试")
         return try {
@@ -159,8 +195,8 @@ internal object PetAutomation {
         return false
     }
 
-    private fun runIfNeeded(context: Context) {
-        val cfg = ConfigClient.read(context) ?: return
+    private fun runIfNeeded(context: Context, initial: SparkConfig? = null) {
+        val cfg = initial ?: ConfigClient.read(context) ?: return
         if (!needsWork(cfg)) return
         val now = System.currentTimeMillis()
         val today = TimeFmt.fmt("yyyy-MM-dd", Date(now))

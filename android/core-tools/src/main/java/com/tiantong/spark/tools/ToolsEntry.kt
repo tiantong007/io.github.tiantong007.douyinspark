@@ -91,7 +91,6 @@ object ToolsEntry {
         runCatching { McpServerHost.stop() }
         runCatching { WatchBridge.stop() }
         runCatching { ObjectHandles.clear() }
-        runCatching { PetAutomation.stop() }
         runCatching { executor.shutdownNow() }
         runCatching { executor.awaitTermination(3, TimeUnit.SECONDS) }
     }
@@ -109,8 +108,8 @@ object ToolsEntry {
                 HostRuntime.context = ctx
                 HostRuntime.versionCode = hostVersionCode(ctx)
                 if (HostRuntime.processName == ctx.packageName) {
-                    runCatching { PetAutomation.install(m, ctx) }
-                        .onFailure { ModLog.e("工具层：精灵自动化安装失败", it) }
+                    runCatching { PetAutomation.bind(m, ctx) }
+                        .onFailure { ModLog.e("工具层：精灵自动化绑定失败", it) }
                 }
                 runCatching { startMcpServer(m, ctx) }
                     .onFailure {
@@ -155,9 +154,9 @@ object ToolsEntry {
             if (cfg?.mediaCaptureRequested == true) {
                 captureMedia(context, cfg)
             }
+            runCatching { PetAutomation.onHostResumed(context, cfg) }
+                .onFailure { ModLog.w("工具层：精灵自动化前台检查失败", it) }
         }.onFailure { ModLog.w("工具层：前台补采失败", it) }
-        runCatching { PetAutomation.onHostResumed(context) }
-            .onFailure { ModLog.w("工具层：精灵自动化前台检查失败", it) }
     }
 
     private fun hostVersionCode(context: Context): Long =
