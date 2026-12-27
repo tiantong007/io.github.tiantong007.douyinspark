@@ -7,6 +7,10 @@ import android.view.View
 import android.widget.LinearLayout
 import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.host.bridge.ModuleIdentity
+import com.tiantong.spark.app.ui.v2.comp.mono
+import com.tiantong.spark.app.ui.v2.comp.rounded
+import com.tiantong.spark.app.ui.v2.comp.Hero
+import com.tiantong.spark.app.ui.v2.comp.HeroMetric
 import com.tiantong.spark.app.ui.v2.comp.card
 import com.tiantong.spark.app.ui.v2.comp.column
 import com.tiantong.spark.app.ui.v2.comp.dp
@@ -44,10 +48,24 @@ class DebugScreen(shell: Shell) : PageView {
         root.removeAllViews()
         val config = state.config
         val toolCount = catalogCount()
+        val online = state.hostOnline()
+        val today = today()
+        root.addView(
+            Hero(
+                context, "调试服务 · Full", if (online) "抖音在线" else "抖音离线",
+                if (online) Tokens.STATUS_OK else Tokens.STATUS_OFF,
+            ).apply {
+                metrics(
+                    HeroMetric("工具", if (toolCount > 0) toolCount.toString() else "—"),
+                    HeroMetric("会话快照", config.snapshots.size),
+                    HeroMetric("今日已发", config.sentDays.values.count { it == today }, Tokens.STATUS_OK),
+                )
+                footer("本机" to "127.0.0.1:19320", "API 版本" to ConfigContract.API_VERSION.toString())
+            },
+        )
 
         root.addView(
             context.card().apply {
-                addView(context.text("调试", Tokens.T_TITLE, Tokens.INK, bold = true))
                 addView(
                     context.text(
                         "电脑端联调入口。手机保持解锁，抖音在后台即可。",
@@ -85,9 +103,6 @@ class DebugScreen(shell: Shell) : PageView {
             context.card().apply {
                 kv("进程", if (Page.toolsVisible) "B 版（带工具层）" else "A 版（纯续火花）")
                 kv("宿主存活", if (config.hostAliveAt > 0) TimeFmt.fmt("MM-dd HH:mm:ss", Date(config.hostAliveAt), java.util.Locale.US) else "未连接")
-                kv("会话快照", "${config.snapshots.size} 个")
-                kv("工具数", if (toolCount > 0) "$toolCount 个" else "未加载")
-                kv("今日已发", "${config.sentDays.values.count { it == today() }} 个")
             },
         )
 
@@ -95,13 +110,16 @@ class DebugScreen(shell: Shell) : PageView {
         root.addView(
             context.card().apply {
                 addView(
-                    context.text(
+                    context.mono(
                         "curl -s http://127.0.0.1:19320/api\n" +
                             "curl -s -X POST http://127.0.0.1:19320/api/getConversations \\\n" +
                             "  -H 'Content-Type: application/json' \\\n" +
                             "  -d '{\"withSpark\":true,\"limit\":5}'",
-                        11.5f, Tokens.INK_DIM,
-                    ),
+                        11.5f, Tokens.EDITOR_TEXT,
+                    ).apply {
+                        rounded(Tokens.EDITOR_BG, Tokens.R_MD)
+                        setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
+                    },
                 )
                 addView(
                     context.text(

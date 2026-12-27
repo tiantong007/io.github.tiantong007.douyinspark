@@ -3,7 +3,8 @@ package com.tiantong.spark.app.ui.v2.screen
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import com.tiantong.spark.app.ui.v2.comp.gradient
+import com.tiantong.spark.app.ui.v2.comp.Hero
+import com.tiantong.spark.app.ui.v2.comp.HeroMetric
 import com.tiantong.spark.app.ui.v2.comp.shape
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
@@ -152,38 +153,23 @@ class SettingsScreen(internal val shell: Shell) : PageView {
         val on = config.enabled
         val alarmOn = config.alarmHour >= 0
         val tstr = if (alarmOn) formatClock(config.alarmHour, config.alarmMinute) else "—"
-        val frame = android.widget.FrameLayout(ctx).apply {
-            background = ctx.gradient(Tokens.HERO_START, Tokens.HERO_END, Tokens.R_XL)
-            layoutParams = ctx.lp(MATCH, WRAP, top = 10, bottom = 4)
+        val rules = config.renewRules
+        return Hero(
+            ctx, "自动续火花", if (on) "已开启" else "已关闭",
+            if (on) Tokens.STATUS_OK else Tokens.STATUS_OFF,
+        ).apply {
+            metrics(
+                HeroMetric("每天唤醒", tstr),
+                HeroMetric("调度兜底", if (alarmOn) "已启用" else "未启用"),
+                HeroMetric("只在设定时间", if (config.checkAtAlarmOnly) "开" else "关"),
+                stacked = true,
+            )
+            footer(
+                "续火花规则" to (if (rules.isDefault) "默认" else "自定义"),
+                "允许发送时段" to formatWindow(rules.windowStart, rules.windowEnd),
+            )
         }
-        val body = ctx.column().apply { setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(15)) }
-        frame.addView(body, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
-        body.addView(
-            ctx.row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(
-                    View(ctx).apply { background = ctx.shape(if (on) Tokens.OK else Tokens.STATUS_OFF, 5) },
-                    ctx.lp(5, 5, right = 7),
-                )
-                addView(ctx.text("自动续火花 · " + (if (on) "已开启" else "已关闭") + " · 规则" + (if (config.renewRules.isDefault) "默认" else "自定义"), 11.5f, Tokens.ON_HERO_DIM))
-            },
-        )
-        body.addView(
-            ctx.row().apply {
-                addView(hstat(tstr, "每天唤醒"), ctx.lp(0, WRAP, 1f))
-                addView(hstat(if (alarmOn) "正常" else "未启用", "调度兜底"), ctx.lp(0, WRAP, 1f))
-                addView(hstat(if (config.checkAtAlarmOnly) "开" else "关", "只在设定时间"), ctx.lp(0, WRAP, 1f))
-            },
-            ctx.lp(MATCH, WRAP, top = 10),
-        )
-        return frame
     }
-
-    private fun hstat(value: String, label: String): View =
-        ctx.column().apply {
-            addView(ctx.text(value, 18f, Tokens.ON_HERO, bold = true))
-            addView(ctx.text(label, 10.5f, Tokens.ON_HERO_FAINT), ctx.lp(WRAP, WRAP, top = 2))
-        }
 
     internal fun groupGap(): View =
         View(ctx).apply { layoutParams = ctx.lp(MATCH, ctx.dp(10)) }

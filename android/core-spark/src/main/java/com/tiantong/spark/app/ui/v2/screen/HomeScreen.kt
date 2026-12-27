@@ -1,24 +1,18 @@
 package com.tiantong.spark.app.ui.v2.screen
 
 import com.tiantong.spark.core.TimeFmt
-import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.Outline
-import android.graphics.Paint
-import android.graphics.PixelFormat
-import android.graphics.RadialGradient
-import android.graphics.Shader
-import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
-import android.view.ViewOutlineProvider
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.config.model.ConversationSnapshot
 import com.tiantong.spark.app.config.model.SparkKind
 import com.tiantong.spark.app.ui.common.AvatarLoader
+import com.tiantong.spark.app.ui.v2.comp.Hero
+import com.tiantong.spark.app.ui.v2.comp.HeroMetric
+import com.tiantong.spark.app.ui.v2.comp.badge
+import com.tiantong.spark.app.ui.v2.comp.rounded
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
 import com.tiantong.spark.app.ui.v2.comp.card
@@ -27,7 +21,6 @@ import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dp
 import com.tiantong.spark.app.ui.v2.comp.dpF
 import com.tiantong.spark.app.ui.v2.comp.emptyState
-import com.tiantong.spark.app.ui.v2.comp.gradient
 import com.tiantong.spark.app.ui.v2.comp.icon
 import com.tiantong.spark.app.ui.v2.comp.lp
 import com.tiantong.spark.app.ui.v2.comp.row
@@ -36,6 +29,7 @@ import com.tiantong.spark.app.ui.v2.comp.switchChip
 import com.tiantong.spark.app.ui.v2.comp.text
 import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
+import com.tiantong.spark.app.ui.v2.state.AppState.BoardStats
 import com.tiantong.spark.app.ui.v2.state.Membership
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 import java.util.Date
@@ -58,143 +52,70 @@ class HomeScreen(private val shell: Shell) : PageView {
 
     private fun fill(root: LinearLayout) {
         root.removeAllViews()
-        root.addView(hero())
-        root.addView(segmentRow1())
-        root.addView(segmentRow2())
+        val stats = shell.state.boardStats()
+        root.addView(hero(stats))
+        root.addView(segmentRow1(stats))
+        root.addView(segmentRow2(stats))
         root.addView(listOfConversations())
         root.addView(explainCard())
     }
 
-    private fun hero(): View {
+    private fun hero(stats: BoardStats): View {
         val state = shell.state
-        val autoRows = state.autoRows()
-        val autoN = autoRows.size
-        val fixedIn = state.fixedSendCount()
-        val sparkIn = (autoN - fixedIn).coerceAtLeast(0)
-        val noN = state.noSendCount()
-
-        val statRows = if (autoN > 0) autoRows else state.visible()
-        val done = statRows.count { state.sentToday(it.conversationId) }
-        val lit = statRows.count { it.state == 1 }
-
-        val frame = FrameLayout(ctx).apply {
-            background = ctx.gradient(Tokens.HERO_START, Tokens.HERO_END, Tokens.R_XL)
-            clipToOutline = true
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, ctx.dpF(Tokens.R_XL.toFloat()))
-                }
-            }
-            layoutParams = ctx.lp(MATCH, WRAP, top = 10, bottom = 12)
-        }
-
-        val glow = ctx.dp(170)
-        frame.addView(
-            View(ctx).apply { background = GlowDrawable(Tokens.ACCENT) },
-            FrameLayout.LayoutParams(glow, glow).apply {
-                gravity = Gravity.TOP or Gravity.END
-                topMargin = -ctx.dp(50)
-                rightMargin = -ctx.dp(40)
-            },
-        )
-
-        val body = ctx.column().apply {
-            setPadding(ctx.dp(18), ctx.dp(12), ctx.dp(18), ctx.dp(15))
-        }
-        frame.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
-
-        body.addView(
-            ctx.row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                val online = state.hostOnline()
-                addView(
-                    View(ctx).apply {
-                        background = ctx.shape(if (online) Tokens.OK else Tokens.STATUS_OFF, 5)
-                    },
-                    ctx.lp(5, 5, right = 7),
-                )
-                addView(ctx.text("记录时间 ${recordTime()} · 抖音" + if (online) "在线" else "离线", 11.5f, Tokens.ON_HERO_DIM))
-            },
-        )
-
-        body.addView(
-            ctx.row().apply {
-                addView(heroStat("$autoN", "自动发送", Gravity.START), ctx.lp(0, WRAP, 1f))
-                addView(heroStat("$done", "已续", Gravity.CENTER_HORIZONTAL), ctx.lp(0, WRAP, 1f))
-                addView(heroStat("$lit", "已燃", Gravity.END), ctx.lp(0, WRAP, 1f))
-            },
-            ctx.lp(MATCH, WRAP, top = 10),
-        )
-
-        body.addView(
-            ctx.row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(stat("固定发", fixedIn), ctx.lp(WRAP, WRAP, right = 14))
-                addView(stat("有火花", sparkIn), ctx.lp(WRAP, WRAP, right = 14))
-                addView(stat("不续", noN), ctx.lp(WRAP, WRAP))
-            },
-            ctx.lp(MATCH, WRAP, top = 8),
-        )
-
-        val hint = (if (state.config.enabled) "自动续火花已开启" else "自动续火花已关闭") +
-            " · 下一轮 ${nextRound()}"
-        body.addView(ctx.text(hint, 11.5f, 0x80FFFFFF.toInt()), ctx.lp(MATCH, WRAP, top = 4))
-        return frame
-    }
-
-    private fun heroStat(value: String, suffix: String, gravity: Int = Gravity.CENTER_HORIZONTAL): View =
-        ctx.column().apply {
-            this.gravity = gravity
-            addView(
-                ctx.row().apply {
-                    this.gravity = Gravity.BOTTOM
-                    addView(ctx.text(value, 26f, Tokens.ON_HERO, bold = true))
-                    addView(
-                        ctx.text(suffix, 11.5f, Tokens.ON_HERO_FAINT, bold = true),
-                        ctx.lp(WRAP, WRAP, left = 3, bottom = 3),
-                    )
-                },
-                ctx.lp(WRAP, WRAP),
+        val online = state.hostOnline()
+        val enabled = state.config.enabled
+        return Hero(
+            ctx, "记录时间 ${recordTime()}",
+            if (online) "抖音在线" else "抖音离线",
+            if (online) Tokens.STATUS_OK else Tokens.STATUS_OFF,
+        ).apply {
+            metrics(
+                HeroMetric("火花", stats.sparks),
+                HeroMetric("已燃", stats.lit, Tokens.STATUS_OK),
+                HeroMetric("待燃", stats.sparks - stats.lit, Tokens.STATUS_WAIT),
             )
+            metrics(
+                HeroMetric("自动发送", stats.auto), HeroMetric("固定发送", stats.fixedIn),
+                HeroMetric("已发", stats.sent, Tokens.STATUS_OK), HeroMetric("已配文案", stats.auto - stats.missing),
+                HeroMetric("不发送", stats.skipped, Tokens.STATUS_ALERT), HeroMetric("固定不发", stats.fixedOut),
+                HeroMetric("待发", stats.pending, Tokens.STATUS_WAIT), HeroMetric("未配文案", stats.missing, Tokens.STATUS_ALERT),
+                columns = 4,
+            )
+            if (stats.excluded > 0) note("规则未纳入 ${stats.excluded}")
+            footer("自动续火花" to (if (enabled) "已开启" else "已关闭"), "下一轮" to (if (enabled) nextRound() else "—"))
         }
-
-    private fun stat(label: String, value: Int): View =
-        ctx.row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(ctx.text(label, 11.5f, Tokens.ON_HERO_FAINT))
-            addView(ctx.text(" $value", 11.5f, Tokens.ON_HERO, bold = true), ctx.lp(WRAP, WRAP, left = 2))
-        }
+    }
 
     private fun recordTime(): String =
         if (shell.state.recordedAt() <= 0) "还没抓到" else
-            TimeFmt.fmt("MM-dd HH:mm", Date(shell.state.recordedAt()))
+            TimeFmt.fmt("yyyy-MM-dd HH:mm", Date(shell.state.recordedAt()))
 
     private fun nextRound(): String {
         val hour = shell.state.config.alarmHour
         return if (hour < 0) "未设" else String.format(Locale.US, "%02d:%02d", hour, shell.state.config.alarmMinute)
     }
 
-    private fun segmentRow1(): View {
+    private fun segmentRow1(stats: BoardStats): View {
         val state = shell.state
         val labels = listOf(
-            "全部 ${state.visible().size}",
-            "已燃 ${state.litCount()}",
-            "待互动 ${state.waitingCount()}",
-            "待发 ${state.todoCount()}",
-            "无火花 ${state.deadCount()}",
+            "全部 ${stats.total}",
+            "已燃 ${stats.lit}",
+            "待互动 ${stats.waiting}",
+            "待发 ${stats.pending}",
+            "无火花 ${stats.total - stats.sparks}",
         )
         val selected = if (state.mstat >= 0) -1 else state.filter
-        return seg(labels, selected, top = 16, bottom = 5) { index ->
+        return seg(labels, selected, top = 10, bottom = 5) { index ->
             state.filter = index
             state.mstat = -1
             shell.rebuild()
         }
     }
 
-    private fun segmentRow2(): View {
+    private fun segmentRow2(stats: BoardStats): View {
         val state = shell.state
-        val labels = listOf("自动发送 ${state.autoCount()}", "不发送 ${state.noSendCount()}")
-        return seg(labels, state.mstat, top = 0, bottom = 12) { index ->
+        val labels = listOf("自动发送 ${stats.auto}", "不发送 ${stats.skipped}")
+        return seg(labels, state.mstat, top = 0, bottom = 10) { index ->
             state.mstat = if (state.mstat == index) -1 else index
             shell.rebuild()
         }
@@ -211,10 +132,11 @@ class HomeScreen(private val shell: Shell) : PageView {
             layoutParams = ctx.lp(MATCH, WRAP, top = top, bottom = bottom)
             setPadding(ctx.dp(3), ctx.dp(3), ctx.dp(3), ctx.dp(3))
             background = ctx.shape(Tokens.SEG_BG, Tokens.R_MD)
+            val compact = ctx.resources.configuration.screenWidthDp < 380 || labels.any { it.substringAfterLast(' ').length >= 3 }
             labels.forEachIndexed { index, label ->
                 val on = index == selected
                 addView(
-                    ctx.text(label, 13f, if (on) Tokens.INK else Tokens.INK_DIM, bold = on).apply {
+                    ctx.text(if (compact) label.replace(' ', '\n') else label, 12f, if (on) Tokens.INK else Tokens.STATUS_LABEL, bold = on).apply {
                         gravity = Gravity.CENTER
                         setPadding(0, ctx.dp(7), 0, ctx.dp(7))
                         if (on) {
@@ -233,7 +155,7 @@ class HomeScreen(private val shell: Shell) : PageView {
         val state = shell.state
         val member = state.mstat >= 0
         val items = state.listRows()
-        val box = ctx.column().apply { background = ctx.shape(Tokens.SURFACE, 18) }
+        val box = ctx.column().apply { rounded(Tokens.SURFACE, Tokens.R_LG, 1, Tokens.CARD_BORDER) }
 
         val ghosts = state.ghostsFor(state.mstat)
         if (items.isEmpty() && ghosts.isEmpty()) {
@@ -369,7 +291,7 @@ class HomeScreen(private val shell: Shell) : PageView {
             setPadding(ctx.dp(15), ctx.dp(12), ctx.dp(15), ctx.dp(12))
             minimumHeight = ctx.dp(66)
 
-            if (state.touchedId == id) background = ctx.shape(0x0F12B886, 18)
+            if (state.touchedId == id) background = ctx.shape(Tokens.OK_SOFT, Tokens.R_LG)
             isClickable = true
             setOnClickListener { shell.openEditor(conversationId = id) }
 
@@ -512,17 +434,15 @@ class HomeScreen(private val shell: Shell) : PageView {
     }
 
     private fun tag(label: String, color: Int, tint: Int): TextView =
-        ctx.text(label, 10.5f, color, bold = true).apply {
-            setPadding(ctx.dp(7), ctx.dp(2), ctx.dp(7), ctx.dp(2))
-            background = ctx.shape(tint, 6)
-        }
+        ctx.badge(label, color, tint)
 
     private fun explainCard(): View {
         val box = ctx.card()
         box.addView(ctx.text("说明", Tokens.T_SECTION, Tokens.INK_DIM, bold = true))
         val lines = listOf(
             "未配文案：没写脚本、也没挂宏的会话（模板正文不参与判定），自动发送会跳过，主页手动勾选发送同样跳过。",
-            "规则：已燃 / 待互动 一定在名单里，每天自动续一次 —— 已燃只是今天续过了，明天照样续。",
+            "待燃包含所有有火花但尚未点燃的会话。已发按今日记录统计，待发含未配文案的会话。",
+            "文案统计范围为自动发送名单。规则未纳入指有火花、未固定归属且被当前规则排除的会话。",
             "到期：火苗已断、抖音给了「N 天后消失」，就挂一整枚红色「N 天后消失」徽章；是否把这类救回来，由设置里的「续火花规则」决定。",
             "续火花规则：待发 / 待重燃 / 火花天数 / 群聊 / 发送时段都可自定义，但只决定“谁被自动续”，徽章永远显示抖音的真实状态。",
             "固定发：没火花也每天发 —— 想从头点亮没火花的人、或者已燃的大火花想额外兜底，都用这个。",
@@ -537,34 +457,4 @@ class HomeScreen(private val shell: Shell) : PageView {
         }
         return box
     }
-}
-
-private class GlowDrawable(private val color: Int) : Drawable() {
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isDither = true }
-
-    override fun draw(canvas: Canvas) {
-        val r = bounds.width().coerceAtMost(bounds.height()) / 2f
-        if (r <= 0f) return
-        paint.shader = RadialGradient(
-            bounds.exactCenterX(),
-            bounds.exactCenterY(),
-            r,
-            intArrayOf((color and 0x00FFFFFF) or 0x8C000000.toInt(), color and 0x00FFFFFF),
-            floatArrayOf(0f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), r, paint)
-    }
-
-    override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha
-    }
-
-    override fun setColorFilter(colorFilter: ColorFilter?) {
-        paint.colorFilter = colorFilter
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

@@ -82,17 +82,46 @@ class AppState(context: Context) {
         sortedRows(visible().filter { sentToday(it.conversationId) || needsRenew(it) })
 
     fun pending(): List<ConversationSnapshot> =
-        renewable().filter { !sentToday(it.conversationId) && needsRenew(it) }
+        sortedRows(visible().filter(::isPending))
 
     fun needsRenew(snapshot: ConversationSnapshot): Boolean = config.needsRenewal(snapshot)
 
-    fun litCount(): Int = visible().count { it.state == 1 }
+    private fun isLit(row: ConversationSnapshot) = row.hasSpark && row.state == 1
 
-    fun waitingCount(): Int = visible().count { sentToday(it.conversationId) && (it.state == 2 || it.state == 3) }
+    private fun isWaiting(row: ConversationSnapshot) =
+        row.hasSpark && (row.state == 2 || row.state == 3) && sentToday(row.conversationId)
 
-    fun deadCount(): Int = visible().count { !it.hasSpark }
+    private fun isPending(row: ConversationSnapshot) = needsRenew(row) && !sentToday(row.conversationId)
 
-    fun todoCount(): Int = visible().count { needsRenew(it) && !sentToday(it.conversationId) }
+    fun todoCount(): Int = visible().count(::isPending)
+
+    data class BoardStats(
+        val total: Int, val sparks: Int, val lit: Int, val waiting: Int,
+        val auto: Int, val fixedIn: Int, val fixedOut: Int, val excluded: Int,
+        val sent: Int, val pending: Int, val missing: Int,
+    ) {
+        val skipped get() = total - auto
+    }
+
+    fun boardStats(): BoardStats {
+        val rows = visible()
+        val auto = rows.filter(::inAutoList)
+        return BoardStats(
+            total = rows.size,
+            sparks = rows.count { it.hasSpark },
+            lit = rows.count(::isLit),
+            waiting = rows.count(::isWaiting),
+            auto = auto.size,
+            fixedIn = rows.count { membershipOf(it.conversationId) == Membership.RENEW },
+            fixedOut = rows.count { membershipOf(it.conversationId) == Membership.SKIP },
+            excluded = rows.count {
+                it.hasSpark && membershipOf(it.conversationId) == Membership.AUTO && !inAutoList(it)
+            },
+            sent = rows.count { sentToday(it.conversationId) },
+            pending = rows.count(::isPending),
+            missing = noBodyCount(auto.map { it.conversationId }),
+        )
+    }
 
     fun recordedAt(): Long =
         config.snapshots.maxOfOrNull { it.updatedAt }?.takeIf { it > 0 } ?: config.hostNoteAt
@@ -102,9 +131,9 @@ class AppState(context: Context) {
 
     fun shown(): List<ConversationSnapshot> {
         val base = when (filter) {
-            1 -> visible().filter { it.state == 1 }
-            2 -> visible().filter { sentToday(it.conversationId) && (it.state == 2 || it.state == 3) }
-            3 -> visible().filter { needsRenew(it) && !sentToday(it.conversationId) }
+            1 -> visible().filter(::isLit)
+            2 -> visible().filter(::isWaiting)
+            3 -> visible().filter(::isPending)
             4 -> visible().filter { !it.hasSpark }
             else -> visible()
         }
@@ -184,12 +213,10 @@ class AppState(context: Context) {
 
     fun noSendCount(): Int = noSendRows().size
 
-    fun fixedSendCount(): Int = autoRows().count { membershipOf(it.conversationId) == Membership.RENEW }
-
     fun hasScript(id: String): Boolean = noBodyCount(listOf(id)) == 0
 
     fun noTextNeeded(snapshot: ConversationSnapshot): Boolean =
-        !hasScript(snapshot.conversationId) && needsRenew(snapshot) && !sentToday(snapshot.conversationId)
+        isPending(snapshot) && !hasScript(snapshot.conversationId)
 
     fun sortedRows(rows: List<ConversationSnapshot>): List<ConversationSnapshot> {
         if (rows.size <= 1) return rows

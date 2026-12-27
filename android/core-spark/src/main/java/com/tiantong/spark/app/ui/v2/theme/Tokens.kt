@@ -28,11 +28,13 @@ object Tokens {
     val STATUS_OFF = 0xFF8A8F98.toInt()
     val CARD_BORDER = 0x12000000
 
-    val HERO_START = 0xFF1B1D24.toInt()
-    val HERO_END = 0xFF2B2F3A.toInt()
-    val ON_HERO = 0xFFFFFFFF.toInt()
-    val ON_HERO_DIM = 0x9EFFFFFF.toInt()
-    val ON_HERO_FAINT = 0x8CFFFFFF.toInt()
+    val STATUS_LABEL = 0x8F14161C.toInt()
+    val STATUS_OK = 0xFF0E9F76.toInt()
+    val STATUS_WAIT = 0xFFC27C00.toInt()
+    val STATUS_ALERT = 0xFFD93A57.toInt()
+    val MEDIA_START = 0xFF1B1D24.toInt()
+    val MEDIA_END = 0xFF2B2F3A.toInt()
+    val ON_MEDIA_DIM = 0x9EFFFFFF.toInt()
     val SEG_BG = 0xFFE7E9EE.toInt()
     val SWITCH_OFF = 0xFFDDE0E6.toInt()
     val CHEV = 0xFFC3C7CF.toInt()
@@ -47,7 +49,8 @@ object Tokens {
     const val R_SM = 8
     const val R_MD = 12
     const val R_LG = 16
-    const val R_XL = 22
+    const val R_XL = 20
+    const val R_SHEET = 24
     const val R_PILL = 100
 
     const val T_TITLE = 19f
@@ -55,6 +58,8 @@ object Tokens {
     const val T_BODY = 15f
     const val T_SUB = 13f
     const val T_TINY = 11f
+    const val T_METRIC = 22f
+    const val T_STATUS = 10f
     const val T_MONO = 13f
     const val CARD_GAP = 10
 

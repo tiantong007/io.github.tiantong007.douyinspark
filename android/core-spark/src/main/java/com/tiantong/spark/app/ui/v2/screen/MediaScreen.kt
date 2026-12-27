@@ -10,6 +10,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.tiantong.spark.app.media.MediaRecord
 import com.tiantong.spark.app.media.MediaRecordStore
+import com.tiantong.spark.app.ui.v2.comp.Hero
+import com.tiantong.spark.app.ui.v2.comp.HeroMetric
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
 import com.tiantong.spark.app.ui.v2.comp.badge
@@ -66,7 +68,8 @@ class MediaScreen(private val shell: Shell) : PageView {
         val current = records.firstOrNull { it.id == selectedId } ?: latest
         selectedId = current?.id
 
-        renderHeader(root, latest, loading)
+        val payload = runCatching { JSONObject(current?.payload ?: "{}") }.getOrNull() ?: JSONObject()
+        renderHeader(root, current, records.size, payload)
 
         if (latest == null) {
             root.addView(ctx.sectionLabel("还没有作品"))
@@ -86,49 +89,34 @@ class MediaScreen(private val shell: Shell) : PageView {
         }
 
         val cur = current ?: latest
-        val payload = runCatching { JSONObject(cur.payload) }.getOrNull() ?: JSONObject()
         renderWork(root, cur, payload)
         renderLinks(root, payload)
         renderRecords(root, records)
         addFooterHint(root)
     }
 
-    private fun renderHeader(root: LinearLayout, latest: MediaRecord?, loading: Boolean) {
+    private fun renderHeader(root: LinearLayout, current: MediaRecord?, count: Int, payload: JSONObject) {
+        val (label, color) = when {
+            loading -> "读取中…" to Tokens.INFO
+            current != null -> "已采集" to Tokens.STATUS_OK
+            else -> "未采集" to Tokens.STATUS_WAIT
+        }
+        val title = if (current == null) "媒体明细" else "采集时间 ${shortTime(current.capturedAt)}"
+        root.addView(
+            Hero(ctx, title, label, color).apply {
+                metrics(
+                    HeroMetric("记录", count),
+                    HeroMetric("视频直链", payload.optJSONObject("video")?.optJSONArray("playUrls")?.length() ?: 0),
+                    HeroMetric("图片", payload.optJSONArray("images")?.length() ?: 0),
+                )
+            },
+        )
         root.addView(
             ctx.card().apply {
-                addView(ctx.text("媒体明细", Tokens.T_TITLE, Tokens.INK, bold = true))
+                addView(ctx.text("在抖音打开目标作品后，可通过本机 MCP 服务在后台读取。", 12f, Tokens.STATUS_LABEL))
                 addView(
-                    ctx.text(
-                        "先在抖音打开目标作品，再回来点「采当前作品」直接后台读取，不切前台；需 full 版且开启 MCP 服务。直链带签名会过期，优先用分享链接。",
-                        12f, Tokens.INK_DIM,
-                    ).apply {
-                        setLineSpacing(ctx.dpF(2f), 1f)
-                        setPadding(0, ctx.dp(5), 0, ctx.dp(10))
-                    },
-                )
-                addView(
-                    ctx.row().apply {
-                        addView(ctx.miniButton("采当前作品", primary = true) { requestCapture() })
-                        val label =
-                            when {
-                                loading -> "读取中…"
-                                latest != null -> "已采集 · ${shortTime(latest.capturedAt)}"
-                                else -> "未采集"
-                            }
-                        val fg =
-                            when {
-                                loading -> Tokens.INFO
-                                latest != null -> Tokens.OK
-                                else -> Tokens.WARN
-                            }
-                        val bg =
-                            when {
-                                loading -> Tokens.INFO_SOFT
-                                latest != null -> Tokens.OK_SOFT
-                                else -> Tokens.WARN_SOFT
-                            }
-                        addView(ctx.badge(label, fg, bg), ctx.lp(WRAP, WRAP, left = 8))
-                    },
+                    ctx.miniButton("采当前作品", primary = true) { requestCapture() }.apply { isEnabled = !loading },
+                    ctx.lp(WRAP, WRAP, top = 10),
                 )
             },
         )
@@ -443,14 +431,14 @@ class MediaScreen(private val shell: Shell) : PageView {
 
     private fun thumb(label: String?, iconSize: Float): View =
         FrameLayout(ctx).apply {
-            background = ctx.gradient(Tokens.HERO_START, Tokens.HERO_END, 12)
+            background = ctx.gradient(Tokens.MEDIA_START, Tokens.MEDIA_END, Tokens.R_MD)
             addView(
-                ctx.icon(Tokens.Icon.PLAY, iconSize, Tokens.ON_HERO),
+                ctx.icon(Tokens.Icon.PLAY, iconSize, Tokens.SURFACE),
                 FrameLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER },
             )
             if (!label.isNullOrBlank()) {
                 addView(
-                    ctx.text(label, 11f, Tokens.ON_HERO_DIM).apply { gravity = Gravity.CENTER },
+                    ctx.text(label, 11f, Tokens.ON_MEDIA_DIM).apply { gravity = Gravity.CENTER },
                     FrameLayout.LayoutParams(MATCH, WRAP).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL },
                 )
             }

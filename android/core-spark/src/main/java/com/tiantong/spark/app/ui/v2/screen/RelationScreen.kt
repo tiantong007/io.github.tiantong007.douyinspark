@@ -9,6 +9,8 @@ import com.tiantong.spark.app.relation.RelationDiffEngine
 import com.tiantong.spark.app.relation.RelationSnapshot
 import com.tiantong.spark.app.relation.RelationSnapshotStore
 import com.tiantong.spark.app.relation.RelationUser
+import com.tiantong.spark.app.ui.v2.comp.Hero
+import com.tiantong.spark.app.ui.v2.comp.HeroMetric
 import com.tiantong.spark.app.ui.v2.comp.MATCH
 import com.tiantong.spark.app.ui.v2.comp.WRAP
 import com.tiantong.spark.app.ui.v2.comp.badge
@@ -17,7 +19,6 @@ import com.tiantong.spark.app.ui.v2.comp.column
 import com.tiantong.spark.app.ui.v2.comp.divider
 import com.tiantong.spark.app.ui.v2.comp.dp
 import com.tiantong.spark.app.ui.v2.comp.emptyState
-import com.tiantong.spark.app.ui.v2.comp.gradient
 import com.tiantong.spark.app.ui.v2.comp.icon
 import com.tiantong.spark.app.ui.v2.comp.lp
 import com.tiantong.spark.app.ui.v2.comp.miniButton
@@ -83,7 +84,7 @@ class RelationScreen(private val shell: Shell) : PageView {
         val diff = base?.let { RelationDiffEngine.diff(target, it) }
         val seqOf = history.withIndex().associate { it.value.sortKey() to it.index + 1 }
 
-        renderHero(root, target, seqOf[target.sortKey()] ?: 0, diff)
+        renderHero(root, target, base, seqOf)
         renderHeader(root, latest, target, base, seqOf)
         if (diff != null && base != null) {
             renderCompareHeader(root, base, target, seqOf, history)
@@ -175,65 +176,50 @@ class RelationScreen(private val shell: Shell) : PageView {
         )
     }
 
-    private fun renderHero(root: LinearLayout, target: RelationSnapshot, seq: Int, diff: RelationDiff?) {
-        val mutual =
-            target.following.map { it.uid }.toSet()
-                .intersect(target.followers.map { it.uid }.toSet())
-                .size
-        val online = shell.state.config.hostAliveAt > 0
-        val label = "记录 #$seq · ${stamp(target)} · ${if (online) "抖音在线" else "等待抖音连接"}"
-        val newF = diff?.newFollowers?.size ?: 0
-        val lostF = diff?.lostFollowers?.size ?: 0
-        val net = newF - lostF
+    private fun renderHero(
+        root: LinearLayout,
+        target: RelationSnapshot,
+        base: RelationSnapshot?,
+        seqOf: Map<String, Int>,
+    ) {
+        fun mutual(snapshot: RelationSnapshot): Int =
+            snapshot.following.map { it.uid }.toSet().intersect(snapshot.followers.map { it.uid }.toSet()).size
 
-        root.addView(
-            ctx.column().apply {
-                background = ctx.gradient(Tokens.HERO_START, Tokens.HERO_END, 18)
-                setPadding(ctx.dp(16), ctx.dp(16), ctx.dp(16), ctx.dp(16))
-                layoutParams = ctx.lp(MATCH, WRAP, top = 12)
-                addView(
-                    ctx.row().apply {
-                        addView(View(ctx).apply { background = ctx.shape(Tokens.OK, 3) }, ctx.lp(6, 6, right = 6))
-                        addView(ctx.text(label, 11.5f, Tokens.ON_HERO_DIM))
-                    },
+        fun change(label: String, delta: Int): HeroMetric {
+            val color = when {
+                delta > 0 -> Tokens.STATUS_OK
+                delta < 0 -> Tokens.STATUS_ALERT
+                else -> Tokens.INK
+            }
+            return HeroMetric(label, signed(delta), color)
+        }
+
+        val online = shell.state.hostOnline()
+        val count = mutual(target)
+        val auto = shell.state.config.relationSnapshotEnabled
+        val title = "记录 #${seqOf[target.sortKey()]} · ${stamp(target)}"
+        val card = Hero(
+            ctx, title, if (online) "抖音在线" else "抖音离线",
+            if (online) Tokens.STATUS_OK else Tokens.STATUS_OFF,
+        ).apply {
+            metrics(
+                HeroMetric("关注", target.following.size),
+                HeroMetric("粉丝", target.followers.size),
+                HeroMetric("互关", count),
+            )
+            if (base != null) {
+                metrics(
+                    change("关注变化", target.following.size - base.following.size),
+                    change("粉丝变化", target.followers.size - base.followers.size),
+                    change("互关变化", count - mutual(base)),
                 )
-                addView(
-                    ctx.row().apply {
-                        gravity = Gravity.BOTTOM
-                        addView(bigStat(target.following.size, "关注"), ctx.lp(0, WRAP, 1f))
-                        addView(bigStat(target.followers.size, "粉丝"), ctx.lp(0, WRAP, 1f))
-                        addView(bigStat(mutual, "互关"), ctx.lp(0, WRAP, 1f))
-                    },
-                    ctx.lp(MATCH, WRAP, top = 12),
-                )
-                addView(
-                    ctx.row().apply {
-                        addView(heroStat("净变化", signed(net)), ctx.lp(WRAP, WRAP, right = 16))
-                        addView(heroStat("掉粉", if (lostF > 0) "-$lostF" else "0"), ctx.lp(WRAP, WRAP, right = 16))
-                        addView(heroStat("新增", if (newF > 0) "+$newF" else "0"))
-                    },
-                    ctx.lp(MATCH, WRAP, top = 10),
-                )
-                addView(
-                    ctx.text("每天一份，保留 30 份 · 下次打开抖音自动采集", 11f, Tokens.ON_HERO_FAINT),
-                    ctx.lp(MATCH, WRAP, top = 10),
-                )
-            },
-        )
+            }
+            if (!target.complete || base?.complete == false) note("快照不完整，仅统计已采集的数据")
+            val reference = if (base == null) "无" else "#${seqOf[base.sortKey()]} · ${stamp(base)}"
+            footer("对比记录" to reference, "自动采集" to (if (auto) "开" else "关"))
+        }
+        root.addView(card)
     }
-
-    private fun bigStat(count: Int, label: String): LinearLayout =
-        ctx.row().apply {
-            gravity = Gravity.BOTTOM
-            addView(ctx.text("$count", 26f, Tokens.ON_HERO, bold = true))
-            addView(ctx.text(label, 11f, Tokens.ON_HERO_DIM), ctx.lp(WRAP, WRAP, left = 4, bottom = 3))
-        }
-
-    private fun heroStat(label: String, value: String): LinearLayout =
-        ctx.row().apply {
-            addView(ctx.text("$label ", 11.5f, Tokens.ON_HERO_DIM))
-            addView(ctx.text(value, 11.5f, Tokens.ON_HERO, bold = true))
-        }
 
     private fun renderCompareHeader(
         root: LinearLayout,

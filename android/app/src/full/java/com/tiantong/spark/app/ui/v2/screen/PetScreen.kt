@@ -6,6 +6,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.tiantong.spark.app.config.ConfigClient
 import com.tiantong.spark.app.config.SparkConfig
+import com.tiantong.spark.app.ui.v2.comp.Hero
+import com.tiantong.spark.app.ui.v2.comp.HeroMetric
 import com.tiantong.spark.app.ui.v2.comp.badge
 import com.tiantong.spark.app.ui.v2.comp.card
 import com.tiantong.spark.app.ui.v2.comp.column
@@ -48,7 +50,8 @@ class PetScreen(private val shell: Shell) : PageView {
         val cfg = state.config
         val petState = parseState(cfg.petStateJson)
         val pets = petState?.optJSONArray("pets") ?: JSONArray()
-        root.addView(headerCard(cfg, petState))
+        root.addView(headerCard(cfg, petState, pets.length()))
+        root.addView(controls(cfg))
         if (pets.length() == 0) {
             root.addView(
                 context.emptyState(
@@ -70,42 +73,33 @@ class PetScreen(private val shell: Shell) : PageView {
         root.addView(footer())
     }
 
-    private fun headerCard(cfg: SparkConfig, petState: JSONObject?): View =
-        context.card().apply {
-            addView(context.text("精灵自动化", Tokens.T_TITLE, Tokens.INK, bold = true))
-            val balance = petState?.optInt("sparkBalance", -1) ?: -1
-            val closeness = petState?.optInt("closeness", -1) ?: -1
-            val level = petState?.optInt("levelNum", -1) ?: -1
-            addView(
-                context.text(
-                    "火星余额 ${if (balance >= 0) balance else "—"} · 亲密度 ${if (closeness >= 0) closeness else "—"} · 等级 ${if (level > 0) "Lv.$level" else "—"}",
-                    13f,
-                    Tokens.INK,
-                ).apply { setPadding(0, context.dp(6), 0, 0) },
+    private fun headerCard(cfg: SparkConfig, petState: JSONObject?, count: Int): View {
+        val updated = petState?.optLong("updatedAt", 0L) ?: 0L
+        val error = petState?.optString("error").orEmpty()
+        val title = if (updated > 0) "缓存时间 ${TimeFmt.fmt("MM-dd HH:mm", Date(updated))}" else "精灵自动化"
+        val (label, color) = when {
+            error.isNotBlank() -> "同步异常" to Tokens.STATUS_ALERT
+            updated > 0 -> "已同步" to Tokens.STATUS_OK
+            else -> "待同步" to Tokens.STATUS_WAIT
+        }
+        fun cached(key: String) = petState?.optInt(key, -1)?.takeIf { it >= 0 }?.toString() ?: "—"
+        val level = petState?.optInt("levelNum", -1)?.takeIf { it > 0 }?.let { "Lv.$it" } ?: "—"
+        return Hero(context, title, label, color).apply {
+            metrics(
+                HeroMetric("火星余额", cached("sparkBalance")),
+                HeroMetric("亲密度", cached("closeness")),
+                HeroMetric("等级", level),
+                stacked = true,
             )
-            val updated = petState?.optLong("updatedAt", 0L) ?: 0L
-            if (updated > 0) {
-                addView(
-                    context.text(
-                        "缓存时间 ${TimeFmt.fmt("MM-dd HH:mm", Date(updated))}",
-                        11.5f,
-                        Tokens.INK_DIM,
-                    ).apply { setPadding(0, context.dp(3), 0, 0) },
-                )
-            }
-            if (cfg.petLastResult.isNotBlank()) {
-                addView(
-                    context.text("最近结果：${cfg.petLastResult}", 11.5f, Tokens.INK_DIM)
-                        .apply { setPadding(0, context.dp(3), 0, 0) },
-                )
-            }
-            val error = petState?.optString("error").orEmpty()
+            footer("精灵" to count.toString(), "最近结果" to cfg.petLastResult.ifBlank { "—" })
             if (error.isNotBlank()) {
-                addView(
-                    context.text("错误：$error", 11.5f, Tokens.DANGER)
-                        .apply { setPadding(0, context.dp(3), 0, 0) },
-                )
+                addView(context.text("错误：$error", 11.5f, Tokens.STATUS_ALERT))
             }
+        }
+    }
+
+    private fun controls(cfg: SparkConfig): View =
+        context.card().apply {
             addView(
                 context.row().apply {
                     setPadding(0, context.dp(10), 0, 0)

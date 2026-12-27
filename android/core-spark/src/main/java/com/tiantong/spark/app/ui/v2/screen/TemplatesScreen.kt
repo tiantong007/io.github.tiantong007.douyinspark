@@ -263,20 +263,8 @@ class TemplatesScreen(private val shell: Shell) : PageView {
 
         val groups: List<Pair<String, (com.tiantong.spark.app.config.model.ConversationSnapshot) -> Boolean>> = listOf(
             "全部" to { _ -> true },
-            "已燃" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.LIT },
-            "重燃中" to { s ->
-                s.kind() == com.tiantong.spark.app.config.model.SparkKind.RELIGHT ||
-                    s.kind() == com.tiantong.spark.app.config.model.SparkKind.RELIGHT_VANISH
-            },
-            "待互动" to {
-                s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.WAITING &&
-                    shell.state.sentToday(s.conversationId)
-            },
-            "待发" to {
-                s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.WAITING &&
-                    !shell.state.sentToday(s.conversationId)
-            },
-            "无火花" to { s -> s.kind() == com.tiantong.spark.app.config.model.SparkKind.NONE },
+            "有火花" to { s -> s.hasSpark },
+            "无火花" to { s -> !s.hasSpark },
         )
 
         val picked = LinkedHashSet<String>()
