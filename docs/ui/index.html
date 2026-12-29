@@ -1212,7 +1212,7 @@ button:active:not(:disabled){filter:brightness(.95)}
   <div id="previewBrand"><strong>续火花</strong><small>离线预览</small></div>
   <div class="modeswitch" role="group" aria-label="预览版本">
     <button data-mode="lite" onclick="setFlavor('lite')">Lite</button>
-    <button data-mode="full" onclick="setFlavor('full')">Full</button>
+    <button data-mode="full" onclick="setFlavor('full')">Pro</button>
   </div>
 </header>
 <div class="layout">
@@ -1234,24 +1234,26 @@ button:active:not(:disabled){filter:brightness(.95)}
 # 抖音续火花cc · 抖音procc
 
 <!-- version-anchor: v4.5.0 (405000) -->
-**v4.5.0**（versionCode 405000） · Android 9 及以上 · Root 和 LSPosed · 作用域选抖音
-
-给好友和群聊准备不同的文字或表情，在「今天」查看哪些会话还要发、哪些缺文案。可以逐条预览后手动发，也可以按名单和时段自动续火花。
+当前版本 **v4.5.0**（versionCode 405000）。
 
 [下载安装包](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases) · [打开网页预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html) · [反馈问题](https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues)
 
 | 选哪个版本 | 安装包 | 功能 |
 |---|---|---|
-| [抖音续火花cc · Lite](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark) | `douyinspark.apk` | 今天、会话名单、模板、设置和使用文档 |
-| [抖音procc · Full](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro) | `douyinpro.apk` | 含 Lite 全部功能，另有精灵、媒体明细、关系变化、工具台和调试 |
+| [抖音续火花cc · Lite](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark) | `douyinspark.apk` | 自动续火花，会话名单、文案模板、定时唤醒与补发 |
+| [抖音procc · Pro](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro) | `douyinpro.apk` | 包含 Lite 全部功能，另有精灵、媒体明细、关系变化和工具台 |
 
-只用续火花选 Lite。两版可同时安装，配置各自保存。检测到 Full 时，Lite 会让出续火花任务。双版同装请启用并配置 Full。
+**安装要求**　Android 9 及以上，已取得 Root 权限并安装 LSPosed。模块作用域勾选「抖音」。
 
-网页顶部可切换 Lite 和 Full，右上角菜单打开全部页面。会话和操作结果用示例数据，刷新即还原。网页不会连接抖音或发送消息。「支持作者」里的微信赞赏码与 App 相同，可放大和保存。
+只想自动续火花，选 Lite。还需要精灵、媒体明细、关系变化或工具台，选 Pro（Full）。两版的配置各自保存。同时安装时，Lite 会让出续火花任务，请启用并配置 Pro。
+
+给好友和群聊准备不同的文字或表情，在「今天」查看哪些会话还要发、哪些缺文案。可以逐条预览后手动发，也可以按名单和时段自动续火花。
+
+网页顶部可切换 Lite 和 Pro，右上角菜单打开全部页面。会话和操作结果用示例数据，刷新即还原。网页不会连接抖音或发送消息。「支持作者」里的微信赞赏码与 App 相同，可放大和保存。
 
 ## 快速上手
 
-1. 安装一个版本，在 LSPosed 启用对应模块，作用域勾选「抖音」。强制停止抖音后重新打开，登录并进入消息页。
+1. 选择 Lite 或 Pro，安装后在 LSPosed 启用对应模块，作用域勾选「抖音」。强制停止抖音后重新打开，登录并进入消息页。
 2. 回到模块的「今天」，检查在线状态并点刷新。点火花总数进入「会话名单」。如果只想试用预览，先在「设置」关闭「自动续火花」，再配文案。
 3. 点一个会话展开详情，选择「编辑文案」。写好内容或套用模板，点「预览」核对效果后保存。
 4. 在「设置」顶部点「自动名单」，核对收件人。按需调整规则和发送时段，确认后再启用自动发送。需要每天定时执行时，另行开启「定时唤醒」。
@@ -1304,9 +1306,9 @@ button:active:not(:disabled){filter:brightness(.95)}
 
 「智能启动」优先尝试后台唤醒。锁屏且无响应时可能通过 Root 重启抖音。「Root 增强」会更早尝试重启，「仅静默」不使用 Root 重启。解锁使用手机时不会主动切换应用。
 
-## Full 扩展功能
+## Pro 扩展功能
 
-底栏最后一项在 Lite 是「手册」，在 Full 是「精灵」。Full 也可以从右上角菜单打开「使用文档」。
+底栏最后一项在 Lite 是「手册」，在 Pro 是「精灵」。Pro 也可以从右上角菜单打开「使用文档」。
 
 ### 精灵
 
@@ -1683,7 +1685,7 @@ function docsPage(){
   const brand=S.flavor==='full'?'抖音procc':'抖音续火花cc';
   const shortcuts=[['快速上手','play'],['续火花指南','flame'],['常见问题','info']];
   const links=shortcuts.map(([title,icon])=>`<button onclick="jumpTopic(${topics.indexOf(title)})">${lineIcon(icon,21)}${title}</button>`);
-  const header=uxBanner(brand,'v4.5.0 · '+(S.flavor==='full'?'Full':'Lite'),uxStatus('离线手册'),
+  const header=uxBanner(brand,'v4.5.0 · '+(S.flavor==='full'?'Pro':'Lite'),uxStatus('离线手册'),
     `<div class="ux-figures doc-links">${links.join('')}</div>`);
   const controls=`<div class="ux-actions stretch ux-operation">${uxBtn('Star','star',"openProject()")}${uxBtn('支持作者','petHeart',"supportAuthor()",'')}</div>`;
   const marks=topics.map(title=>shortcuts.find(([label])=>label===title)?.[1]||'book');
@@ -3012,11 +3014,11 @@ function petPage(){
 
 function debugPage(){
   const address='127.0.0.1:19320',base='http://'+address;
-  const header=uxBanner('调试服务 · Full',address+' · API v1',uxStatus(hostStatus().status,S.online),
+  const header=uxBanner('调试服务 · Pro',address+' · API v1',uxStatus(hostStatus().status,S.online),
     [['工具',TOOL_COUNT],['会话快照',D.rows.length],['今日已发',SENT().length]]);
   const controls=`<div class="ux-actions stretch ux-operation">${uxBtn('复制诊断','copy',"toast('离线预览 · 模拟复制诊断信息')")}${uxBtn('刷新','refresh',"render();toast('已刷新示例状态')",'')}</div>`;
   const endpoints=[['API 版本','1'],['Provider','io.github.tiantong007.douyinpro.config'],['REST',base+'/api'],['MCP',base+'/mcp'],['鉴权','仅本机回环']];
-  const runtime=[['进程','Full · 带工具层'],['宿主存活',S.online?'刚刚':'未连接'],['MCP 服务',S.mcp===false?'已关闭':'已开启'],['会话同步',`本地 ${D.rows.length} · 已确认火花 ${sparkCount()} · 重点待复核 ${reviews().length}`]];
+  const runtime=[['进程','Pro · 带工具层'],['宿主存活',S.online?'刚刚':'未连接'],['MCP 服务',S.mcp===false?'已关闭':'已开启'],['会话同步',`本地 ${D.rows.length} · 已确认火花 ${sparkCount()} · 重点待复核 ${reviews().length}`]];
   const connections=`<div class="ux-endpoints">${endpoints.slice(2,4).map(([k,url],i)=>`<button class="ux-row" onclick="toast('离线预览 · 模拟复制 ${k} 地址')">
     ${uxIcon(i?'grid':'link',i?'green':'blue')}<span class="ux-main"><b>${k}</b><small>${url}</small></span>${lineIcon('copy',16)}</button>`).join('')}</div>`;
   const pairs=rows=>rows.map(x=>uxPair(...x)).join('');
@@ -3074,7 +3076,7 @@ window.addEventListener('load', function(){
 
 function renderDrawer(brand){
   const full=S.flavor==='full',ids=Object.keys(PAGES).filter(canOpen);
-  const badge=`<span class="ux-token orange">${full?'Full':'Lite'}</span>`;
+  const badge=`<span class="ux-token orange">${full?'Pro':'Lite'}</span>`;
   function item(id){
     const page=PAGES[id],count=page.count?.();
     const fn=id==='home'?'homeStart()':id==='roster'?'toRoster()':`go('${id}')`;

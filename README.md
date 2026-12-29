@@ -1,41 +1,54 @@
-<div align="center">
-
 # 抖音续火花cc · 抖音procc
 
+<!-- homepage:start -->
 <p align="center">
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/v/release/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;display_name=release&amp;label=Release&amp;labelColor=eaf3ff&amp;color=b6dcff" alt="最新版本"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/downloads/tiantong007/io.github.tiantong007.douyinspark/total?style=flat&amp;label=Downloads&amp;labelColor=e0faf2&amp;color=9eead8" alt="本仓附件总下载量"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;label=Issues&amp;labelColor=fff4e1&amp;color=ffd498" alt="待处理问题"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/v/release/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;label=版本&amp;labelColor=f4efff&amp;color=d1befb&amp;display_name=release" height="24" alt="最新版本"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/downloads/tiantong007/io.github.tiantong007.douyinspark/total?style=flat&amp;label=下载量&amp;labelColor=e2faf4&amp;color=94e3d2" height="24" alt="本仓附件总下载量"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/stargazers"><img src="https://img.shields.io/github/stars/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;label=Star&amp;labelColor=fff9ed&amp;color=f3d69d" height="24" alt="主仓 Star"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;label=Issues&amp;labelColor=f5f7fb&amp;color=ccd7e6" height="24" alt="主仓问题反馈"></a>
 </p>
 
-<!-- version-anchor: v4.5.0 (405000) -->
-**v4.5.0**（versionCode 405000） · Android 9 及以上 · Root 和 LSPosed · 作用域选抖音
+| 版本 | 应用名称 | 主要功能 | 操作 |
+|:---:|---|---|:---:|
+| <a href="https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark"><img src="icons/badges/lite.svg" width="78" alt="Lite"></a> | **抖音续火花cc** | 自动续火花<br>会话名单、文案模板、定时唤醒与补发 | <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=lite"><img src="icons/badges/preview.svg" width="78" alt="预览 Lite"></a> <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest/download/douyinspark.apk"><img src="icons/badges/lite_apk.svg" width="78" alt="下载 douyinspark.apk"></a> |
+| <a href="https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro"><img src="icons/badges/full.svg" width="78" alt="Pro"></a> | **抖音procc** | 包含 Lite 全部功能<br>另有精灵、媒体明细、关系变化和工具台 | <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=full"><img src="icons/badges/preview.svg" width="78" alt="预览 Pro"></a> <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest/download/douyinpro.apk"><img src="icons/badges/full_apk.svg" width="78" alt="下载 douyinpro.apk"></a> |
+<!-- homepage:end -->
+
+**安装要求**　Android 9 及以上，已取得 Root 权限并安装 LSPosed。模块作用域勾选「抖音」。
+
+只想自动续火花，选 Lite。还需要精灵、媒体明细、关系变化或工具台，选 Pro（Full）。两版的配置各自保存。同时安装时，Lite 会让出续火花任务，请启用并配置 Pro。
 
 给好友和群聊准备不同的文字或表情，在「今天」查看哪些会话还要发、哪些缺文案。可以逐条预览后手动发，也可以按名单和时段自动续火花。
 
-[![打开网页预览](icons/badges/preview.svg)](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html) [![反馈问题](icons/badges/feedback.svg)](https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues)
-
-[![抖音续火花cc · Lite](icons/badges/lite.svg)](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark) [![`douyinspark.apk`](icons/badges/lite_apk.svg)](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest/download/douyinspark.apk)<br>
-今天、会话名单、模板、设置和使用文档
-
-[![抖音procc · Full](icons/badges/full.svg)](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro) [![`douyinpro.apk`](icons/badges/full_apk.svg)](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest/download/douyinpro.apk)<br>
-含 Lite 全部功能，另有精灵、媒体明细、关系变化、工具台和调试
-
-</div>
-
-只用续火花选 Lite。两版可同时安装，配置各自保存。检测到 Full 时，Lite 会让出续火花任务。双版同装请启用并配置 Full。
-
-网页顶部可切换 Lite 和 Full，右上角菜单打开全部页面。会话和操作结果用示例数据，刷新即还原。网页不会连接抖音或发送消息。「支持作者」里的微信赞赏码与 App 相同，可放大和保存。
+<!-- repo-only -->
+## 界面预览
 
 <p align="center">
-  <img src="docs/ui/preview-status.png" width="230" alt="Lite 今日待发及优先处理">
-  <img src="docs/ui/preview-drawer.png" width="230" alt="Lite 全部功能">
-  <img src="docs/ui/preview-drawer-b.png" width="230" alt="Full 全部功能">
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=lite&amp;page=home"><img src="docs/ui/preview-status.png" width="230" alt="今日待发与优先处理"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=lite&amp;panel=drawer"><img src="docs/ui/preview-drawer.png" width="230" alt="Lite 功能菜单"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=full&amp;panel=drawer"><img src="docs/ui/preview-drawer-b.png" width="230" alt="Pro 功能菜单"></a>
+  <br><sub>今日待发与优先处理 · Lite 功能菜单 · Pro 功能菜单（点图体验）</sub>
 </p>
+<!-- /repo-only -->
+
+网页顶部可切换 Lite 和 Pro，右上角菜单打开全部页面。会话和操作结果用示例数据，刷新即还原。网页不会连接抖音或发送消息。「支持作者」里的微信赞赏码与 App 相同，可放大和保存。
+
+<!-- repo-only -->
+## 功能总览
+
+| 想做什么 | 从哪里开始 |
+|---|---|
+| 查看今天要发给谁 | 在[「今天」](#今天还要发给谁)区分可发送、缺文案和待复核的会话。 |
+| 让不同好友收到不同内容 | [调整名单](#调整名单)，给好友或群聊[批量套模板](#给多个会话配文案)，再[逐条预览](#预览和发送)。 |
+| 每天定时续火花 | 在[定时与重试](#定时与重试)设置唤醒时间、允许发送的时段和补发次数。 |
+| 管理精灵（Pro） | 在[精灵](#精灵)查看喂养、互动和奖励，选择每天自动完成的任务。 |
+| 查看作品和关注变化（Pro） | 用[媒体明细和关系变化](#媒体和关系)查看当前作品的资源，或对比两次采集的关注和粉丝名单。 |
+| 连接本机工具（Pro） | 在[工具台和调试](#工具台和调试)搜索工具、检查服务状态，再[连接 REST 或 MCP](#连接)。 |
+<!-- /repo-only -->
 
 ## 快速上手
 
-1. 安装一个版本，在 LSPosed 启用对应模块，作用域勾选「抖音」。强制停止抖音后重新打开，登录并进入消息页。
+1. 选择 Lite 或 Pro，安装后在 LSPosed 启用对应模块，作用域勾选「抖音」。强制停止抖音后重新打开，登录并进入消息页。
 2. 回到模块的「今天」，检查在线状态并点刷新。点火花总数进入「会话名单」。如果只想试用预览，先在「设置」关闭「自动续火花」，再配文案。
 3. 点一个会话展开详情，选择「编辑文案」。写好内容或套用模板，点「预览」核对效果后保存。
 4. 在「设置」顶部点「自动名单」，核对收件人。按需调整规则和发送时段，确认后再启用自动发送。需要每天定时执行时，另行开启「定时唤醒」。
@@ -88,14 +101,15 @@
 
 「智能启动」优先尝试后台唤醒。锁屏且无响应时可能通过 Root 重启抖音。「Root 增强」会更早尝试重启，「仅静默」不使用 Root 重启。解锁使用手机时不会主动切换应用。
 
-## Full 扩展功能
+## Pro 扩展功能
 
-底栏最后一项在 Lite 是「手册」，在 Full 是「精灵」。Full 也可以从右上角菜单打开「使用文档」。
+底栏最后一项在 Lite 是「手册」，在 Pro 是「精灵」。Pro 也可以从右上角菜单打开「使用文档」。
 
 <p align="center">
-  <img src="icons/preview-pet.png" width="230" alt="Full 精灵今日任务与奖励">
-  <img src="docs/ui/preview-media.png" width="230" alt="Full 媒体明细">
-  <img src="docs/ui/preview-relation.png" width="230" alt="Full 关系变化">
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=full&amp;page=pet"><img src="icons/preview-pet.png" width="230" alt="精灵任务与奖励"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=full&amp;page=media"><img src="docs/ui/preview-media.png" width="230" alt="媒体明细"></a>
+  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html?mode=full&amp;page=relation"><img src="docs/ui/preview-relation.png" width="230" alt="关系变化"></a>
+  <br><sub>精灵任务与奖励 · 媒体明细 · 关系变化（点图体验）</sub>
 </p>
 
 ### 精灵
@@ -118,7 +132,48 @@
 
 「工具台」按 15 个分类列出 105 个工具，支持按名称、分类或用途搜索。「调试」显示接口地址、会话同步和运行状态，可以复制诊断信息。本机 REST 和 MCP 共用目录，服务随抖音进程运行。更改「设置 → 工具与服务 → MCP 服务」后重启抖音。只在可信环境中使用，避免将端口暴露到公网。
 
-[![工具目录](icons/badges/tools.svg)](https://github.com/tiantong007/io.github.tiantong007.douyinspark/blob/main/docs/工具目录.md) [![接口契约](icons/badges/api.svg)](https://github.com/tiantong007/io.github.tiantong007.douyinspark/blob/main/docs/接口契约.md)
+[工具目录](https://github.com/tiantong007/io.github.tiantong007.douyinspark/blob/main/docs/工具目录.md) · [接口契约](https://github.com/tiantong007/io.github.tiantong007.douyinspark/blob/main/docs/接口契约.md)
+
+<!-- repo-only -->
+## 开发说明
+
+<!-- version-anchor: v4.5.0 (405000) -->
+当前版本 **v4.5.0**（versionCode 405000）。
+
+### 工具分类
+
+| 用途 | 分类与工具数 |
+|---|---|
+| 会话和账号 | 私信 11 · 账号 9 · 续火花 10 · 精灵 6 · 通知 2 |
+| 作品和互动 | 视频 / 作品 6 · 搜索 2 · 评论 6 · 互动 3 · 发布 3 |
+| 数据和调试 | 数据库 4 · 配置 2 · 数据 5 · 系统 3 · 逆向调试 33 |
+
+### 连接
+
+在 Pro 的「调试」页确认服务已启动。电脑通过已授权的 ADB 连接手机后，可转发端口并读取工具列表。
+
+```powershell
+adb forward tcp:19320 tcp:19320
+curl.exe -s http://127.0.0.1:19320/api
+```
+
+MCP 客户端使用 Streamable HTTP，地址为 `http://127.0.0.1:19320/mcp`。Android 端还可通过只读 Provider 查询模块状态。
+
+### 构建
+
+在项目根目录按需执行一条命令。Lite 生成 `release/douyinspark.apk`，Pro 生成 `release/douyinpro.apk`。
+
+```powershell
+.\build.ps1 -Flavor lite
+.\build.ps1 -Flavor full
+```
+
+### 安全边界
+
+- Lite 不申请 `INTERNET` 权限，不启动本机工具服务。
+- Pro 的服务监听本机回环地址 `127.0.0.1:19320`。只在可信设备上转发，使用后可运行 `adb forward --remove tcp:19320` 取消转发。
+- 部分工具会发送消息或修改账号数据。调用前请核对对象和参数，反馈问题时请隐去个人信息。
+<!-- /repo-only -->
 
 ## 常见问题
 
