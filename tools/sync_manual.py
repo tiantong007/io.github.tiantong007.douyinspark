@@ -19,6 +19,7 @@ PROTOTYPE = os.path.join(ROOT, "docs", "ui", "index.html")
 SUPPORT_IMAGE = os.path.join(ROOT, "android", "core-spark", "src", "main", "res", "drawable-nodpi", "support_code.png")
 SUPPORT_RE = re.compile(r'^const SUPPORT_CODE = "data:image/png;base64,[A-Za-z0-9+/=]*";$', re.M)
 SCRIPT_OPEN = '<script type="text/markdown" id="manualMd">'
+RELEASES = "https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases"
 SCRIPT_RE = re.compile(r'(<script type="text/markdown" id="manualMd">).*?(</script>)', re.S)
 P_BLOCK_RE = re.compile(r"<p[^>]*>.*?</p>\s*", re.S)
 IMG_MD_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)\s*")
@@ -28,6 +29,10 @@ def clean(text):
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = P_BLOCK_RE.sub("", text)
     text = IMG_MD_RE.sub("", text)
+    # 离线手册随安装包长期保留，保留历史版本入口，表格只展示包名。
+    text = text.replace(f"({RELEASES}/latest)", f"({RELEASES})")
+    for apk in ("douyinspark.apk", "douyinpro.apk"):
+        text = text.replace(f"[`{apk}`]({RELEASES}/latest/download/{apk})", f"`{apk}`")
     text = re.sub(r"[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip() + "\n"

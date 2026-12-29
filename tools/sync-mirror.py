@@ -70,6 +70,9 @@ def mirror_readme(flavor: str) -> str:
     cfg = MIRRORS[flavor]
     package = cfg["repo"].split("/")[-1]
     edition = flavor.capitalize()
+    latest = f"https://github.com/{cfg['repo']}/releases/latest"
+    download = f"{latest}/download/{cfg['apk']}"
+    preview = PREVIEW if lite else f"{PREVIEW}?mode=full"
     if lite:
         intro = "只用续火花可选 Lite。它提供今天、会话名单、模板、设置和使用文档，不申请 INTERNET 权限。底栏点「手册」查看说明。"
         images = [("status", "今日清单"), ("drawer", "Lite 全部功能")]
@@ -88,11 +91,18 @@ def mirror_readme(flavor: str) -> str:
     pictures = "\n".join(f'  <img src="{IMAGES}/preview-{key}.png" width="230" alt="{label}">' for key, label in images)
     return f"""# {name} · {edition}
 
+<p>
+  <a href="{latest}"><img src="https://img.shields.io/github/v/release/{cfg['repo']}?display_name=release&amp;logo=github&amp;label=Release&amp;color=2563eb" alt="最新版本"></a>
+  <a href="{download}"><img src="https://img.shields.io/github/downloads/{cfg['repo']}/total?label=Downloads&amp;color=0f766e" alt="本仓附件总下载量"></a>
+  <img src="https://img.shields.io/badge/Android-9%2B-15803d?logo=android&amp;logoColor=white" alt="Android 9 及以上">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-64748b" alt="Apache 2.0 许可证"></a>
+</p>
+
 {intro}
 
-[下载 {edition}](https://github.com/{cfg['repo']}/releases) · [打开网页预览]({PREVIEW}) · [查看 {other.capitalize()}](https://github.com/{MIRRORS[other]['repo']}) · [项目源码]({SOURCE})
+**[下载 {edition} APK]({download})** · [更新说明]({latest}) · [网页预览]({preview}) · [查看 {other.capitalize()}](https://github.com/{MIRRORS[other]['repo']}) · [项目源码]({SOURCE})
 
-网页顶部选择 {edition}。会话和操作结果为离线示例，不会发送消息。赞赏码与 App 相同。
+网页默认打开 {edition}，顶部可切换版本。会话和操作结果为离线示例，不会发送消息。赞赏码与 App 相同。
 
 <p align="center">
 {pictures}

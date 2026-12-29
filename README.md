@@ -1,16 +1,23 @@
 # 抖音续火花cc · 抖音procc
 
+<p>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/v/release/tiantong007/io.github.tiantong007.douyinspark?display_name=release&amp;logo=github&amp;label=Release&amp;color=2563eb" alt="最新版本"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/downloads/tiantong007/io.github.tiantong007.douyinspark/total?label=Downloads&amp;color=0f766e" alt="本仓附件总下载量"></a>
+  <img src="https://img.shields.io/badge/Android-9%2B-15803d?logo=android&amp;logoColor=white" alt="Android 9 及以上">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-64748b" alt="Apache 2.0 许可证"></a>
+</p>
+
 <!-- version-anchor: v4.5.0 (405000) -->
 **v4.5.0**（versionCode 405000） · Android 9 及以上 · Root 和 LSPosed · 作用域选抖音
 
 给好友和群聊准备不同的文字或表情，在「今天」查看哪些会话还要发、哪些缺文案。可以逐条预览后手动发，也可以按名单和时段自动续火花。
 
-[下载安装包](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases) · [打开网页预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html) · [反馈问题](https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues)
+[下载安装包](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest) · [打开网页预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html) · [反馈问题](https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues)
 
 | 选哪个版本 | 安装包 | 功能 |
 |---|---|---|
-| [抖音续火花cc · Lite](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark) | `douyinspark.apk` | 今天、会话名单、模板、设置和使用文档 |
-| [抖音procc · Full](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro) | `douyinpro.apk` | 含 Lite 全部功能，另有精灵、媒体明细、关系变化、工具台和调试 |
+| [抖音续火花cc · Lite](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark) | [`douyinspark.apk`](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest/download/douyinspark.apk) | 今天、会话名单、模板、设置和使用文档 |
+| [抖音procc · Full](https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro) | [`douyinpro.apk`](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest/download/douyinpro.apk) | 含 Lite 全部功能，另有精灵、媒体明细、关系变化、工具台和调试 |
 
 只用续火花选 Lite。两版可同时安装，配置各自保存。检测到 Full 时，Lite 会让出续火花任务。双版同装请启用并配置 Full。
 
