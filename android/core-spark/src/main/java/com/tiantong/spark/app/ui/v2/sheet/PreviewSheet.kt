@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.tiantong.spark.app.config.ConfigStore
+import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.config.EmojiImages
 import com.tiantong.spark.app.script.PreviewData
 import com.tiantong.spark.app.script.SparkScriptEngine
@@ -47,7 +48,7 @@ object PreviewSheet {
         }
 
         Sheet.open(activity, title, snapshot?.displayName ?: "占位样例") { body ->
-            build(activity, body, program, conversationId, sampleIndex, top = 10)
+            build(activity, body, program, conversationId, sampleIndex, top = 10, config = config)
         }
     }
 
@@ -56,10 +57,11 @@ object PreviewSheet {
         container: LinearLayout,
         program: String,
         conversationId: String?,
+        config: SparkConfig = ConfigStore.load(context),
     ): View {
         val block = context.column().apply { layoutParams = context.lp(MATCH, WRAP) }
-        block.addView(context.divider(Tokens.LINE, 1), context.lp(MATCH, WRAP, top = 14, bottom = 2))
-        build(context, block, program, conversationId, -1, top = 12)
+        block.addView(context.divider(), context.lp(MATCH, 1, top = 10, bottom = 2))
+        build(context, block, program, conversationId, -1, top = 8, config = config, inline = true)
         container.addView(block, context.lp(MATCH, WRAP))
         return block
     }
@@ -71,8 +73,9 @@ object PreviewSheet {
         conversationId: String?,
         sampleIndex: Int,
         top: Int,
+        config: SparkConfig,
+        inline: Boolean = false,
     ) {
-        val config = ConfigStore.load(context)
         val snapshot = if (sampleIndex >= 0) {
             SparkPreview.sampleAt(config, sampleIndex)
         } else if (conversationId != null) {
@@ -121,7 +124,7 @@ object PreviewSheet {
             )
         }
 
-        body.addView(
+        if (!inline) body.addView(
             context.formHint("表情直接以贴图显示（缓存里的真实表情图，取不到用内置贴图兜底）。发送时表情自成一条，不跟文字合并。"),
         )
     }
@@ -134,7 +137,7 @@ object PreviewSheet {
     }
 
     private fun headline(count: Int): String =
-        if (count <= 1) "会发出 1 条消息" else "会发出 $count 条消息，按下面的顺序"
+        if (count <= 1) "会发出 $count 条消息" else "会发出 $count 条消息，按下面的顺序"
 
     private fun bubbleOf(context: android.content.Context, segment: SparkScriptEngine.SendSegment): View {
         val limit = (context.resources.displayMetrics.widthPixels * 0.82f).toInt()

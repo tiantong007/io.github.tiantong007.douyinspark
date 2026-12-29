@@ -1,51 +1,44 @@
 package com.tiantong.spark.app.alarm
 
+import com.tiantong.spark.core.ModLog
+
 private val ACTIVITY_RE = Regex("([A-Za-z0-9_.]+)/[A-Za-z0-9_.]+")
 
 internal object RootShell {
     private const val TIMEOUT_MS = 8_000L
 
     @Volatile
-    private var rootChecked = false
+    private var rootCheckedAt = 0L
 
     @Volatile
     private var rootAvailable = false
 
     fun hasRoot(): Boolean {
-        if (rootChecked) return rootAvailable
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (rootCheckedAt > 0 && now - rootCheckedAt < 60_000L) return rootAvailable
         rootAvailable = exec("id")?.contains("uid=0") == true ||
             exec("id", magiskMount = true)?.contains("uid=0") == true
-        rootChecked = true
+        rootCheckedAt = now
         return rootAvailable
     }
 
-    fun monkeyLaunch(pkg: String): DailyAlarm.LaunchMethod? {
-        if (!hasRoot()) return null
-        val out = monkeyInject(pkg) ?: return null
-        return if (out.contains("Events injected")) DailyAlarm.LaunchMethod.MONKEY else null
-    }
-
-    private fun monkeyInject(pkg: String): String? {
-        val lock = readRotationLock()
-        return try {
-            exec("/system/bin/monkey -p $pkg -c android.intent.category.LAUNCHER 1")
-        } finally {
-            restoreRotationLock(lock)
+    fun launchPackage(pkg: String): Boolean {
+        val command = LauncherCommand.forPackage(pkg) ?: return false
+        if (!hasRoot()) return false
+        val before = rotation()
+        val success = LauncherCommand.succeeded(exec(command))
+        val after = rotation()
+        if (!success) ModLog.w("桌面入口启动失败或超时")
+        when {
+            before == null || after == null -> ModLog.w("无法核对启动前后的旋转开关")
+            before != after -> ModLog.w("启动期间自动旋转变化 $before → $after，保留系统当前值")
         }
+        return success
     }
 
-    private data class RotationLock(val accelerometer: Int?, val user: Int?)
-
-    private fun readRotationLock(): RotationLock =
-        RotationLock(
-            exec("/system/bin/settings get system accelerometer_rotation")?.trim()?.toIntOrNull(),
-            exec("/system/bin/settings get system user_rotation")?.trim()?.toIntOrNull(),
-        )
-
-    private fun restoreRotationLock(lock: RotationLock) {
-        lock.accelerometer?.let { exec("/system/bin/settings put system accelerometer_rotation $it") }
-        lock.user?.let { exec("/system/bin/settings put system user_rotation $it") }
-    }
+    private fun rotation(): Int? =
+        exec("/system/bin/settings --user current get system accelerometer_rotation")
+            ?.trim()?.toIntOrNull()?.takeIf { it == 0 || it == 1 }
 
     fun amKill(pkg: String): Boolean {
         if (!hasRoot()) return false
@@ -63,35 +56,9 @@ internal object RootShell {
         return ACTIVITY_RE.find(out)?.groupValues?.getOrNull(1)
     }
 
-    fun screenAwake(): Boolean {
-        if (!hasRoot()) return true
-        val out = exec("/system/bin/dumpsys power | grep -E 'mWakefulness='") ?: return true
-        return out.contains("Awake")
-    }
-
-    fun launchPackage(pkg: String): Boolean {
-        if (!hasRoot()) return false
-        val out = monkeyInject(pkg) ?: return false
-        return out.contains("Events injected")
-    }
-
-    const val HOST_FILES_DIR = "/data/data/com.ss.android.ugc.aweme/files"
-
     fun appopsGet(pkg: String, op: Int): String? {
         if (!hasRoot()) return null
         return exec("/system/bin/appops get $pkg $op")
-    }
-
-    fun readText(path: String): String? {
-        if (!hasRoot()) return null
-        return exec("/system/bin/cat $path")
-    }
-
-    fun modifiedAt(path: String): Long {
-        if (!hasRoot()) return 0L
-
-        val out = exec("/system/bin/stat -c %Y $path")?.trim() ?: return 0L
-        return out.toLongOrNull()?.times(1000L) ?: 0L
     }
 
     private fun exec(command: String, magiskMount: Boolean = false): String? =
@@ -120,7 +87,24 @@ internal object RootShell {
                 runCatching { process.destroyForcibly() }
                 return null
             }
-            runCatching { process.waitFor() }
+            if (!process.waitFor(TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                return null
+            }
             output.toString()
         }.getOrNull()
+}
+
+internal object LauncherCommand {
+    private val packageName = Regex("""[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*""")
+
+    fun forPackage(pkg: String): String? {
+        if (!packageName.matches(pkg)) return null
+
+        return "/system/bin/am start -W --user current -a android.intent.action.MAIN " +
+            "-c android.intent.category.LAUNCHER -f 0x10200000 -p $pkg"
+    }
+
+    fun succeeded(output: String?): Boolean =
+        output?.lineSequence()?.any { it.trim().equals("Status: ok", ignoreCase = true) } == true
 }

@@ -13,10 +13,8 @@ class ScheduleGuardService : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         runCatching {
             val config = ConfigStore.load(applicationContext)
-            if (config.alarmHour in 0..23) {
-
-                DailyAlarm.arm(applicationContext, config.alarmHour, config.alarmMinute)
-            }
+            if (DailyAlarm.isActive(config)) WakeSchedule.guard(applicationContext, config)
+            else cancel(applicationContext)
         }.onFailure { Log.w(TAG, "调度兜底重排闹钟失败", it) }
 
         return false
@@ -29,17 +27,18 @@ class ScheduleGuardService : JobService() {
 
         private const val PERIOD_MS = 15 * 60 * 1000L
 
-        private const val JOB_ID = 0x5A18
+        internal const val JOB_ID = 0x5A18
 
         fun schedule(context: Context) {
             val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
+            if (scheduler.getPendingJob(JOB_ID) != null) return
             val info =
                 JobInfo
                     .Builder(JOB_ID, ComponentName(context, ScheduleGuardService::class.java))
                     .setPeriodic(PERIOD_MS)
                     .setPersisted(true)
                     .build()
-            runCatching { scheduler.schedule(info) }
+            runCatching { check(scheduler.schedule(info) == JobScheduler.RESULT_SUCCESS) }
                 .onFailure { Log.w(TAG, "登记兜底 Job 失败", it) }
         }
 

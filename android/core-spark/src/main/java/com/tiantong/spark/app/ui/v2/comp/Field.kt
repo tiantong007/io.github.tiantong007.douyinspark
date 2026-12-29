@@ -2,10 +2,58 @@ package com.tiantong.spark.app.ui.v2.comp
 
 import android.content.Context
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import com.tiantong.spark.R
 import android.util.TypedValue
 import android.widget.EditText
 import android.widget.LinearLayout
 import com.tiantong.spark.app.ui.v2.theme.Tokens
+
+fun Context.searchField(
+    prompt: String,
+    initial: String = "",
+    fill: Int = Tokens.SURFACE_SUNK,
+    onChange: (String) -> Unit,
+): LinearLayout =
+    row().apply search@{
+        background = shape(fill, 13)
+        setPadding(dp(12), 0, dp(8), 0)
+        addView(lineIcon(R.drawable.line_search, Tokens.INK_DIM), lp(18, 18, right = 8))
+        val clear = lineIcon(R.drawable.line_close, Tokens.INK_DIM).apply {
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            contentDescription = "清空搜索"
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            visibility = if (initial.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        }
+        addView(EditText(this@searchField).apply {
+            clear.setOnClickListener { text.clear() }
+            hint = prompt
+            setText(initial)
+            setSingleLine()
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            textSize = 13f
+            setTextColor(Tokens.INK)
+            setHintTextColor(Tokens.INK_DIM)
+            background = null
+            setPadding(0, 0, 0, 0)
+            setOnFocusChangeListener { _, focused ->
+                this@search.background = shape(fill, 13).apply {
+                    if (focused) setStroke(dp(1), Tokens.ACCENT)
+                }
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    clear.visibility = if (s.isNullOrEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+                    onChange(s.toString())
+                }
+            })
+        }, lp(0, Tokens.SEARCH_HEIGHT, 1f))
+        addView(clear, lp(32, 32))
+    }
 
 fun Context.field(
     hint: CharSequence = "",
@@ -20,7 +68,10 @@ fun Context.field(
         setTextColor(Tokens.INK)
         setHintTextColor(Tokens.INK_FAINT)
         setPadding(dp(12), dp(10), dp(12), dp(10))
-        rounded(Tokens.SURFACE_SUNK, Tokens.R_SM)
+        rounded(Tokens.SURFACE_SUNK, Tokens.R_MD)
+        setOnFocusChangeListener { _, focused ->
+            rounded(Tokens.SURFACE_SUNK, Tokens.R_MD, if (focused) 1 else 0, Tokens.ACCENT)
+        }
         backgroundTintList = null
         if (numeric) inputType = InputType.TYPE_CLASS_NUMBER
         if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -40,12 +91,15 @@ fun Context.scriptField(
         setHintTextColor(Tokens.EDITOR_DIM)
         typeface = Tokens.monoFont()
         gravity = android.view.Gravity.TOP or android.view.Gravity.START
-        setPadding(dp(14), dp(13), dp(14), dp(13))
-        setLineSpacing(dpF(3f), 1f)
-        rounded(Tokens.EDITOR_BG, 14)
+        setPadding(dp(15), dp(15), dp(15), dp(15))
+        setLineSpacing(0f, 1.5f)
+        rounded(Tokens.SURFACE, 14, 1, 0xFFEFD9C8.toInt())
+        setOnFocusChangeListener { _, focused ->
+            rounded(Tokens.SURFACE, 14, 1, if (focused) Tokens.ACCENT else 0xFFEFD9C8.toInt())
+        }
         backgroundTintList = null
         this.minLines = minLines
-        this.minHeight = dp(140)
+        this.minHeight = dp(163)
         setHorizontallyScrolling(false)
         isSingleLine = false
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -63,7 +117,7 @@ fun Context.selectRow(
         layoutParams = lp(MATCH, WRAP)
         addView(text(label, 13.5f, Tokens.INK), lp(0, WRAP, 1f))
         addView(text(value, 12.5f, Tokens.INK_DIM), lp(WRAP, WRAP, right = 6))
-        addView(icon(Tokens.Icon.CHEVRON, 13f, Tokens.CHEV), lp(WRAP, WRAP))
+        addView(lineIcon(R.drawable.line_chev, Tokens.CHEV), lp(14, 14))
         isClickable = true
         setOnClickListener { onClick() }
     }
@@ -72,21 +126,19 @@ fun Context.toggleRow(
     label: CharSequence,
     hint: CharSequence = "",
     checked: Boolean,
-    glyph: String = "",
+    glyph: Int = 0,
     glyphColor: Int = Tokens.INK_DIM,
-    emoji: String = "",
     enabled: Boolean = true,
     indent: Int = 0,
     onChange: (Boolean) -> Unit,
 ): LinearLayout =
     row().apply {
+        tag = SettingTitle(label.toString())
         alpha = if (enabled) 1f else 0.38f
         setPadding(dp(indent), dp(10), 0, dp(10))
         layoutParams = lp(MATCH, WRAP)
         gravity = android.view.Gravity.CENTER_VERTICAL
-        if (emoji.isNotBlank()) {
-            addView(emojiChip(emoji), lp(30, 30).also { it.rightMargin = dp(10) })
-        } else if (glyph.isNotBlank()) {
+        if (glyph != 0) {
             val fg = if (glyphColor == Tokens.INK_DIM) iconChipColor(glyph) else glyphColor
             addView(iconChip(glyph, color = fg), lp(28, 28).also { it.rightMargin = dp(10) })
         }

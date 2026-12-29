@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.spark.tool
 
+import com.tiantong.spark.app.config.model.summaryJson
 import com.tiantong.spark.app.config.ConfigClient
 import com.tiantong.spark.app.config.ConfigCodec
 import com.tiantong.spark.core.HostRuntime
@@ -46,14 +47,8 @@ internal fun Server.registerSparkTools() {
                 if (snapshot.petElf) petElf++
                 if (sent) sentToday++
                 rows.put(
-                    JSONObject()
-                        .put("conversationId", snapshot.conversationId)
-                        .put("name", snapshot.displayName)
-                        .put("days", snapshot.days)
-                        .put("hasSpark", snapshot.hasSpark)
-                        .put("needsRenewal", snapshot.needsRenewal)
+                    snapshot.summaryJson(snapshot.displayName)
                         .put("petElf", snapshot.petElf)
-                        .put("isGroup", snapshot.isGroup)
                         .put("sentToday", sent),
                 )
             }
@@ -344,7 +339,7 @@ internal fun Server.registerSparkTools() {
             ),
         description =
             "更新续火花设置（仅允许白名单字段：enabled/alarmHour/alarmMinute/checkAtAlarmOnly/checkWindowMinutes/" +
-                "launchMode/afterRunAction/muteDuringRun/retry*/renewRules/mcpEnabled/petAutoFeed/petAutoTask/petAutoClaimCloseness）",
+                "launchMode/afterRunAction/muteDuringRun/retry*/renewRules/mcpEnabled）",
     ) { request ->
         toolCall {
             val context = HostRuntime.context ?: return@toolCall sparkError("宿主上下文未就绪")
@@ -384,9 +379,6 @@ private val SETTING_KEYS =
         "retryIntervalMin",
         "retryMaxRounds",
         "renewRules",
-        "petAutoFeed",
-        "petAutoTask",
-        "petAutoClaimCloseness",
     )
 
 private fun sparkError(message: String): String = JSONObject().put("ok", false).put("error", message).toString()

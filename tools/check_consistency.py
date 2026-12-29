@@ -135,7 +135,6 @@ def check_versions():
     targets = {
         "README.md": [vn if vn.startswith("v") else "v" + vn, vc],
         "docs/ui/index.html": [vc],
-        "docs/ui/index-b.html": [vc],
     }
     for rel, needles in targets.items():
         p = ROOT / rel
@@ -161,16 +160,10 @@ def check_identity():
 
 # ── 6. 工具目录是否过期 ───────────────────────────────────────────
 def check_tools_catalog():
-    asset = ROOT / "android/app/src/main/assets/tools_catalog.json"
-    if not asset.exists():
-        err("缺少 tools_catalog.json（跑 tools/gen_tools_catalog.py）")
-        return
-    before = asset.read_text(encoding="utf-8")
-    subprocess.run([sys.executable, str(ROOT / "tools/gen_tools_catalog.py")],
-                   cwd=str(ROOT), capture_output=True)
-    after = asset.read_text(encoding="utf-8")
-    if before != after:
-        err("tools_catalog.json 已过期，请重跑 tools/gen_tools_catalog.py")
+    result = subprocess.run([sys.executable, str(ROOT / "tools/gen_tools_catalog.py"), "--check"],
+                            cwd=str(ROOT), capture_output=True, encoding="utf-8")
+    if result.returncode:
+        err((result.stderr or result.stdout).strip() + "（跑 python tools/gen_tools_catalog.py）")
 
 
 def check_tool_count_text():
@@ -185,20 +178,31 @@ def check_tool_count_text():
                 err(f"README.md 工具数 {m} 与 tools_catalog.json count={count} 不一致")
 
 
-# ── 7. 原型 A/B 同步 ─────────────────────────────────────────────
-def check_prototypes():
-    a = ROOT / "docs/ui/index.html"
-    b = ROOT / "docs/ui/index-b.html"
-    if not a.exists():
+def check_prototype():
+    path = ROOT / "docs/ui/index.html"
+    if not path.is_file():
         err("缺少 docs/ui/index.html")
         return
-    ta = a.read_text(encoding="utf-8", errors="ignore")
-    if "toolsPage" in ta or "debugPage" in ta:
-        err("index.html（A 版）不应包含 toolsPage/debugPage")
-    if b.exists():
-        tb = b.read_text(encoding="utf-8", errors="ignore")
-        if "toolsPage" not in tb or "debugPage" not in tb:
-            err("index-b.html（B 版）缺少 toolsPage/debugPage")
+    html = path.read_text(encoding="utf-8")
+    for mode in ("lite", "full"):
+        if f"setFlavor('{mode}')" not in html:
+            err(f"双模式原型缺少 {mode} 切换入口")
+    pages = re.search(r"const PAGES\s*=\s*\{(.*?)\n\};", html, re.S)
+    if not pages:
+        err("双模式原型缺少页面表 PAGES")
+        return
+    routes = dict(re.findall(r"^\s*(\w+):\s*\{([^}]+)\}", pages.group(1), re.M))
+    full_only = {"pet", "media", "relation", "tools", "debug"}
+    for page in sorted(full_only | {"home", "templates", "settings", "docs"}):
+        if page not in routes:
+            err(f"双模式原型缺少页面 {page}")
+        elif bool(re.search(r"\bfull:\s*true\b", routes[page])) != (page in full_only):
+            err(f"双模式原型页面 {page} 的版本范围有误")
+    result = subprocess.run([sys.executable, str(ROOT / "tools/make-self-ui.py"), "--check"],
+                            capture_output=True, text=True, encoding="utf-8",
+                            env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    if result.returncode:
+        err(result.stderr.strip() or "双模式原型工具清单校验失败")
 
 
 def main():
@@ -211,7 +215,7 @@ def main():
     check_identity()
     check_tools_catalog()
     check_tool_count_text()
-    check_prototypes()
+    check_prototype()
 
     for w in warns:
         print("WARN ", w)

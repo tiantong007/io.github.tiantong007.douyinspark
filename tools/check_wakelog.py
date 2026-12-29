@@ -25,7 +25,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
 SEP = "|"
 FIELDS = 7
 LEGACY_WIDTHS = {2, 3, 6, 7}
-METHODS = {"PRELOAD", "MONKEY", "FAILED"}
+METHODS = {"ONLINE", "PRELOAD", "LAUNCHER", "MONKEY", "FAILED"}
 NOTE_REQUIRED_PREFIX = "超时"
 
 

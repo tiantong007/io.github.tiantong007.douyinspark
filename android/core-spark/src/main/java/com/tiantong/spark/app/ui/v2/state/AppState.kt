@@ -10,45 +10,43 @@ class AppState(context: Context) {
 
     private val app = context.applicationContext
 
-    private val prefs = app.getSharedPreferences("spark_ui", Context.MODE_PRIVATE)
-
     var config: SparkConfig = SparkConfig()
         private set
 
-    private var _filter: Int = prefs.getInt("filter", 0).coerceIn(0, 4)
-
-    var filter: Int
-        get() = _filter
+    var rosterMessage: String? = null
+    var selectedTemplate: String? = null
+    var expandedId: String? = null
+    var batch = false
         set(value) {
-            val next = value.coerceIn(0, 4)
-            if (next == _filter) return
-            _filter = next
-            prefs.edit().putInt("filter", next).apply()
-
-            picked.clear()
+            if (value) expandedId = null
+            field = value
         }
-
-    private var _mstat: Int = prefs.getInt("mstat", -1).coerceIn(-1, 1)
-
-    var mstat: Int
-        get() = _mstat
+    var sparkGroup = SparkGroup.FIRE
         set(value) {
-            val next = value.coerceIn(-1, 1)
-            if (next == _mstat) return
-            _mstat = next
-            prefs.edit().putInt("mstat", next).apply()
-            picked.clear()
+            if (field != value) { clearPick(); expandedId = null }
+            field = value
         }
-
+    var rosterFilter = RosterFilter.ALL
+        set(value) {
+            if (field != value) { clearPick(); expandedId = null }
+            field = value
+        }
     var query: String = ""
         set(value) {
-            val next = value.trim()
-            if (next == field) return
-            field = next
-            picked.clear()
+            if (field != value.trim()) clearPick()
+            field = value.trim()
         }
 
-    var touchedId: String? = null
+    fun openRoster(group: SparkGroup = SparkGroup.FIRE, filter: RosterFilter = RosterFilter.ALL) {
+        clearPick()
+        sparkGroup = group
+        rosterFilter = filter
+        query = ""
+        batch = false
+        expandedId = null
+        gsecPerson = false
+        gsecGroup = false
+    }
 
     var gsecGroup: Boolean = false
     var gsecPerson: Boolean = false
@@ -56,18 +54,21 @@ class AppState(context: Context) {
     val picked: MutableSet<String> = linkedSetOf()
 
     fun reload() {
-        config = ConfigStore.load(app)
-        val alive = config.snapshots.map { it.conversationId }.toSet()
+        val latest = ConfigStore.load(app)
+        if (latest.roster.owner != config.roster.owner) openRoster()
+        config = latest
+        val alive = visible().map { it.conversationId }.toSet()
         picked.retainAll { it in alive }
     }
 
-    fun save(next: SparkConfig) {
-        runCatching { ConfigStore.save(app, next) }
-        config = next
-    }
-
     fun update(block: (SparkConfig) -> SparkConfig): Boolean {
-        val next = runCatching { ConfigStore.update(app, block) }.getOrNull() ?: return false
+        val owner = config.roster.owner
+        val next = runCatching {
+            ConfigStore.update(app) {
+                check(it.roster.owner == owner)
+                block(it)
+            }
+        }.getOrNull() ?: return false
         config = next
         return true
     }
@@ -78,18 +79,15 @@ class AppState(context: Context) {
 
     fun visible(): List<ConversationSnapshot> = config.snapshots.filter { !it.isHidden }
 
-    fun renewable(): List<ConversationSnapshot> =
-        sortedRows(visible().filter { sentToday(it.conversationId) || needsRenew(it) })
-
     fun pending(): List<ConversationSnapshot> =
         sortedRows(visible().filter(::isPending))
 
     fun needsRenew(snapshot: ConversationSnapshot): Boolean = config.needsRenewal(snapshot)
 
-    private fun isLit(row: ConversationSnapshot) = row.hasSpark && row.state == 1
+    private fun isLit(row: ConversationSnapshot) = row.currentSpark && row.state == 1
 
     private fun isWaiting(row: ConversationSnapshot) =
-        row.hasSpark && (row.state == 2 || row.state == 3) && sentToday(row.conversationId)
+        row.currentSpark && (row.state == 2 || row.state == 3) && sentToday(row.conversationId)
 
     private fun isPending(row: ConversationSnapshot) = needsRenew(row) && !sentToday(row.conversationId)
 
@@ -97,6 +95,7 @@ class AppState(context: Context) {
 
     data class BoardStats(
         val total: Int, val sparks: Int, val lit: Int, val waiting: Int,
+        val noSpark: Int, val unconfirmed: Int,
         val auto: Int, val fixedIn: Int, val fixedOut: Int, val excluded: Int,
         val sent: Int, val pending: Int, val missing: Int,
     ) {
@@ -104,23 +103,73 @@ class AppState(context: Context) {
     }
 
     fun boardStats(): BoardStats {
-        val rows = visible()
-        val auto = rows.filter(::inAutoList)
-        return BoardStats(
-            total = rows.size,
-            sparks = rows.count { it.hasSpark },
-            lit = rows.count(::isLit),
-            waiting = rows.count(::isWaiting),
-            auto = auto.size,
-            fixedIn = rows.count { membershipOf(it.conversationId) == Membership.RENEW },
-            fixedOut = rows.count { membershipOf(it.conversationId) == Membership.SKIP },
-            excluded = rows.count {
-                it.hasSpark && membershipOf(it.conversationId) == Membership.AUTO && !inAutoList(it)
-            },
-            sent = rows.count { sentToday(it.conversationId) },
-            pending = rows.count(::isPending),
-            missing = noBodyCount(auto.map { it.conversationId }),
-        )
+        val today = today()
+        var total = 0
+        var sparks = 0
+        var lit = 0
+        var waiting = 0
+        var noSpark = 0
+        val unconfirmed = config.reviewIds.size
+        var auto = 0
+        var fixedIn = 0
+        var fixedOut = 0
+        var excluded = 0
+        var sent = 0
+        var pending = 0
+        var missing = 0
+        for (row in config.snapshots) {
+            if (row.isHidden) continue
+            val id = row.conversationId
+            val sentToday = config.sentDays[id] == today
+            total++
+            if (row.currentSpark) sparks++
+            if (SparkGroup.NONE.accepts(row)) noSpark++
+            if (isLit(row)) lit++
+            if (sentToday) {
+                sent++
+                if (row.currentSpark && row.state in 2..3) waiting++
+            } else if (needsRenew(row)) pending++
+            when (membershipOf(id)) {
+                Membership.RENEW -> fixedIn++
+                Membership.SKIP -> { fixedOut++; continue }
+                Membership.AUTO -> if (!config.ruleEligible(row)) {
+                    if (row.currentSpark) excluded++
+                    continue
+                }
+            }
+            auto++
+            if (!hasScript(id)) missing++
+        }
+        for ((id, mode) in ghostRows()) {
+            total++
+            if (mode == Membership.RENEW) {
+                fixedIn++
+                auto++
+                if (!hasScript(id)) missing++
+            } else fixedOut++
+        }
+        return BoardStats(total, sparks, lit, waiting, noSpark, unconfirmed, auto, fixedIn, fixedOut,
+            excluded, sent, pending, missing)
+    }
+
+    fun rosterDiagnostics(): String {
+        val status = config.roster
+        val rows = config.snapshots
+        val current = visible()
+        val quality = when {
+            status.syncedAt == 0L -> "未同步"
+            status.complete -> "列表采样稳定"
+            status.stable -> "列表缩减，已保留历史"
+            status.read < status.raw -> "读取不全"
+            else -> "采样未稳定"
+        }
+        return listOf(
+            "IM 原始 ${status.raw} · 实际读取 ${status.read} · $quality",
+            "本地 ${rows.size} · 可见 ${current.size} · 隐藏 ${rows.size - current.size}",
+            "已确认火花 ${current.count { it.currentSpark }} · 重点待复核 ${config.reviewIds.size}",
+            "暂未读取 ${current.count { it.missing }} · 状态未知 ${current.count { !it.missing && !it.sparkKnown }}",
+            "已确认无火花 ${current.count(SparkGroup.NONE::accepts)} · 不可用的固定会话 ${ghostRows().size}",
+        ).joinToString("\n")
     }
 
     fun recordedAt(): Long =
@@ -129,27 +178,44 @@ class AppState(context: Context) {
     fun hostOnline(): Boolean =
         config.hostAliveAt > 0 && System.currentTimeMillis() - config.hostAliveAt <= 5 * 60 * 1000L
 
-    fun shown(): List<ConversationSnapshot> {
-        val base = when (filter) {
-            1 -> visible().filter(::isLit)
-            2 -> visible().filter(::isWaiting)
-            3 -> visible().filter(::isPending)
-            4 -> visible().filter { !it.hasSpark }
-            else -> visible()
+    fun matches(row: ConversationSnapshot, filter: RosterFilter): Boolean {
+        val id = row.conversationId
+        return when (filter) {
+            RosterFilter.ALL -> true
+            RosterFilter.UNCONFIRMED -> id in config.reviewIds
+            RosterFilter.PENDING -> isPending(row)
+            RosterFilter.READY -> isPending(row) && hasScript(id)
+            RosterFilter.MISSING -> noTextNeeded(row)
+            RosterFilter.SENT -> sentToday(id)
+            RosterFilter.LIT -> isLit(row)
+            RosterFilter.WAITING -> isWaiting(row)
+            RosterFilter.RECOVER -> row.currentSpark && row.state == 3 && !sentToday(id)
+            RosterFilter.AUTO -> inAutoList(row)
+            RosterFilter.EXCLUDED -> !inAutoList(row)
+            RosterFilter.PINNED -> membershipOf(id) == Membership.RENEW
+            RosterFilter.NEVER -> membershipOf(id) == Membership.SKIP
         }
-        val key = query.trim()
-        val filtered =
-            if (key.isEmpty()) base
-            else base.filter {
-                it.displayName.contains(key, ignoreCase = true) ||
-                    it.conversationId.contains(key, ignoreCase = true)
-            }
-        return sortedRows(filtered)
     }
 
-    fun pickedInView(): List<String> {
-        val view = listRows().mapTo(HashSet()) { it.conversationId }
-        return picked.filter { it in view }
+    fun searchRows(): List<ConversationSnapshot> {
+        val key = query
+        return visible().filter { row ->
+            key.isEmpty() || row.displayName.contains(key, true) ||
+                row.conversationId.contains(key, true) ||
+                (if (row.isGroup) "群聊" else "好友").contains(key) ||
+                config.inheritLabel(config.inheritKey(row.conversationId)).contains(key, true)
+        }
+    }
+
+    private fun rowsInView(): List<ConversationSnapshot> =
+        searchRows().filter { sparkGroup.accepts(it) && matches(it, rosterFilter) }
+
+    data class RosterSelection(val picked: List<String>, val hasRows: Boolean, val allPicked: Boolean)
+
+    fun rosterSelection(): RosterSelection {
+        val view = rowsInView().mapTo(HashSet()) { it.conversationId }
+        val selected = picked.filter { it in view }
+        return RosterSelection(selected, view.isNotEmpty(), view.isNotEmpty() && selected.size == view.size)
     }
 
     fun isPicked(id: String): Boolean = id in picked
@@ -158,13 +224,8 @@ class AppState(context: Context) {
         if (!picked.add(id)) picked.remove(id)
     }
 
-    fun groupAllPicked(): Boolean {
-        val sel = listRows()
-        return sel.isNotEmpty() && sel.all { it.conversationId in picked }
-    }
-
     fun togglePickGroup() {
-        val sel = listRows()
+        val sel = sortedRows(rowsInView())
         if (sel.isEmpty()) return
         if (sel.all { it.conversationId in picked }) {
             sel.forEach { picked.remove(it.conversationId) }
@@ -173,11 +234,11 @@ class AppState(context: Context) {
         }
     }
 
-    fun noBodyCount(ids: Collection<String> = picked): Int = ids.count { id ->
-        val own = config.conversation(id)
-        val body = own?.body?.trim().orEmpty()
-        val macros = config.macrosFor(listOf(id) + listOfNotNull(own?.inheritFrom))
-        body.isEmpty() && macros.isEmpty()
+    fun noBodyCount(ids: Collection<String> = picked): Int = ids.count { !hasScript(it) }
+
+    fun endBatch() {
+        batch = false
+        clearPick()
     }
 
     fun clearPick() {
@@ -190,13 +251,12 @@ class AppState(context: Context) {
         else -> Membership.AUTO
     }
 
-    fun setMembership(id: String, mode: Membership) {
+    fun setMembership(id: String, mode: Membership): Boolean =
         update { c ->
             val renew = if (mode == Membership.RENEW) c.forcedRenew + id else c.forcedRenew - id
             val skip = if (mode == Membership.SKIP) c.forcedSkip + id else c.forcedSkip - id
             c.copy(forcedRenew = renew, forcedSkip = skip)
         }
-    }
 
     fun inAutoList(snapshot: ConversationSnapshot): Boolean =
         when (membershipOf(snapshot.conversationId)) {
@@ -205,15 +265,7 @@ class AppState(context: Context) {
             Membership.AUTO -> config.ruleEligible(snapshot)
         }
 
-    fun autoRows(): List<ConversationSnapshot> = visible().filter { inAutoList(it) }
-
-    fun noSendRows(): List<ConversationSnapshot> = visible().filter { !inAutoList(it) }
-
-    fun autoCount(): Int = autoRows().size
-
-    fun noSendCount(): Int = noSendRows().size
-
-    fun hasScript(id: String): Boolean = noBodyCount(listOf(id)) == 0
+    fun hasScript(id: String): Boolean = config.hasScript(id)
 
     fun noTextNeeded(snapshot: ConversationSnapshot): Boolean =
         isPending(snapshot) && !hasScript(snapshot.conversationId)
@@ -225,7 +277,7 @@ class AppState(context: Context) {
             val id = snapshot.conversationId
             weight[id] = when {
                 noTextNeeded(snapshot) -> 0
-                snapshot.hasSpark -> 1
+                snapshot.currentSpark -> 1
                 else -> 2
             }
         }
@@ -238,38 +290,46 @@ class AppState(context: Context) {
         )
     }
 
-    fun memberRows(): List<ConversationSnapshot> {
-        val base = if (mstat == 0) autoRows() else noSendRows()
-        val key = query.trim()
-        val filtered =
-            if (key.isEmpty()) base
-            else base.filter {
-                it.displayName.contains(key, ignoreCase = true) ||
-                    it.conversationId.contains(key, ignoreCase = true)
-            }
-
-        return sortedRows(filtered)
-    }
-
-    fun listRows(): List<ConversationSnapshot> = if (mstat >= 0) memberRows() else shown()
-
     fun ghostRows(): List<Pair<String, Membership>> {
-        val alive = config.snapshots.map { it.conversationId }.toSet()
+        val alive = visible().map { it.conversationId }.toSet()
         val out = mutableListOf<Pair<String, Membership>>()
-        config.forcedRenew.filter { it !in alive }.forEach { out += it to Membership.RENEW }
+        config.forcedRenew.filter { it !in alive && it !in config.forcedSkip }.forEach { out += it to Membership.RENEW }
         config.forcedSkip.filter { it !in alive }.forEach { out += it to Membership.SKIP }
         return out
     }
 
-    fun ghostsFor(mstat: Int): List<Pair<String, Membership>> = when (mstat) {
-        0 -> ghostRows().filter { it.second == Membership.RENEW }
-        1 -> ghostRows().filter { it.second == Membership.SKIP }
-        else -> emptyList()
+    fun rosterGhosts(filter: RosterFilter = rosterFilter): List<Pair<String, Membership>> =
+        ghostRows().filter { (id, mode) ->
+            id.contains(query, true) && when (filter) {
+                RosterFilter.ALL -> true
+                RosterFilter.UNCONFIRMED -> id in config.reviewIds
+                RosterFilter.AUTO, RosterFilter.PINNED -> mode == Membership.RENEW
+                RosterFilter.EXCLUDED, RosterFilter.NEVER -> mode == Membership.SKIP
+                else -> false
+            }
+        }
+
+    fun currentGhosts() = if (sparkGroup == SparkGroup.ALL) rosterGhosts() else emptyList()
+}
+
+enum class SparkGroup(val label: String) {
+    ALL("全部"), FIRE("有火花"), NONE("无火花");
+
+    fun accepts(row: ConversationSnapshot) = when (this) {
+        ALL -> true
+        FIRE -> row.currentSpark
+        NONE -> row.confirmed && !row.hasSpark
     }
 }
 
+enum class RosterFilter(val label: String) {
+    ALL("不限条件"), PENDING("待发"), READY("可发送"), MISSING("缺文案"), SENT("已发"),
+    LIT("已燃"), WAITING("待互动"), RECOVER("待重燃"), UNCONFIRMED("待复核"),
+    AUTO("自动发送"), EXCLUDED("不发送"), PINNED("固定发"), NEVER("固定不发")
+}
+
 enum class Membership(val label: String) {
-    AUTO("规则"),
+    AUTO("跟随规则"),
     RENEW("固定发"),
     SKIP("固定不发"),
 }

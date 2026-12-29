@@ -284,7 +284,11 @@ internal fun applyScriptMutations(
 ) {
     if (writes.isEmpty() && deletes.isEmpty() && macroOps.isEmpty()) return
 
-    val latest = ConfigClient.read(context) ?: config
+    val latest = ConfigClient.read(context) ?: run {
+        ModLog.w("读取最新配置失败，跳过脚本写回以保护已发送记录")
+        return
+    }
+    if (latest.roster.owner != config.roster.owner) return
     val sandbox = latest.sandbox.toMutableList()
     writes.forEach { write ->
         val index = sandbox.indexOfFirst { it.owner == write.owner && it.key == write.key }

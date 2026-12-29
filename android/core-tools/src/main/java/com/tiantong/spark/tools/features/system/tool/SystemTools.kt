@@ -124,9 +124,9 @@ internal fun Server.registerSystemTools() {
                         .put("error", petState.optString("error"))
                         .put("updatedAt", petState.optLong("updatedAt"))
                         .put("lastResult", cfg.petLastResult)
-                        .put("autoFeed", cfg.petAutoFeed)
-                        .put("autoTask", cfg.petAutoTask)
-                        .put("autoClaimCloseness", cfg.petAutoClaimCloseness),
+                        .put("dailyPlan", cfg.petDailyPlan.toJson())
+                        .put("dailyDate", cfg.petDailyDate)
+                        .put("dailyResult", cfg.petDailyResult),
                 )
                 .toString()
         }

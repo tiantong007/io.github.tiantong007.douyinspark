@@ -2,10 +2,6 @@ package com.tiantong.spark.host.bridge
 
 import android.content.Context
 
-internal const val DEFAULT_LIMIT = 500
-
-internal const val START_DELAY_MS = 5_000L
-
 internal const val RETRY_DELAY_MS = 2_500L
 
 internal const val MAX_ATTEMPTS = 22

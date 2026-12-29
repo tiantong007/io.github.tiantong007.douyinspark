@@ -26,32 +26,15 @@ object WakeLog {
         trigger: String,
         path: String = "",
         detail: String = "",
+        outcome: String = "",
+        note: String = "",
     ) {
         runCatching {
             ConfigStore.update(context) { c ->
                 val line = at.toString() + SEP + method.name + SEP + clean(trigger) + SEP +
-                    clean(path) + SEP + clean(detail) + SEP + SEP
+                    clean(path) + SEP + clean(detail) + SEP + clean(outcome) + SEP + clean(note)
                 val lines = (c.wakeLog.split('\n').filter { it.isNotBlank() } + line).takeLast(MAX)
                 c.copy(wakeLog = lines.joinToString("\n"))
-            }
-        }
-    }
-
-    fun finish(context: Context, at: Long, outcome: String, note: String = "") {
-        runCatching {
-            ConfigStore.update(context) { c ->
-                val lines = c.wakeLog.split('\n').filter { it.isNotBlank() }
-                val hit = lines.indexOfLast { it.split(SEP).firstOrNull() == at.toString() }
-                if (hit < 0) {
-                    c
-                } else {
-                    val parts = lines[hit].split(SEP)
-                    val rebuilt = (parts + List(FIELDS - parts.size) { "" }).take(FIELDS).toMutableList()
-                    rebuilt[5] = clean(outcome)
-                    if (note.isNotBlank()) rebuilt[6] = clean(note)
-                    val next = lines.toMutableList().also { it[hit] = rebuilt.joinToString(SEP) }
-                    c.copy(wakeLog = next.joinToString("\n"))
-                }
             }
         }
     }

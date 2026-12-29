@@ -1,35 +1,17 @@
 package com.tiantong.spark.app.ui.v2.screen
 
-import android.text.TextUtils
+import com.tiantong.spark.R
 import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
+import com.tiantong.spark.app.ui.common.AvatarLoader
 import com.tiantong.spark.app.relation.RelationDiff
 import com.tiantong.spark.app.relation.RelationDiffEngine
 import com.tiantong.spark.app.relation.RelationSnapshot
 import com.tiantong.spark.app.relation.RelationSnapshotStore
 import com.tiantong.spark.app.relation.RelationUser
-import com.tiantong.spark.app.ui.v2.comp.Hero
-import com.tiantong.spark.app.ui.v2.comp.HeroMetric
-import com.tiantong.spark.app.ui.v2.comp.MATCH
-import com.tiantong.spark.app.ui.v2.comp.WRAP
-import com.tiantong.spark.app.ui.v2.comp.badge
-import com.tiantong.spark.app.ui.v2.comp.card
-import com.tiantong.spark.app.ui.v2.comp.column
-import com.tiantong.spark.app.ui.v2.comp.divider
-import com.tiantong.spark.app.ui.v2.comp.dp
-import com.tiantong.spark.app.ui.v2.comp.emptyState
-import com.tiantong.spark.app.ui.v2.comp.icon
-import com.tiantong.spark.app.ui.v2.comp.lp
-import com.tiantong.spark.app.ui.v2.comp.miniButton
-import com.tiantong.spark.app.ui.v2.comp.pick
-import com.tiantong.spark.app.ui.v2.comp.row
-import com.tiantong.spark.app.ui.v2.comp.sectionLabel
-import com.tiantong.spark.app.ui.v2.comp.shape
-import com.tiantong.spark.app.ui.v2.comp.switchChip
-import com.tiantong.spark.app.ui.v2.comp.text
-import com.tiantong.spark.app.ui.v2.comp.textAction
-import com.tiantong.spark.app.ui.v2.comp.tip
+import com.tiantong.spark.app.ui.v2.comp.*
 import com.tiantong.spark.app.ui.v2.nav.PageView
 import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
@@ -42,13 +24,10 @@ class RelationScreen(private val shell: Shell) : PageView {
     private var rootView: LinearLayout? = null
     private var collecting = false
     private var targetKey: String? = null
+    private var choosingBase = false
     private var baseKey: String? = null
 
-    override fun root(): View {
-        val view = rootView ?: ctx.column().also { rootView = it }
-        fill(view)
-        return view
-    }
+    override fun root(): View = rootView ?: ctx.column().also { rootView = it }
 
     override fun refresh() {
         rootView?.let { fill(it) }
@@ -60,19 +39,9 @@ class RelationScreen(private val shell: Shell) : PageView {
         val latest = history.lastOrNull()
 
         if (latest == null) {
-            renderHeader(root, null, null, null, null)
-            root.addView(ctx.sectionLabel("还没有快照"))
-            root.addView(
-                ctx.card().apply {
-                    addView(
-                        ctx.emptyState(
-                            Tokens.Icon.LINK,
-                            "还没有关系快照",
-                            "在抖音打开一次后自动采集，或点「立即采集」",
-                        ),
-                    )
-                },
-            )
+            renderHero(root, null, null, null)
+            renderHeader(root, null)
+            root.addView(ctx.emptyState(Tokens.Icon.PEOPLE, "还没有关系快照", "打开抖音并开启 MCP 服务后，点「立即采集」。"))
             return
         }
 
@@ -84,141 +53,66 @@ class RelationScreen(private val shell: Shell) : PageView {
         val diff = base?.let { RelationDiffEngine.diff(target, it) }
         val seqOf = history.withIndex().associate { it.value.sortKey() to it.index + 1 }
 
-        renderHero(root, target, base, seqOf)
-        renderHeader(root, latest, target, base, seqOf)
-        if (diff != null && base != null) {
-            renderCompareHeader(root, base, target, seqOf, history)
-            renderCompareChips(root, diff)
-            renderGroup(root, "新增关注", diff.newFollowing, Tokens.OK, Tokens.OK_SOFT)
-            renderGroup(root, "取关", diff.lostFollowing, Tokens.DANGER, Tokens.DANGER_SOFT)
-            renderGroup(root, "新增粉丝", diff.newFollowers, Tokens.INFO, Tokens.INFO_SOFT)
-            renderGroup(root, "掉粉", diff.lostFollowers, Tokens.DANGER, Tokens.DANGER_SOFT)
+        renderHero(root, target, base, seqOf[target.sortKey()])
+        renderHeader(root, latest)
+        renderCompareHeader(root, base, target, seqOf, history)
+        if (diff != null) {
+            renderChanges(root, diff)
         } else {
-            renderCompareHeader(root, null, target, seqOf, history)
-            root.addView(
-                ctx.card().apply {
-                    addView(ctx.text("这条快照是基线；在「选择对比」里挑一条更早的快照即可对比变化", 12f, Tokens.INK_DIM))
-                },
-            )
+            root.addView(ctx.emptyState(R.drawable.line_history, "这条快照是基线", "选择其他快照作为对比基准后查看变化。"))
         }
         renderHistory(root, history, target, seqOf)
-        root.addView(
-            ctx.text("点快照可切换查看；「选择对比」可改基准快照；同日多次手动采集各存一份，保留最近 30 份。", 11.5f, Tokens.INK_DIM).apply {
-                setPadding(ctx.dp(4), ctx.dp(12), ctx.dp(4), 0)
-            },
-        )
+        root.addView(ctx.text("点快照可切换查看。同日多次手动采集各存一份，保留最近 30 份。", 12f, Tokens.INK_DIM),
+            ctx.lp(MATCH, WRAP, top = 9, left = 3))
     }
 
-    private fun renderHeader(
-        root: LinearLayout,
-        latest: RelationSnapshot?,
-        target: RelationSnapshot?,
-        base: RelationSnapshot?,
-        seqOf: Map<String, Int>?,
-    ) {
-        root.addView(
-            ctx.card().apply {
-                addView(ctx.text("关系变化", Tokens.T_TITLE, Tokens.INK, bold = true))
-                val sub =
-                    when {
-                        latest == null -> "点「立即采集」经本机回环（19320）直接采集，不切前台；需 full 版且开启 MCP 服务。"
-                        target != null && base != null && seqOf != null ->
-                            "对比 #${seqOf[base.sortKey()]} ${stamp(base)} → #${seqOf[target.sortKey()]} ${stamp(target)}。点「立即采集」直接后台采集，不切前台。"
-                        else -> "点「立即采集」直接后台采集，不切前台；需 full 版且开启 MCP 服务。"
-                    }
-                addView(
-                    ctx.text(sub, 12f, Tokens.INK_DIM).apply {
-                        setLineSpacing(ctx.dp(2).toFloat(), 1f)
-                        setPadding(0, ctx.dp(5), 0, ctx.dp(10))
-                    },
-                )
-                addView(
-                    ctx.row().apply {
-                        addView(ctx.miniButton("立即采集", primary = true) { requestCollect() })
-                        if (collecting) {
-                            addView(ctx.badge("采集中…", Tokens.INFO, Tokens.INFO_SOFT), ctx.lp(WRAP, WRAP, left = 8))
-                        } else if (latest != null) {
-                            val at = hm(latest.collectedAt).ifBlank { shortDate(latest.date) }
-                            addView(ctx.badge("上次成功 $at", Tokens.OK, Tokens.OK_SOFT), ctx.lp(WRAP, WRAP, left = 8))
-                        } else {
-                            addView(ctx.badge("未采集", Tokens.WARN, Tokens.WARN_SOFT), ctx.lp(WRAP, WRAP, left = 8))
-                        }
-                    },
-                )
-                addView(ctx.divider(), ctx.lp(MATCH, 1, top = 12))
-                addView(
-                    ctx.row().apply {
-                        setPadding(0, ctx.dp(10), 0, 0)
-                        addView(
-                            ctx.column().apply {
-                                addView(ctx.text("每日自动采集", 14f, Tokens.INK, bold = true))
-                                addView(
-                                    ctx.text("打开抖音时自动采一次，当天只采一次", 11.5f, Tokens.INK_DIM),
-                                    ctx.lp(MATCH, WRAP, top = 2),
-                                )
-                            },
-                            ctx.lp(0, WRAP, 1f, right = 8),
-                        )
-                        addView(
-                            ctx.switchChip(
-                                shell.state.config.relationSnapshotEnabled,
-                                onToggle = { on ->
-                                    shell.state.update { it.copy(relationSnapshotEnabled = on) }
-                                    shell.say(if (on) "已开启每日自动采集" else "已关闭每日自动采集")
-                                    refresh()
-                                },
-                            ),
-                            ctx.lp(44, 26),
-                        )
-                    },
-                )
-            },
-        )
-    }
-
-    private fun renderHero(
-        root: LinearLayout,
-        target: RelationSnapshot,
-        base: RelationSnapshot?,
-        seqOf: Map<String, Int>,
-    ) {
-        fun mutual(snapshot: RelationSnapshot): Int =
+    private fun renderHero(root: LinearLayout, target: RelationSnapshot?, base: RelationSnapshot?, seq: Int?) {
+        fun mutual(snapshot: RelationSnapshot) =
             snapshot.following.map { it.uid }.toSet().intersect(snapshot.followers.map { it.uid }.toSet()).size
 
-        fun change(label: String, delta: Int): HeroMetric {
-            val color = when {
-                delta > 0 -> Tokens.STATUS_OK
-                delta < 0 -> Tokens.STATUS_ALERT
-                else -> Tokens.INK
-            }
-            return HeroMetric(label, signed(delta), color)
+        fun metric(label: String, count: (RelationSnapshot) -> Int): HeroMetric {
+            val value = target?.let(count) ?: return HeroMetric(label, "—")
+            return HeroMetric(label, value, base?.let { value - count(it) })
         }
 
         val online = shell.state.hostOnline()
-        val count = mutual(target)
-        val auto = shell.state.config.relationSnapshotEnabled
-        val title = "记录 #${seqOf[target.sortKey()]} · ${stamp(target)}"
-        val card = Hero(
-            ctx, title, if (online) "抖音在线" else "抖音离线",
-            if (online) Tokens.STATUS_OK else Tokens.STATUS_OFF,
-        ).apply {
-            metrics(
-                HeroMetric("关注", target.following.size),
-                HeroMetric("粉丝", target.followers.size),
-                HeroMetric("互关", count),
-            )
-            if (base != null) {
-                metrics(
-                    change("关注变化", target.following.size - base.following.size),
-                    change("粉丝变化", target.followers.size - base.followers.size),
-                    change("互关变化", count - mutual(base)),
-                )
+        root.addView(Hero(
+            ctx, R.drawable.art_relation, "关注与粉丝",
+            if (target == null) "暂无快照" else "快照 #$seq · ${stamp(target)}",
+            if (online) "抖音在线" else "抖音离线", online,
+            metric("关注") { it.following.size }, metric("粉丝") { it.followers.size }, metric("互关", ::mutual),
+        ))
+    }
+
+    private fun renderHeader(root: LinearLayout, latest: RelationSnapshot?) {
+        root.addView(ctx.row().apply {
+            val caption = when {
+                collecting -> "采集中…"
+                latest == null -> "未采集"
+                else -> "上次成功 · ${stamp(latest)}"
             }
-            if (!target.complete || base?.complete == false) note("快照不完整，仅统计已采集的数据")
-            val reference = if (base == null) "无" else "#${seqOf[base.sortKey()]} · ${stamp(base)}"
-            footer("对比记录" to reference, "自动采集" to (if (auto) "开" else "关"))
-        }
-        root.addView(card)
+            addView(ctx.text(caption, 12f, Tokens.INK_DIM), ctx.lp(0, WRAP, 1f, right = 8))
+            addView(ctx.tbtn(R.drawable.line_scan, "立即采集", primary = true) { requestCollect() }.apply {
+                isEnabled = !collecting
+                alpha = if (collecting) 0.55f else 1f
+            }, ctx.lp(WRAP, WRAP))
+        }, ctx.lp(MATCH, WRAP, top = 13, bottom = 13))
+        root.addView(ctx.panel(13).apply {
+            addView(ctx.row().apply {
+                addView(ctx.tileIcon(Tokens.Icon.CALENDAR, 2), ctx.lp(34, 34, right = 10))
+                addView(ctx.detailText("每日自动采集", "每天首次打开抖音时采集一次"), ctx.lp(0, WRAP, 1f, right = 8))
+                val toggle = ctx.switchChip(shell.state.config.relationSnapshotEnabled, onToggle = { on ->
+                    if (shell.state.update { it.copy(relationSnapshotEnabled = on) }) {
+                        shell.say(if (on) "已开启每日自动采集" else "已关闭每日自动采集")
+                    } else {
+                        shell.say("未能保存自动采集设置，请重试")
+                    }
+                    refresh()
+                })
+                addView(toggle)
+                setOnClickListener { toggle.performClick() }
+            })
+        })
     }
 
     private fun renderCompareHeader(
@@ -228,130 +122,105 @@ class RelationScreen(private val shell: Shell) : PageView {
         seqOf: Map<String, Int>,
         history: List<RelationSnapshot>,
     ) {
-        val title =
-            if (base != null) {
-                "对比 #${seqOf[base.sortKey()]} ${stamp(base)} → #${seqOf[target.sortKey()]} ${stamp(target)}"
-            } else {
-                "基线 #${seqOf[target.sortKey()]} ${stamp(target)}"
+        val pick = ctx.row().apply {
+            minimumHeight = ctx.dp(32)
+            addView(ctx.text(if (choosingBase) "收起" else "选择对比", 12f, Tokens.ACCENT_INK, true))
+            addView(ctx.lineIcon(Tokens.Icon.SWAP, Tokens.ACCENT_INK), ctx.lp(15, 15, left = 4))
+            setOnClickListener {
+                choosingBase = !choosingBase
+                refresh()
             }
-        root.addView(
-            ctx.row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(ctx.dp(4), ctx.dp(18), ctx.dp(0), ctx.dp(4))
-                addView(
-                    ctx.text(title, Tokens.T_SECTION, Tokens.INK_DIM, bold = true).apply {
-                        maxLines = 2
-                        ellipsize = TextUtils.TruncateAt.END
-                    },
-                    ctx.lp(0, WRAP, 1f),
-                )
-                addView(ctx.textAction("选择对比", Tokens.ACCENT) { pickBase(history, target, seqOf) })
-            },
-        )
-    }
-
-    private fun pickBase(history: List<RelationSnapshot>, target: RelationSnapshot, seqOf: Map<String, Int>) {
+        }
+        root.addView(ctx.sectionHeader("关系变化", action = pick.apply { layoutParams = ctx.lp(WRAP, WRAP) }))
+        val reference = if (base == null) "基线快照 · 暂无对比记录" else
+            "#${seqOf[base.sortKey()]} · ${stamp(base)}  →  #${seqOf[target.sortKey()]} · ${stamp(target)}"
+        root.addView(ctx.text(reference, 12f, Tokens.INK_DIM), ctx.lp(MATCH, WRAP, left = 2, bottom = 10))
+        if (!target.complete || base?.complete == false) {
+            root.addView(ctx.text("快照不完整，仅统计已采集的数据。", 12f, Tokens.NEGATIVE), ctx.lp(MATCH, WRAP, bottom = 9))
+        }
+        if (!choosingBase) return
         val candidates = history.filter { it.sortKey() != target.sortKey() }
-        if (candidates.isEmpty()) {
-            ctx.tip("只有这一份快照，暂无可对比的基准")
-            return
-        }
-        val labels = ArrayList<String>()
-        labels.add("自动（上一份完整快照）")
-        candidates.forEach { s ->
-            labels.add("#${seqOf[s.sortKey()]}  ${stamp(s)} · 关注 ${s.following.size} / 粉丝 ${s.followers.size}")
-        }
-        ctx.pick("选择基准快照（对比 #${seqOf[target.sortKey()]}）", labels) { index ->
-            baseKey = if (index <= 0) null else candidates[index - 1].sortKey()
-            refresh()
+        root.addView(ctx.panel().apply {
+            fun option(item: RelationSnapshot?) {
+                val key = item?.sortKey()
+                val selected = if (item == null) candidates.none { it.sortKey() == baseKey } else key == baseKey
+                if (childCount > 0) addView(ctx.divider())
+                addView(ctx.row().apply {
+                    isSelected = selected
+                    setPadding(0, ctx.dp(13), 0, ctx.dp(13))
+                    addView(ctx.selectionDot(selected), ctx.lp(20, 20, right = 10))
+                    val label = if (item == null) "自动（上一份完整快照）" else "#${seqOf[item.sortKey()]} · ${stamp(item)}"
+                    val detail = item?.let { "关注 ${it.following.size} · 粉丝 ${it.followers.size}" }.orEmpty()
+                    addView(ctx.detailText(label, detail), ctx.lp(0, WRAP, 1f))
+                    setOnClickListener {
+                        baseKey = key
+                        choosingBase = false
+                        refresh()
+                    }
+                })
+            }
+            option(null)
+            candidates.asReversed().forEach(::option)
+            if (candidates.isEmpty()) addView(ctx.formHint("只有这一份快照，暂无可对比的基准"))
+        }, ctx.lp(MATCH, WRAP, bottom = 10))
+    }
+
+    private fun renderChanges(root: LinearLayout, diff: RelationDiff) {
+        val totals = ctx.row()
+        root.addView(totals)
+        val groups = listOf(
+            "新增关注" to diff.newFollowing, "取关" to diff.lostFollowing,
+            "新增粉丝" to diff.newFollowers, "掉粉" to diff.lostFollowers,
+        )
+        groups.forEachIndexed { index, (title, users) ->
+            val gain = index % 2 == 0
+            val fg = if (gain) Tokens.MINT else Tokens.NEGATIVE
+            val bg = if (gain) Tokens.OK_SOFT else Tokens.DANGER_SOFT
+            val sign = if (users.isEmpty()) "" else if (gain) "+" else "−"
+            val heading = ctx.sectionHeader(title, users.size.toString())
+            totals.addView(ctx.column().apply {
+                paper(14)
+                gravity = Gravity.CENTER
+                setPadding(0, ctx.dp(10), 0, ctx.dp(10))
+                addView(ctx.text("$sign${users.size}", 19f, fg, true).apply { gravity = Gravity.CENTER })
+                addView(ctx.text(title, 11.5f, Tokens.INK_DIM).apply { gravity = Gravity.CENTER })
+                if (users.isNotEmpty()) setOnClickListener { root.scrollPageTo(heading) }
+            }, ctx.lp(0, WRAP, 1f, left = if (index == 0) 0 else 6))
+            if (users.isNotEmpty()) {
+                root.addView(heading)
+                renderGroup(root, title, users, fg, bg)
+            }
         }
     }
 
-    private fun renderCompareChips(root: LinearLayout, diff: RelationDiff) {
-        root.addView(
-            ctx.card(pad = 12).apply {
-                val items =
-                    listOf(
-                        Triple("新增关注 +${diff.newFollowing.size}", Tokens.OK, Tokens.OK_SOFT),
-                        Triple("取关 -${diff.lostFollowing.size}", Tokens.MUTED, Tokens.MUTED_SOFT),
-                        Triple("新增粉丝 +${diff.newFollowers.size}", Tokens.INFO, Tokens.INFO_SOFT),
-                        Triple("掉粉 -${diff.lostFollowers.size}", Tokens.DANGER, Tokens.DANGER_SOFT),
-                    )
-                items.chunked(2).forEachIndexed { rowIndex, pair ->
-                    addView(
-                        ctx.row().apply {
-                            pair.forEach { (label, fg, bg) ->
-                                addView(
-                                    ctx.badge(label, fg, bg).apply {
-                                        setPadding(ctx.dp(9), ctx.dp(5), ctx.dp(9), ctx.dp(5))
-                                    },
-                                    ctx.lp(WRAP, WRAP, right = 6),
-                                )
-                            }
-                        },
-                        ctx.lp(MATCH, WRAP, top = if (rowIndex == 0) 0 else 6),
-                    )
+    private fun renderGroup(root: LinearLayout, title: String, users: List<RelationUser>, fg: Int, bg: Int) {
+        root.addView(ctx.panel().apply {
+            var shown = 0
+            fun appendPage() {
+                val end = minOf(shown + 50, users.size)
+                while (shown < end) {
+                    if (shown > 0) addView(ctx.divider())
+                    val user = users[shown++]
+                    val name = user.nickname.ifBlank { user.uid }
+                    val handle = user.uniqueId.ifBlank { user.uid }
+                    addView(ctx.row().apply {
+                        setPadding(0, ctx.dp(13), 0, ctx.dp(13))
+                        addView(ImageView(ctx).apply {
+                            AvatarLoader.load(ctx, this, "", name, 36)
+                        }, ctx.lp(36, 36, right = 10))
+                        addView(ctx.detailText(name, "@$handle", true), ctx.lp(0, WRAP, 1f, right = 8))
+                        addView(ctx.badge(title, fg, bg))
+                    })
                 }
-            },
-        )
-    }
-
-    private fun renderGroup(
-        root: LinearLayout,
-        title: String,
-        users: List<RelationUser>,
-        fg: Int,
-        bg: Int,
-    ) {
-        if (users.isEmpty()) return
-        root.addView(ctx.sectionLabel("$title · ${users.size}"))
-        root.addView(
-            ctx.card(pad = 4).apply {
-                users.take(50).forEachIndexed { index, u ->
-                    if (index > 0) addView(ctx.divider())
-                    val name = u.nickname.ifBlank { u.uid }
-                    val handle = u.uniqueId.ifBlank { u.uid }
-                    addView(
-                        ctx.row().apply {
-                            setPadding(ctx.dp(4), ctx.dp(10), ctx.dp(4), ctx.dp(10))
-                            addView(
-                                ctx.text(name.take(1), 13f, Tokens.ACCENT, bold = true).apply {
-                                    gravity = Gravity.CENTER
-                                    background = ctx.shape(Tokens.ACCENT_SOFT, 11)
-                                },
-                                ctx.lp(38, 38, right = 10),
-                            )
-                            addView(
-                                ctx.column().apply {
-                                    addView(
-                                        ctx.text(name, 14f, Tokens.INK, bold = true).apply {
-                                            maxLines = 1
-                                            ellipsize = TextUtils.TruncateAt.END
-                                        },
-                                    )
-                                    addView(
-                                        ctx.text("@$handle", 11.5f, Tokens.INK_DIM).apply {
-                                            maxLines = 1
-                                            ellipsize = TextUtils.TruncateAt.END
-                                        },
-                                        ctx.lp(MATCH, WRAP, top = 2),
-                                    )
-                                },
-                                ctx.lp(0, WRAP, 1f, right = 8),
-                            )
-                            addView(ctx.badge(title, fg, bg), ctx.lp(WRAP, WRAP))
-                        },
-                    )
+                if (shown < users.size) {
+                    addView(ctx.textAction("查看更多 · 剩余 ${users.size - shown}", Tokens.ACCENT_INK) {
+                        removeViewAt(childCount - 1)
+                        appendPage()
+                    })
                 }
-                if (users.size > 50) {
-                    addView(ctx.divider())
-                    addView(
-                        ctx.text("…等共 ${users.size} 个", 12f, Tokens.INK_DIM)
-                            .apply { setPadding(ctx.dp(4), ctx.dp(9), ctx.dp(4), ctx.dp(9)) },
-                    )
-                }
-            },
-        )
+            }
+            appendPage()
+        })
     }
 
     private fun renderHistory(
@@ -360,53 +229,32 @@ class RelationScreen(private val shell: Shell) : PageView {
         target: RelationSnapshot,
         seqOf: Map<String, Int>,
     ) {
-        root.addView(ctx.sectionLabel("快照 · ${history.size} 份"))
-        root.addView(
-            ctx.card(pad = 4).apply {
-                history.reversed().forEachIndexed { index, s ->
-                    if (index > 0) addView(ctx.divider())
-                    val on = s.sortKey() == target.sortKey()
-                    val seq = seqOf[s.sortKey()] ?: 0
-                    addView(
-                        ctx.row().apply {
-                            setPadding(ctx.dp(6), ctx.dp(10), ctx.dp(6), ctx.dp(10))
-                            if (on) background = ctx.shape(Tokens.ACCENT_SOFT, 10)
-                            addView(
-                                ctx.text("#$seq", 12.5f, if (on) Tokens.ACCENT else Tokens.INK_DIM, bold = true).apply {
-                                    gravity = Gravity.CENTER
-                                },
-                                ctx.lp(32, WRAP),
-                            )
-                            addView(
-                                ctx.column().apply {
-                                    addView(
-                                        ctx.text(stamp(s), 14f, Tokens.INK, bold = true),
-                                        ctx.lp(MATCH, WRAP),
-                                    )
-                                    addView(
-                                        ctx.text("关注 ${s.following.size} · 粉丝 ${s.followers.size}", 11.5f, Tokens.INK_DIM),
-                                        ctx.lp(MATCH, WRAP, top = 2),
-                                    )
-                                },
-                                ctx.lp(0, WRAP, 1f, right = 8),
-                            )
-                            if (on) addView(ctx.badge("当前", Tokens.ACCENT, Tokens.ACCENT_SOFT), ctx.lp(WRAP, WRAP, right = 4))
-                            if (s.complete) {
-                                addView(ctx.badge("完整", Tokens.OK, Tokens.OK_SOFT), ctx.lp(WRAP, WRAP))
-                            } else {
-                                addView(ctx.badge("不完整", Tokens.MUTED, Tokens.MUTED_SOFT), ctx.lp(WRAP, WRAP))
-                            }
-                            isClickable = true
-                            setOnClickListener {
-                                targetKey = s.sortKey()
-                                baseKey = null
-                                refresh()
-                            }
-                        },
-                    )
-                }
-            },
-        )
+        root.addView(ctx.sectionHeader("快照记录", "${history.size} 份"))
+        root.addView(ctx.panel().apply {
+            history.asReversed().forEachIndexed { index, item ->
+                if (index > 0) addView(ctx.divider())
+                val key = item.sortKey()
+                val current = key == target.sortKey()
+                addView(ctx.row().apply {
+                    setPadding(0, ctx.dp(13), 0, ctx.dp(13))
+                    isSelected = current
+                    addView(ctx.text("#${seqOf[key]}", 13f, if (current) Tokens.ACCENT_INK else Tokens.INK_DIM, current),
+                        ctx.lp(WRAP, WRAP, right = 6))
+                    addView(ctx.detailText(stamp(item), "关注 ${item.following.size} · 粉丝 ${item.followers.size}"),
+                        ctx.lp(0, WRAP, 1f, right = 6))
+                    if (current) addView(ctx.badge("当前", Tokens.ACCENT_INK, Tokens.ACCENT_SOFT), ctx.lp(WRAP, WRAP, right = 6))
+                    if (item.complete) addView(ctx.badge("完整", Tokens.OK, Tokens.OK_SOFT))
+                    else addView(ctx.badge("不完整", Tokens.MUTED, Tokens.MUTED_SOFT))
+                    setOnClickListener {
+                        targetKey = key
+                        baseKey = null
+                        choosingBase = false
+                        refresh()
+                        root.scrollPageTo()
+                    }
+                })
+            }
+        })
     }
 
     private fun requestCollect() {
@@ -468,6 +316,4 @@ class RelationScreen(private val shell: Shell) : PageView {
         val t = hm(s.collectedAt)
         return if (t.isBlank()) d else "$d $t"
     }
-
-    private fun signed(n: Int): String = if (n > 0) "+$n" else n.toString()
 }

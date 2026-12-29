@@ -1,8 +1,8 @@
 package com.tiantong.spark.app.ui.v2.screen
 
-import com.tiantong.spark.app.alarm.DailyAlarm
+import com.tiantong.spark.app.alarm.WakeRunner
 import com.tiantong.spark.app.alarm.RootShell
-import com.tiantong.spark.app.alarm.WakeLog
+import com.tiantong.spark.app.alarm.WakeKind
 import com.tiantong.spark.app.ui.v2.comp.note
 import com.tiantong.spark.app.ui.v2.comp.settingRow
 import com.tiantong.spark.app.ui.v2.comp.text
@@ -21,6 +21,7 @@ internal fun SettingsScreen.batteryOk(): Boolean =
             .isIgnoringBatteryOptimizations(ctx.packageName)
 
 internal fun SettingsScreen.miuiAutoStart(pkg: String): Boolean? {
+        if (shell.state.config.launchMode == "preload") return null
         val now = System.currentTimeMillis()
         val stale = now - (autoStartAt[pkg] ?: 0L) > 2000L
         if (stale && autoStartInflight.putIfAbsent(pkg, true) == null) {
@@ -47,36 +48,34 @@ internal fun SettingsScreen.miuiAutoStart(pkg: String): Boolean? {
     }
 
 internal fun SettingsScreen.testWake() {
-        ctx.tip("正在测试…")
-        Thread {
-            val method = runCatching { DailyAlarm.launchDouyin(ctx) }
-                .getOrElse { DailyAlarm.LaunchMethod.FAILED }
-            val text = when (method) {
-                DailyAlarm.LaunchMethod.FAILED -> "失败：" + (DailyAlarm.lastLaunchError ?: "未知原因")
-                else -> "成功：" + DailyAlarm.lastLaunchPath.ifBlank { method.name }
+    ctx.tip("正在检查模块连接与消息服务…")
+    Thread({
+        val text = runCatching { WakeRunner(ctx.applicationContext, WakeKind.TEST).execute() }
+            .getOrElse { "测试失败，请查看运行日志" }
+        shell.activity.runOnUiThread {
+            if (!shell.activity.isDestroyed) {
+                shell.state.reload()
+                shell.rebuild()
+                ctx.tip(text, true)
             }
-            val extra = DailyAlarm.lastLaunchError.orEmpty()
-            WakeLog.record(
-                ctx,
-                method = method,
-                trigger = "手动测试",
-                path = DailyAlarm.lastLaunchPath,
-                detail = extra,
-            )
-            shell.activity.runOnUiThread { ctx.tip(text, true) }
-        }.start()
-    }
+        }
+    }, "spark-wake-test").start()
+}
 
 internal fun SettingsScreen.alarmPermSummary(): String {
-        val missing = ArrayList<String>()
-        if (!exactAlarmOk()) missing.add("精确闹钟")
-        if (!batteryOk()) missing.add("电池不限制")
-        if (miuiAutoStart(ctx.packageName) == false) missing.add("本应用自启动")
-        if (shell.state.config.launchMode != "root" && miuiAutoStart(SettingsScreen.DOUYIN_PACKAGE) == false) {
-            missing.add("抖音自启动")
-        }
-        return if (missing.isEmpty()) "已就绪" else "还需：" + missing.joinToString("、")
+    val missing = ArrayList<String>()
+    if (!exactAlarmOk()) missing.add("精确闹钟")
+    if (!batteryOk()) missing.add("电池不限制")
+    val own = miuiAutoStart(ctx.packageName)
+    val host = miuiAutoStart(SettingsScreen.DOUYIN_PACKAGE)
+    if (own == false) missing.add("本应用自启动")
+    if (host == false) missing.add("抖音自启动")
+    return when {
+        missing.isNotEmpty() -> "还需：" + missing.joinToString("、")
+        own == null || host == null -> "自启动待确认"
+        else -> "已检查可检测项"
     }
+}
 
 internal fun SettingsScreen.openSys(intent: android.content.Intent) {
         runCatching { ctx.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }

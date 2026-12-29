@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把 README.md 同步成「使用文档」：App 内 assets/docs/manual.md + 两个原型 HTML 的 manualMd。
+"""将 README.md 同步到 App 使用文档和双模式原型的 manualMd，并将 App 赞赏码内嵌到同一网页。
 
 用法:
-  python tools/sync_manual.py          # 写入三处
+  python tools/sync_manual.py          # 写入两处
   python tools/sync_manual.py --check  # 只校验是否一致（verify.py precommit 调用）
 """
+import base64
 import io
 import os
 import re
@@ -14,10 +15,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 README = os.path.join(ROOT, "README.md")
 MANUAL = os.path.join(ROOT, "android", "core-spark", "src", "main", "assets", "docs", "manual.md")
-HTMLS = [
-    os.path.join(ROOT, "docs", "ui", "index.html"),
-    os.path.join(ROOT, "docs", "ui", "index-b.html"),
-]
+PROTOTYPE = os.path.join(ROOT, "docs", "ui", "index.html")
+SUPPORT_IMAGE = os.path.join(ROOT, "android", "core-spark", "src", "main", "res", "drawable-nodpi", "support_code.png")
+SUPPORT_RE = re.compile(r'^const SUPPORT_CODE = "data:image/png;base64,[A-Za-z0-9+/=]*";$', re.M)
 SCRIPT_OPEN = '<script type="text/markdown" id="manualMd">'
 SCRIPT_RE = re.compile(r'(<script type="text/markdown" id="manualMd">).*?(</script>)', re.S)
 P_BLOCK_RE = re.compile(r"<p[^>]*>.*?</p>\s*", re.S)
@@ -40,20 +40,23 @@ def expected_manual():
 def expected_html(html, manual):
     if SCRIPT_OPEN not in html:
         raise SystemExit("[ERROR] 原型里找不到 manualMd 脚本块")
+    with open(SUPPORT_IMAGE, "rb") as image:
+        encoded = base64.b64encode(image.read()).decode("ascii")
+    html, count = SUPPORT_RE.subn(f'const SUPPORT_CODE = "data:image/png;base64,{encoded}";', html)
+    if count != 1:
+        raise SystemExit("[ERROR] 网页应有且只有一份 SUPPORT_CODE")
     return SCRIPT_RE.sub(lambda m: m.group(1) + "\n" + manual + m.group(2), html, count=1)
 
 
 def main():
     check = "--check" in sys.argv[1:]
     manual = expected_manual()
-    targets = []
-    for path in HTMLS:
-        raw = io.open(path, encoding="utf-8", newline="").read()
-        targets.append((path, raw, expected_html(raw, manual)))
-    targets.insert(0, (MANUAL, None, manual))
+    targets = [(MANUAL, manual)]
+    with io.open(PROTOTYPE, encoding="utf-8", newline="") as source:
+        targets.append((PROTOTYPE, expected_html(source.read(), manual)))
 
     stale = []
-    for path, raw, want in targets:
+    for path, want in targets:
         rel = os.path.relpath(path, ROOT)
         if check:
             cur = io.open(path, encoding="utf-8", newline="").read() if os.path.exists(path) else None
@@ -67,9 +70,9 @@ def main():
     if check:
         if stale:
             for rel in stale:
-                print("FAIL: 使用文档未与 README 同步: " + rel + "（跑 python tools/sync_manual.py）")
+                print("FAIL: 手册或赞赏码未同步: " + rel + "（跑 python tools/sync_manual.py）")
             return 1
-        print("使用文档一致：manual.md + 两个原型 HTML")
+        print("手册和网页赞赏码一致：" + " + ".join(os.path.basename(path) for path, _ in targets))
     return 0
 
 

@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
 """同步 LSPosed 镜像仓库（xposed）的发行文件，绝不推源码。
 
-路线 B：lite / full 各一个商店仓，每个仓根目录只允许 5 个文件
-（README.md / SUMMARY / SOURCE_URL / LICENSE / NOTICE），每次用孤立提交重建，
-main 历史只有一条，永远不带进源码。
-
-商店 README 按 flavor 各用一份专属文案（STORE_README）：lite 聚焦续火花、署名
-doumcp + SparkFlame；full 聚焦 Pro 工具层、只署名 doumcp。源仓 README.md 是
-「两个都介绍、都署名」的个人仓库版本，与商店 README 解耦，不再互相派生。
+Lite 和 Full 分送两个商店仓。各自只保留 README.md、SUMMARY、SOURCE_URL、
+LICENSE 与 NOTICE。--dry-run 生成本地文件，不创建提交，不推送。
 
 用法：
     python tools/sync-mirror.py --flavor full              # 同步 full 镜像（remote 默认 xposed-pro）
@@ -51,106 +46,11 @@ MIRRORS = {
     },
 }
 
-STORE_README = {
-    "lite": r"""# 抖音续火花cc
-
-<p align="center">
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark"><img src="https://img.shields.io/badge/源码仓库-douyinspark-181717?logo=github" alt="源码仓库"></a>
-  <a href="https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinpro"><img src="https://img.shields.io/badge/另一版本-全功能版抖音procc-d73a4a" alt="另一版本"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/stargazers"><img src="https://img.shields.io/github/stars/tiantong007/io.github.tiantong007.douyinspark?style=social" alt="Star"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark" alt="Issue"></a>
-</p>
-
-## 界面预览
-
-<p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="300" alt="状态看板"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer.png" width="300" alt="侧边栏"></a>
-</p>
-
-<p align="center"><sub>状态看板 · 侧边栏（点图进入可点原型）</sub></p>
-
-抖音「自动续火花」LSPosed 模块 · **简版（lite，只续火花）**：给抖音判定今天还没互动的会话，自动发一条你自己写的私信，每会话每天最多一条。
-
-> **关于本版**：简版 **lite**（仅续火花），独立包名 `io.github.tiantong007.douyinspark`，不申请 INTERNET 权限；可与全功能版同时安装，同时安装时简版自动让位、不重复发送。需要 81 个工具 / MCP 接口请装全功能版（另一商店条目）。
-
-**下载**：见本仓库 [Releases]({RELEASES})。
-
-## 安装
-
-1. 装本 APK，LSPosed 里启用并勾作用域「抖音」。
-2. 强制停止抖音再打开；打开模块 App 一次，看「续火花设置 → 运行日志」有内容即接通。
-3. 续火花设置 → 打开「自动续火花」→「唤醒权限」四项（精确闹钟 / 电池不限制 / 本应用自启动 / 抖音自启动）全部开启 →「测试唤醒」提示已拉起抖音即通。
-
-## 怎么用
-
-- **看板**：`全部 / 已燃 / 待互动 / 待发 / 无火花` 和 `自动发送 / 不发送` 只是筛选；徽章是抖音真实状态（已燃 / 待发 / 待互动 / N 天后消失 / 重燃中 / 无火花）；名字下 `规则 / 固定发 / 固定不发` 是发送判定，红色 `未配文案` 表示没写文案不会发。点某一行进会话编辑写文案或改固定发；行尾开关是勾选手动发送。
-- **配文案（模板）**：内置 2 个模板可「用这个建模板」，我的模板可编辑 / 克隆 / 删除；每条会话必须写脚本或挂宏才会发，只改模板正文不算。
-- **规则（续火花设置 → 续火花规则）**：选谁被自动续（待发 / 待重燃 / 门槛 / 最少天数 / 群聊 / 发送时段 / 间隔 / 失败上限 / 单条超时），默认有火花全续，可恢复默认；规则只决定发不发，不改徽章。设置页顶部「自动续火花」是总开关。
-- **定时唤醒（续火花设置 → 续火花）**：打开「定时唤醒」，设唤醒时间和启动方式（自动 / 仅 root / 仅免 root），保持「调度兜底」开启。
-- **手动发 / 补发**：勾选会话 → 右下角「立即发送 N 个」→ 确认（不受自动名单限制）。续火花设置里可开「补发重试」和「任务收尾与运行」。
-- **确认成功**：续火花设置 → 运行日志看每轮发了谁、跳过谁、失败原因；自动发送每会话每天最多一条。
-
-## 致谢与许可
-
-- [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：部分抖音 IM 协议与表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
-- [WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)：本项目 v1.5.x 阶段基于该项目（Apache-2.0）二次开发，后续调度与注入层已重写。
-
-Apache-2.0，见 [LICENSE](LICENSE)。
-""",
-    "full": r"""# 抖音procc
-
-<p align="center">
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark"><img src="https://img.shields.io/badge/源码仓库-douyinspark-181717?logo=github" alt="源码仓库"></a>
-  <a href="https://github.com/Xposed-Modules-Repo/io.github.tiantong007.douyinspark"><img src="https://img.shields.io/badge/另一版本-简版抖音续火花cc-2f81f7" alt="另一版本"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/stargazers"><img src="https://img.shields.io/github/stars/tiantong007/io.github.tiantong007.douyinspark?style=social" alt="Star"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark" alt="Issue"></a>
-</p>
-
-## 界面预览
-
-<p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-status.png" width="300" alt="状态看板"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-drawer-b.png" width="300" alt="侧边栏"></a>
-</p>
-
-<p align="center"><sub>状态看板 · 侧边栏（点图进入可点原型）</sub></p>
-
-<p align="center">
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-media.png" width="300" alt="媒体明细"></a>
-  <a href="https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index-b.html"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/docs/ui/preview-relation.png" width="300" alt="关系变化"></a>
-</p>
-
-<p align="center"><sub>媒体明细 · 关系变化（点图进入可点原型）</sub></p>
-
-抖音「自动续火花 + Pro 工具层」LSPosed 模块 · **全功能版（full）**：在续火花之外，额外提供 81 个抖音工具与本机 REST / MCP 接口。
-
-> **关于本版**：全功能版 **full**（含工具层），独立包名 `io.github.tiantong007.douyinpro`，可与简版同时安装；同时安装时全功能版优先、简版自动让位。只需要续火花可装简版（另一商店条目）。
-
-**下载**：见本仓库 [Releases]({RELEASES})。
-
-## 安装
-
-1. 装本 APK，LSPosed 里启用并勾作用域「抖音」。
-2. 强制停止抖音再打开；打开模块 App 一次，看「续火花设置 → 运行日志」有内容即接通。
-3. 续火花设置 → 打开「自动续火花」→「唤醒权限」四项全部开启 →「测试唤醒」提示已拉起抖音即通。
-
-## 怎么用
-
-- **续火花部分与简版一致**：看板看真实徽章和发送判定，会话点进去写文案或改固定发，模板里建文案，续火花规则决定谁被自动续，定时唤醒负责到点拉起抖音；续火花设置 → 运行日志看每轮结果。
-- **侧边栏顺序**：状态看板 → 模板 → 续火花设置 → 媒体明细 → 关系变化 → 工具台 → 调试。
-  - **媒体明细**：先在抖音打开目标作品，回来点「采当前作品」直接后台读取（不切前台），可复制文案 / 分享链接 / 视频直链 / 音频链接；需开启 MCP 服务。
-  - **关系变化**：打开抖音自动采集，或点「立即采集」直接后台采集（不切前台）；快照带编号和日期时间，可选基准快照对比；页面里可开每日自动采集。
-  - **工具台**：按分组列出 81 个工具；**调试**：接口地址、宿主存活、现成 curl 示例。
-- **本机接口**：抖音进程内起 `127.0.0.1:19320`，`GET /api` 列工具、`POST /api/{工具名}` 调用、`/mcp` 给 AI 客户端（电脑先 `adb forward tcp:19320 tcp:19320`）。前提：续火花设置 → MCP 服务 → 启用 MCP 服务，且抖音已打开过。AutoJs 走只读 ContentProvider `io.github.tiantong007.douyinpro.config`。
-
-## 致谢与许可
-
-- [yfishyon/doumcp](https://github.com/yfishyon/doumcp)：本版的工具命名与参数、部分抖音 IM 协议和表情交互参考了该项目的公开实现（Apache-2.0）。本项目与 doumcp 无隶属关系。
-
-Apache-2.0，见 [LICENSE](LICENSE)。
-""",
-}
+PREVIEW = "https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html"
+RAW = "https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main"
+IMAGES = f"{RAW}/docs/ui"
+LITE = "抖音续火花cc"
+FULL = "抖音procc"
 
 
 def tool_count() -> int:
@@ -160,20 +60,72 @@ def tool_count() -> int:
 
 def summary_text(flavor: str) -> str:
     if flavor == "lite":
-        return (
-            "抖音自动续火花（简版 lite，仅续火花）：只续火花、不申请 INTERNET 权限、不自建服务；"
-            f"需要 {tool_count()} 个模块工具与本机接口请装全功能版（另一商店条目）。"
-        )
-    return (
-        f"抖音自动续火花（全功能版 full，含 {tool_count()} 个模块工具与本机 REST/MCP 接口）："
-        "续火花 + 工具层，功能齐全；只想续火花可装简版（另一商店条目）。"
-    )
+        return f"{LITE}（Lite）支持名单筛选、模板、批量预览、定时唤醒和补发重试。"
+    return f"{FULL}（Full）含续火花、精灵、媒体明细、关系变化和 {tool_count()} 个本机 REST / MCP 工具。"
 
 
 def mirror_readme(flavor: str) -> str:
-    """商店 README：lite / full 各用专属文案（各自聚焦卖点、署名各自不同），不从源 README 派生。"""
-    releases = f"https://github.com/{MIRRORS[flavor]['repo']}/releases"
-    return STORE_README[flavor].replace("{RELEASES}", releases).strip("\n") + "\n"
+    lite = flavor == "lite"
+    name, other = (LITE, "full") if lite else (FULL, "lite")
+    cfg = MIRRORS[flavor]
+    package = cfg["repo"].split("/")[-1]
+    edition = flavor.capitalize()
+    if lite:
+        intro = "只用续火花可选 Lite。它提供今天、会话名单、模板、设置和使用文档，不申请 INTERNET 权限。底栏点「手册」查看说明。"
+        images = [("status", "今日清单"), ("drawer", "Lite 全部功能")]
+        extra = ""
+    else:
+        intro = "Full 包含完整的续火花功能，底栏可直达精灵。右上角菜单还可打开媒体明细、关系变化、工具台、调试和使用文档。"
+        images = [("drawer-b", "Full 全部功能"), ("media", "媒体明细"), ("relation", "关系变化")]
+        extra = f"""
+## Full 扩展功能
+
+- **精灵**　点「查看明细」核对喂养、互动和奖励，点头像切换。批量喂养先核对单价和总额上限。每日自动计划默认关闭，只用免费食物，领取火星需单独勾选。结果见「运行记录」。
+- **媒体明细**　在抖音打开作品后点「采当前作品」。可复制分享链接、文案和可用资源链接，直链可能过期。
+- **关系变化**　立即采集或每天首次打开抖音时自动采集。默认与上一份完整快照比较，可手动更换基准。
+- **工具台和调试**　搜索 {tool_count()} 个工具，查看会话同步和服务状态。本机 REST 与 MCP 随抖音运行，默认使用回环端口 19320。更改服务开关后重启抖音。详见[接口契约]({SOURCE}/blob/main/docs/接口契约.md)。
+"""
+    pictures = "\n".join(f'  <img src="{IMAGES}/preview-{key}.png" width="230" alt="{label}">' for key, label in images)
+    return f"""# {name} · {edition}
+
+{intro}
+
+[下载 {edition}](https://github.com/{cfg['repo']}/releases) · [打开网页预览]({PREVIEW}) · [查看 {other.capitalize()}](https://github.com/{MIRRORS[other]['repo']}) · [项目源码]({SOURCE})
+
+网页顶部选择 {edition}。会话和操作结果为离线示例，不会发送消息。赞赏码与 App 相同。
+
+<p align="center">
+{pictures}
+</p>
+
+## 启用模块
+
+1. 在 Android 9 及以上的 Root 设备安装 `{cfg['apk']}`，包名 `{package}`。在 LSPosed 启用模块，作用域勾选「抖音」。
+2. 强制停止抖音，重新打开并进入消息页。回模块点「今天」右上角刷新。两个版本独立保存配置，同时安装时请启用并配置 Full。
+3. 只想试用时，先关闭「自动续火花」。点火花总数进入「会话名单」，展开会话编辑文案，或在模板页克隆到多个会话。克隆会覆盖原文案。
+4. 在「设置」核对自动名单、发送时段和总开关。需要定时执行时，再设置「定时与唤醒」并检查唤醒权限。
+
+## 核对发送结果
+
+- **名单不全**　默认只看已确认的火花。点「同步详情」核对遗漏，到抖音加载更多会话，再点「完整刷新」。重点会话待复核时暂不自动发送。
+- **今天还有待发**　「可发送」有可用文案，「缺文案」需要先补齐。固定发允许已确认无火花的会话加入待发，固定不发排除自动发送。
+- **担心重复发**　手动发送前先看预览。常规自动发送会跳过今天发过的会话，手动发送和补发可能重复。补发默认关闭。
+- **没有按时执行**　先看「唤醒诊断」，再查「日志与诊断 → 运行日志」。反馈问题前请遮住账号和消息内容。
+{extra}
+## 支持作者
+
+「使用文档 → 支持作者」可放大并保存微信赞赏码。赞赏完全自愿，不影响任何功能。
+
+<p align="center">
+  <img src="{RAW}/android/core-spark/src/main/res/drawable-nodpi/support_code.png" width="214" alt="微信赞赏码">
+</p>
+
+## 帮助与许可
+
+[使用指南]({SOURCE}#快速上手) · [反馈问题]({SOURCE}/issues) · [LICENSE](LICENSE) · [NOTICE](NOTICE)
+
+本项目以 Apache-2.0 发布。感谢 [yfishyon/doumcp](https://github.com/yfishyon/doumcp) 和 [WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)。
+"""
 
 
 def run(args, cwd=ROOT, check=True):
@@ -196,16 +148,25 @@ def force_rmtree(path: Path):
         shutil.rmtree(path, onerror=on_error)
 
 
-def build_stage(flavor: str):
+def build_stage(flavor: str, dry_run: bool = False):
     cfg = MIRRORS[flavor]
     stage = ROOT / ".tmp" / cfg["stage"]
-    force_rmtree(stage)
-    stage.mkdir(parents=True)
+    if stage.resolve().parent != (ROOT / ".tmp").resolve() or stage.is_symlink():
+        raise SystemExit("镜像输出目录不在 .tmp 内")
+    if not dry_run:
+        force_rmtree(stage)
+    stage.mkdir(parents=True, exist_ok=dry_run)
     (stage / "README.md").write_text(mirror_readme(flavor), encoding="utf-8", newline="\n")
     (stage / "SUMMARY").write_text(summary_text(flavor) + "\n", encoding="utf-8", newline="\n")
     (stage / "SOURCE_URL").write_text(SOURCE + "\n", encoding="utf-8", newline="\n")
     for name in RELEASE_FILES:
         shutil.copy2(ROOT / name, stage / name)
+
+    if dry_run:
+        files = sorted(p.name for p in stage.iterdir() if p.name != ".git")
+        if files != sorted(GENERATED + RELEASE_FILES):
+            raise SystemExit(f"镜像根目录文件不符：{files}")
+        return stage, files, cfg
 
     run(["git", "init", "-q", "-b", "main"], cwd=stage)
     run(["git", "add", "-A"], cwd=stage)
@@ -229,7 +190,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="只生成到 .tmp/mirror_repo_<flavor>，不推送")
     args = ap.parse_args()
 
-    stage, files, cfg = build_stage(args.flavor)
+    stage, files, cfg = build_stage(args.flavor, dry_run=args.dry_run)
     remote = args.remote or cfg["remote"]
     print(f"[{args.flavor}] 镜像根目录 {len(files)} 个文件：{' '.join(files)}")
     if args.dry_run:

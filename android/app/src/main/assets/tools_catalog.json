@@ -245,7 +245,7 @@
       "tools": [
         {
           "name": "petAuto",
-          "desc": "读取或修改精灵自动任务开关：petAutoFeed（每日自动喂养，只喂免费食物）/petAutoTask（每日任务同步）/ petAutoClaimCloseness（每日亲密度领取）。不传参数只读；传任一字段即按字段更新（原子 patch）"
+          "desc": "读取或整体保存每日首次打开抖音时的精灵任务。无参数只读，保存需同时传 enabled、jobs（feed 免费喂养、play 互动、claim 领取亲密度、spark 仅领取已达成的火星奖励）、all（全部精灵）、ids（指定精灵会话短 ID 字符串数组）。开启时至少选择一项任务，非全部时至少指定一只"
         },
         {
           "name": "petCloseness",
@@ -253,7 +253,7 @@
         },
         {
           "name": "petFeed",
-          "desc": "立即执行一次精灵喂养：使用 feed/get 里 price=0 且非多闪专属的免费食物（优先辣条 88204），以 GetBatchFeedInfo 的可喂养列表调用 BatchFeed；price>0 或今日无可喂养精灵会跳过，不消耗火星"
+          "desc": "立即执行一次精灵喂养：使用 feed/get 里 price=0 且非多闪专属的免费食物（优先辣条 88204），逐只核对最新食物和喂养状态，跳过需付费或今日已喂养的精灵，不消耗火星"
         },
         {
           "name": "petRefresh",
@@ -265,7 +265,7 @@
         },
         {
           "name": "petTask",
-          "desc": "立即同步精灵任务列表（触发宿主成就刷新，事件回写 tasks 到 state）。需要先有 selectedConversationFullId，没有就先执行 petRefresh"
+          "desc": "从宿主缓存同步当前精灵的赚火星任务、进度与奖励，不提交任务或领取。需要先执行 petRefresh"
         }
       ]
     },
@@ -295,7 +295,7 @@
         },
         {
           "name": "sparkSettingsUpdate",
-          "desc": "更新续火花设置（仅允许白名单字段：enabled/alarmHour/alarmMinute/checkAtAlarmOnly/checkWindowMinutes/launchMode/afterRunAction/muteDuringRun/retry*/renewRules/mcpEnabled/petAutoFeed/petAutoTask/petAutoClaimCloseness）"
+          "desc": "更新续火花设置（仅允许白名单字段：enabled/alarmHour/alarmMinute/checkAtAlarmOnly/checkWindowMinutes/launchMode/afterRunAction/muteDuringRun/retry*/renewRules/mcpEnabled）"
         },
         {
           "name": "sparkState",

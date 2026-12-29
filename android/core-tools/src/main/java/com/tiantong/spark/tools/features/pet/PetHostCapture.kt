@@ -82,20 +82,18 @@ internal object PetHostCapture {
         val original = parseState(cfg.petStateJson)
         val state = JSONObject(original.toString())
         fun displayNames(): Map<String, String> =
-            PetNamePolicy.resolve(
-                cfg.snapshots,
-                PetElfBridge.friendConversationIds(context),
-            )
+            PetAutomation.displayNames(context, cfg, PetElfBridge.friendConversationIds(context))
         val changed =
             when (endpoint) {
                 "petlist" -> PetStatePolicy.mergePetList(state, data, shortId, displayNames())
-                "feedget" -> PetStatePolicy.mergeFeedProducts(state, data)
+                "feedget" -> shortId.isNotBlank() && PetStatePolicy.mergeFeedProducts(state, data, shortId)
                 "batch" -> {
                     val pets = data.optJSONArray("pet_list") ?: return
                     if (pets.length() == 0) return
+                    if (PetStatePolicy.cachedPetShortIds(state).isNotEmpty()) return
                     PetStatePolicy.mergeBatch(state, data, shortId, displayNames())
                 }
-                "home" -> PetStatePolicy.mergeHome(state, data)
+                "home" -> PetStatePolicy.mergeHome(state, data, shortId)
                 "spark" -> {
                     if (data.has("BalanceSpark") && !data.isNull("BalanceSpark")) {
                         state.put("sparkBalance", data.optInt("BalanceSpark"))

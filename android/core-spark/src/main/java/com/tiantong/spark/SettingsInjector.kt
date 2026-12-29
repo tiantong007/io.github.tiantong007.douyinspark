@@ -1,13 +1,17 @@
 package com.tiantong.spark
 
 import android.app.Activity
-import android.app.AlertDialog
+import com.tiantong.spark.app.ui.v2.comp.Sheet
+import com.tiantong.spark.app.ui.v2.comp.MATCH
+import com.tiantong.spark.app.ui.v2.comp.WRAP
+import com.tiantong.spark.app.ui.v2.comp.ghostButton
+import com.tiantong.spark.app.ui.v2.comp.lp
+import com.tiantong.spark.app.ui.v2.comp.tip
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
-import android.widget.Toast
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -60,21 +64,19 @@ object SettingsInjector {
     }
 
     private fun showEntryMenu(activity: Activity) {
-        val options = arrayOf("立即续火花（就地发送）", "跳转 APP（打开管理界面）")
         runCatching {
-            AlertDialog
-                .Builder(activity)
-                .setTitle("续火花")
-                .setItems(options) { _, which ->
-                    when (which) {
-                        0 -> {
-                            Toast.makeText(activity, "已开始续火花…", Toast.LENGTH_SHORT).show()
-                            manualSendInPlace(activity)
-                        }
-
-                        else -> openSettings(activity)
-                    }
-                }.show()
+            lateinit var menu: Sheet
+            menu = Sheet.open(activity, "续火花") { body ->
+                body.addView(activity.ghostButton("立即续火花（就地发送）") {
+                    menu.dismiss()
+                    activity.tip("已开始续火花…")
+                    manualSendInPlace(activity)
+                }, activity.lp(MATCH, WRAP, top = 6))
+                body.addView(activity.ghostButton("打开管理界面") {
+                    menu.dismiss()
+                    openSettings(activity)
+                }, activity.lp(MATCH, WRAP, top = 8))
+            }
         }.onFailure { ModLog.w("入口菜单弹出失败: $it") }
     }
 

@@ -1,35 +1,20 @@
 package com.tiantong.spark.app.ui.v2.sheet
 
-import android.app.AlertDialog
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.TextView
+import com.tiantong.spark.R
 import com.tiantong.spark.app.config.Hash
 import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.config.EmojiImages
 import com.tiantong.spark.app.config.model.ConversationTemplate
 import com.tiantong.spark.app.config.model.TemplateGroup
-import com.tiantong.spark.app.ui.v2.comp.MATCH
-import com.tiantong.spark.app.ui.v2.comp.WRAP
-import com.tiantong.spark.app.ui.v2.comp.Sheet
-import com.tiantong.spark.app.ui.v2.comp.column
-import com.tiantong.spark.app.ui.v2.comp.field
-import com.tiantong.spark.app.ui.v2.comp.formHint
-import com.tiantong.spark.app.ui.v2.comp.icon
-import com.tiantong.spark.app.ui.v2.comp.tbtn
-import com.tiantong.spark.app.ui.v2.comp.lp
-import com.tiantong.spark.app.ui.v2.comp.note
-import com.tiantong.spark.app.ui.v2.comp.row
-import com.tiantong.spark.app.ui.v2.comp.scriptField
-import com.tiantong.spark.app.ui.v2.comp.text
-import com.tiantong.spark.app.ui.v2.comp.tip
+import com.tiantong.spark.app.ui.v2.comp.*
 import com.tiantong.spark.app.ui.v2.nav.Shell
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 import java.util.UUID
-import com.tiantong.spark.app.ui.v2.comp.dp
 
 private val CODE_FENCE_RE = Regex("^```[a-zA-Z]*\\s*$", RegexOption.MULTILINE)
 
@@ -81,135 +66,124 @@ object EditorSheet {
         val isNewTemplate = templateId != null && group == null
 
         val title = when {
-            conversationId != null -> snapshot?.displayName ?: "会话文案"
+            conversationId != null -> "编辑脚本"
             isNewTemplate -> "新建模板"
-            else -> group?.name ?: "模板"
+            else -> "编辑模板"
         }
-        val subtitle = when {
-            conversationId != null -> config.inheritLabel(conversation?.inheritFrom).let { "继承自 $it" }
-            isNewTemplate -> "先写文案，之后可以被会话继承"
-            else -> "被 ${memberCount(config, group?.id).let { if (it > 0) "$it 个会话" else "0 个会话" }} 继承"
-        }
-
-        val body = conversation?.body ?: group?.body ?: DEFAULT_BODY
-        val nameField: EditText? = if (isNewTemplate) context.field("模板名字", "新模板", numeric = false) else null
-
-        var editorRef: EditText? = null
-
+        val body = conversation?.body ?: group?.body ?: if (conversationId == null) DEFAULT_BODY else ""
+        val nameField = if (conversationId == null) context.field("模板名称", group?.name ?: "新模板").apply {
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(maxOf(48, text.length)))
+        } else null
+        val editor = context.scriptField(body, "直接输入文字，或用下面按钮插入表情和变量")
         var pendingInherit: String? = null
+        fun currentParent() = (pendingInherit ?: conversation?.inheritFrom)?.takeIf { it.isNotEmpty() }
 
-        var inheritHint: TextView? = null
-
-        Sheet.open(activity, title, subtitle) { bodyView ->
+        Sheet.open(activity, title, editor = true) { bodyView ->
             var previewBlock: View? = null
-            if (conversationId != null) {
-                val inheritKey = conversation?.inheritFrom
-                bodyView.addView(
-                    context.row().apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(context.icon(Tokens.Icon.CLONE, 15f, Tokens.INK_DIM), context.lp(24, WRAP))
-                        addView(
-                            context.text(config.inheritLabel(inheritKey), Tokens.T_SUB, Tokens.INK, bold = true)
-                                .also { inheritHint = it },
-                            context.lp(0, WRAP, 1f),
-                        )
-                        if (inheritKey != null && inheritKey != SparkConfig.BUILTIN_BLANK) {
-                            addView(
-                                context.text("重置", Tokens.T_SUB, Tokens.WARN, bold = true).apply {
-                                    setPadding(context.dp(10), context.dp(4), context.dp(4), context.dp(4))
-                                    setOnClickListener {
-                                        val parentBody = config.group(inheritKey)?.body
-                                            ?: if (inheritKey == SparkConfig.BUILTIN_BLANK) "" else null
-                                        if (parentBody == null) {
-                                            context.tip("父模板已删除")
-                                        } else {
-                                            editorRef?.let { field ->
-                                                field.setText(parentBody)
-                                                field.setSelection(parentBody.length)
-                                            }
-                                            context.tip("已恢复为父模板内容，保存后生效")
-                                        }
-                                    }
-                                },
-                                context.lp(WRAP, WRAP),
-                            )
-                        }
-                    },
-                    context.lp(MATCH, WRAP, top = 10),
-                )
+            val hint = context.text("", 12f, Tokens.INK_DIM)
+            val reset = context.textAction("重置", Tokens.ACCENT_INK) {
+                val parent = config.group(currentParent())
+                if (parent == null) {
+                    context.tip("父模板已删除")
+                } else {
+                    editor.setText(parent.body)
+                    editor.setSelection(editor.text.length)
+                    context.tip("已恢复为父模板内容，保存后生效")
+                }
             }
-
+            fun updateHint() {
+                val key = currentParent()
+                val source = if (key == null) "不继承模板" else "继承自 ${config.inheritLabel(key)}"
+                hint.text = "${snapshot?.displayName ?: "会话文案"} · $source"
+                reset.visibility = if (key != null && key != SparkConfig.BUILTIN_BLANK) View.VISIBLE else View.GONE
+            }
+            if (conversationId != null) {
+                updateHint()
+                bodyView.addView(context.row().apply {
+                    addView(hint, context.lp(0, WRAP, 1f, right = 8))
+                    addView(reset)
+                })
+            }
             if (nameField != null) {
-                bodyView.addView(nameField, context.lp(MATCH, WRAP, top = 12))
+                bodyView.addView(context.text("模板名称", 12f, Tokens.INK_DIM))
+                bodyView.addView(nameField)
             }
-
-            val editor = context.scriptField(body, "在这里写脚本")
-            editorRef = editor
-            bodyView.addView(editor, context.lp(MATCH, WRAP, top = 12))
-
-            if (conversationId != null && !shell.state.hasScript(conversationId)) {
-                bodyView.addView(context.note("这个会话还没有文案，发送时会被跳过。"), context.lp(MATCH, WRAP))
-            }
-
-            bodyView.addView(
-                context.row().apply {
-                    gravity = Gravity.CENTER_VERTICAL
-
-                    if (conversationId != null) {
-                        addView(context.tbtn(Tokens.Icon.CLONE, "模板") { pickTemplate(shell, config, conversation, editor, onPick = { pendingInherit = it }, inheritHint = inheritHint) }, context.lp(WRAP, WRAP))
-                        addView(context.tbtn(Tokens.Icon.FIRE, "表情", fire = true) { pickEmoji(shell, editor) }, context.lp(WRAP, WRAP, left = 7))
-                        addView(context.tbtn(Tokens.Icon.VARS, "变量") { pickVar(shell, conversationId = conversationId, templateId = null, editor = editor) }, context.lp(WRAP, WRAP, left = 7))
-                    } else {
-                        addView(context.tbtn(Tokens.Icon.FIRE, "表情", fire = true) { pickEmoji(shell, editor) }, context.lp(WRAP, WRAP))
-                        addView(context.tbtn(Tokens.Icon.VARS, "变量") { pickVar(shell, conversationId = null, templateId = templateId, editor = editor) }, context.lp(WRAP, WRAP, left = 7))
-                    }
-                    addView(context.tbtn(Tokens.Icon.PREVIEW, "预览") {
-
-                        previewBlock?.let { bodyView.removeView(it) }
-                        previewBlock = PreviewSheet.inline(
-                            context,
-                            bodyView,
-                            programOf(config, editor.text.toString(), conversationId, templateId),
-                            conversationId,
-                        )
-                    }, context.lp(WRAP, WRAP, left = 7))
-                    addView(android.view.View(context), context.lp(0, 1, 1f))
-                    val countView = context.text("${body.length} 字符", Tokens.T_TINY, Tokens.INK_FAINT)
-                    editor.addTextChangedListener(
-                        object : TextWatcher {
-                            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                            override fun afterTextChanged(s: android.text.Editable?) {
-                                countView.text = "${s?.length ?: 0} 字符"
-                            }
-                        },
-                    )
-                    addView(countView, context.lp(WRAP, WRAP))
-                },
-                context.lp(MATCH, WRAP, top = 8),
-            )
-
-            bodyView.addView(context.formHint("ctx.result 是这一轮要发的内容；ctx.commit() 可以分成多条发。"))
-        }.footerButton("保存") { sheet ->
-
-            val text = normalize(editorRef?.text?.toString().orEmpty())
-            val name = nameField?.text?.toString()?.trim().orEmpty()
-
-            val fresh = shell.state.config
+            val warning = context.text("这个会话还没有文案，发送时会被跳过。", 12f, Tokens.NEGATIVE)
+            if (conversationId != null) bodyView.addView(warning, context.lp(MATCH, WRAP, top = 6))
+            bodyView.addView(editor, context.lp(MATCH, WRAP, top = 8))
             if (conversationId != null) {
-                saveConversation(shell, fresh, conversationId, text, pendingInherit)
-            } else {
-                val freshGroup = group?.let { fresh.group(it.id) }
-                saveTemplate(shell, fresh, freshGroup, if (freshGroup == null) name.ifBlank { "新模板" } else freshGroup.name, text)
+                bodyView.addView(context.formHint("ctx.result 是这一轮要发的内容。ctx.commit() 可以分成多条发。"))
             }
-            sheet.dismiss()
-            context.tip("已保存")
-        }
-    }
 
-    private fun memberCount(config: SparkConfig, groupId: String?): Int {
-        if (groupId == null) return 0
-        return config.conversations.count { it.inheritFrom == groupId }
+            fun hidePreview() {
+                previewBlock?.let { bodyView.removeView(it) }
+                previewBlock = null
+            }
+            bodyView.addView(context.row().apply {
+                fun action(glyph: Int, label: String, fire: Boolean = false, click: () -> Unit) {
+                    addView(context.tbtn(glyph, label, fire = fire, toolbar = true, onClick = click),
+                        context.lp(0, WRAP, 1f, left = if (childCount == 0) 0 else 6))
+                }
+                if (conversationId != null) action(Tokens.Icon.TEMPLATE, "模板") {
+                    pickTemplate(shell, config, currentParent()) { selected ->
+                        pendingInherit = selected?.id.orEmpty()
+                        if (selected != null) {
+                            editor.setText(selected.body)
+                            editor.setSelection(editor.text.length)
+                        }
+                        updateHint()
+                        hidePreview()
+                    }
+                }
+                action(R.drawable.line_smile, "表情", fire = true) { pickEmoji(shell, editor) }
+                action(Tokens.Icon.VARS, "变量") { pickVar(shell, conversationId, templateId, currentParent(), editor) }
+                action(Tokens.Icon.PLAY, "预览") {
+                    hidePreview()
+                    val draft = editor.text.toString()
+                    val previewConfig = if (conversationId != null && pendingInherit != null) {
+                        val item = conversation?.copy(body = draft, inheritFrom = currentParent())
+                            ?: ConversationTemplate(conversationId, currentParent(), draft, Hash.of(draft), false, 0L)
+                        config.copy(conversations = config.conversations.filterNot { it.conversationId == conversationId } + item)
+                    } else config
+                    previewBlock = PreviewSheet.inline(context, bodyView,
+                        programOf(previewConfig, draft, conversationId, templateId), conversationId, config = previewConfig)
+                }
+            }, context.lp(MATCH, WRAP, top = 12))
+            val count = context.text("", 11.5f, Tokens.INK_DIM).apply { gravity = Gravity.END }
+            bodyView.addView(count, context.lp(MATCH, WRAP, top = 6))
+            fun updateCount() {
+                count.text = "${editor.text.length} 字符"
+                warning.visibility = if (editor.text.isBlank()) View.VISIBLE else View.GONE
+            }
+            updateCount()
+            editor.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    updateCount()
+                    hidePreview()
+                }
+            })
+        }.footerButton("保存") { sheet ->
+            val text = normalize(editor.text.toString())
+            val name = nameField?.text?.toString()?.trim().orEmpty()
+            if (nameField != null && name.isEmpty()) {
+                nameField.error = "请输入模板名称"
+                return@footerButton
+            }
+            val saved = if (conversationId != null) {
+                saveConversation(shell, config, conversationId, text, pendingInherit)
+            } else {
+                saveTemplate(shell, config, group, name, text)
+            }
+            if (saved) {
+                sheet.dismiss()
+                context.tip("已保存")
+            } else {
+                shell.say("内容已变化或保存失败，请重新打开")
+            }
+        }
     }
 
     private fun programOf(config: SparkConfig, body: String, conversationId: String?, templateId: String?): String =
@@ -224,15 +198,18 @@ object EditorSheet {
             }
         }.getOrDefault(body)
 
-    private fun saveTemplate(shell: Shell, config: SparkConfig, group: TemplateGroup?, name: String, body: String) {
+    private fun saveTemplate(shell: Shell, config: SparkConfig, group: TemplateGroup?, name: String, body: String): Boolean {
         val now = System.currentTimeMillis()
-        val nextGroups = if (group == null) {
-            config.groups + TemplateGroup(id = UUID.randomUUID().toString(), name = name, body = body, updatedAt = now)
-        } else {
-            config.groups.map { if (it.id == group.id) it.copy(name = name, body = body, updatedAt = now) else it }
-        }
-        shell.state.save(config.copy(groups = nextGroups))
+        val next = group?.copy(name = name, body = body, updatedAt = now)
+            ?: TemplateGroup(id = UUID.randomUUID().toString(), name = name, body = body, updatedAt = now)
+        if (!shell.state.update { fresh ->
+                check(fresh.roster.owner == config.roster.owner)
+                check(group == null || fresh.group(group.id) == group)
+                fresh.withSavedTemplate(next)
+            }) return false
+        shell.state.selectedTemplate = next.id
         shell.rebuild()
+        return true
     }
 
     private fun saveConversation(
@@ -241,7 +218,7 @@ object EditorSheet {
         conversationId: String,
         body: String,
         pendingInherit: String? = null,
-    ) {
+    ): Boolean {
         val now = System.currentTimeMillis()
         val existing = config.conversation(conversationId)
 
@@ -262,99 +239,122 @@ object EditorSheet {
                 selectedAt = now,
             )
         } else {
-            existing.copy(body = body, inheritFrom = nextInherit, parentHashAtSync = Hash.of(body), updatedAt = now, selectedAt = now)
+            existing.copy(
+                body = body, inheritFrom = nextInherit, parentHashAtSync = Hash.of(body),
+                autoSync = existing.autoSync && existing.inheritFrom == nextInherit && existing.body == body,
+                updatedAt = now, selectedAt = now,
+            )
         }
-        val nextConversations = if (existing == null) {
-            config.conversations + next
-        } else {
-            config.conversations.map { if (it.conversationId == conversationId) next else it }
-        }
-        shell.state.save(config.copy(conversations = nextConversations))
+        if (!shell.state.update { fresh ->
+                check(fresh.roster.owner == config.roster.owner && fresh.conversation(conversationId) == existing)
+                if (!pendingInherit.isNullOrEmpty()) check(fresh.group(pendingInherit) == config.group(pendingInherit))
+                fresh.copy(conversations = fresh.conversations.filterNot { it.conversationId == conversationId } + next)
+            }) return false
         shell.rebuild()
+        return true
+    }
+
+    private fun picker(
+        shell: Shell,
+        title: String,
+        tip: String,
+        prompt: String,
+        draw: (LinearLayout, String, () -> Unit) -> Unit,
+    ): Sheet {
+        val ctx = shell.context
+        lateinit var sheet: Sheet
+        sheet = Sheet.open(shell.activity, title, tip, scrollBody = false, picker = true) { body ->
+            val scroll = ctx.scroll().apply { isFillViewport = false }
+            val results = scroll.body().apply { setPadding(ctx.dp(2), ctx.dp(10), ctx.dp(2), ctx.dp(4)) }
+            fun filter(input: String) {
+                results.removeAllViews()
+                draw(results, input.trim()) { sheet.dismiss() }
+                if (results.childCount == 0) {
+                    results.addView(ctx.emptyState(Tokens.Icon.SEARCH, "没有匹配的结果", "换个关键词试试"))
+                }
+                scroll.scrollTo(0, 0)
+            }
+            body.addView(ctx.searchField(prompt, fill = Tokens.SURFACE, onChange = ::filter).apply {
+                elevation = ctx.dpF(1.5f)
+            }, ctx.lp(MATCH, Tokens.SEARCH_HEIGHT))
+            body.addView(scroll, ctx.lp(MATCH, 0, 1f))
+            filter("")
+        }
+        sheet.footerButton("取消", primary = false) { it.dismiss() }
+        return sheet
+    }
+
+    private fun LinearLayout.pickerRow(
+        glyph: Int,
+        tone: Int,
+        title: String,
+        subtitle: String,
+        trailing: Int,
+        selected: Boolean = false,
+        click: () -> Unit,
+    ) {
+        val ctx = context
+        if (childCount > 0) addView(ctx.divider())
+        addView(ctx.row().apply {
+            setPadding(0, ctx.dp(12), 0, ctx.dp(12))
+            isSelected = selected
+            addView(ctx.tileIcon(glyph, tone), ctx.lp(34, 34, right = 10))
+            addView(ctx.detailText(title, subtitle), ctx.lp(0, WRAP, 1f, right = 10))
+            val end = if (selected) ctx.lineIcon(Tokens.Icon.CHECK, Tokens.ACCENT) else ctx.lineIcon(trailing, Tokens.INK_DIM)
+            addView(end, ctx.lp(16, 16))
+            setOnClickListener { click() }
+        })
     }
 
     private fun pickEmoji(shell: Shell, editor: EditText) {
-
         val ctx = shell.context
-        val activity = shell.activity
         val names = EmojiImages.names(ctx)
-        var dialog: AlertDialog? = null
-
-        val grid = ctx.column().apply { setPadding(ctx.dp(16), ctx.dp(8), ctx.dp(16), ctx.dp(10)) }
-        val cols = 4
-        var i = 0
-        while (i < names.size) {
-            val rowV = ctx.row()
-            for (c in 0 until cols) {
-                val idx = i + c
-                if (idx >= names.size) {
-                    rowV.addView(View(activity), ctx.lp(0, WRAP, 1f))
-                } else {
-                    val name = names[idx]
-                    rowV.addView(
-                        emojiCell(shell, name) {
-                            dialog?.dismiss()
+        val cols = if (ctx.resources.configuration.screenWidthDp < 356) 4 else 5
+        val sheet = picker(shell, "插入表情", "插入后将作为一条独立消息发送。", "搜索表情") { grid, query, close ->
+            val matches = names.filter { it.contains(query, ignoreCase = true) }
+            matches.chunked(cols).forEachIndexed { index, line ->
+                grid.addView(ctx.row().apply {
+                    repeat(cols) { column ->
+                        val name = line.getOrNull(column)
+                        val cell = if (name == null) View(ctx) else emojiCell(shell, name) {
+                            close()
                             insertEmoji(shell, editor, name)
-                        },
-                        ctx.lp(0, WRAP, 1f),
-                    )
-                }
+                        }
+                        addView(cell, ctx.lp(0, WRAP, 1f, left = if (column == 0) 0 else 8))
+                    }
+                }, ctx.lp(MATCH, WRAP, top = if (index == 0) 0 else 8))
             }
-            grid.addView(rowV, ctx.lp(MATCH, WRAP, top = 4))
-            i += cols
         }
-        grid.addView(
-            ctx.text("手动输入名字…", Tokens.T_SUB, Tokens.ACCENT, bold = true).apply {
-                setPadding(0, ctx.dp(14), 0, ctx.dp(6))
-                isClickable = true
-                setOnClickListener { dialog?.dismiss(); askEmojiName(shell, editor) }
-            },
-            ctx.lp(MATCH, WRAP),
-        )
-
-        val scroll = android.widget.ScrollView(activity).apply { isFillViewport = false }
-        scroll.addView(grid)
-        dialog = AlertDialog.Builder(activity)
-            .setTitle("插入表情")
-            .setView(scroll)
-            .setNegativeButton("取消", null)
-            .create()
-        dialog.show()
+        sheet.footerButton("手动输入名称", primary = false) {
+            it.dismiss()
+            askEmojiName(shell, editor)
+        }
     }
 
     private fun emojiCell(shell: Shell, name: String, onClick: () -> Unit): View {
         val ctx = shell.context
-        val cell = ctx.column().apply {
+        return ctx.column().apply {
+            paper(13)
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(ctx.dp(4), ctx.dp(8), ctx.dp(4), ctx.dp(8))
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-        val bmp = EmojiImages.bitmap(ctx, name)
-        if (bmp != null) {
-            cell.addView(
-                android.widget.ImageView(ctx).apply {
-                    setImageBitmap(bmp)
-                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                },
-                ctx.lp(52, 52),
-            )
-        } else {
-            cell.addView(ctx.icon(Tokens.Icon.FIRE, 24f, Tokens.WARN), ctx.lp(52, 52))
-        }
-        cell.addView(
-            ctx.text(name, Tokens.T_TINY, Tokens.INK_DIM).apply {
+            setPadding(0, ctx.dp(9), 0, ctx.dp(7))
+            val bitmap = EmojiImages.bitmap(ctx, name)
+            val image = if (bitmap != null) android.widget.ImageView(ctx).apply {
+                setImageBitmap(bitmap)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            } else ctx.lineIcon(R.drawable.line_smile, Tokens.WARN)
+            addView(image, ctx.lp(34, 34))
+            addView(ctx.text(name, Tokens.T_TINY, Tokens.INK).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-            },
-            ctx.lp(MATCH, WRAP, top = 4),
-        )
-        return cell
+            }, ctx.lp(MATCH, WRAP, top = 6))
+            contentDescription = "插入表情 $name"
+            setOnClickListener { onClick() }
+        }
     }
 
     private fun insertEmoji(shell: Shell, editor: EditText, name: String) {
-        val stmt = "ctx.result.push({ type: \"emoji\", name: \"$name\" });"
+        val stmt = "ctx.result.push({ type: \"emoji\", name: ${org.json.JSONObject.quote(name)} });"
         val v = editor.text.toString()
         if (v.isBlank()) {
             editor.setText(stmt)
@@ -368,120 +368,93 @@ object EditorSheet {
     }
 
     private fun askEmojiName(shell: Shell, editor: EditText) {
-        val input = shell.context.field("抖音里显示的名字，例如 比心", "")
-        AlertDialog.Builder(shell.activity)
-            .setTitle("表情名字")
-            .setView(input)
-            .setPositiveButton("插入") { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotEmpty()) insertEmoji(shell, editor, name)
-            }
-            .setNegativeButton("取消", null)
-            .show()
+        shell.activity.prompt("表情名字", "抖音里显示的名字，例如 比心", action = "插入") {
+            insertEmoji(shell, editor, it)
+        }
     }
 
-    private fun pickVar(shell: Shell, conversationId: String?, templateId: String?, editor: EditText) {
+    private fun pickVar(
+        shell: Shell,
+        conversationId: String?,
+        templateId: String?,
+        parent: String?,
+        editor: EditText,
+    ) {
         val ctx = shell.context
         val config = shell.state.config
-        var dialog: AlertDialog? = null
-
-        val container = LinearLayout(ctx)
-        container.orientation = LinearLayout.VERTICAL
-        container.setPadding(ctx.dp(20), ctx.dp(8), ctx.dp(20), ctx.dp(12))
-
-        fun section(title: String, vars: List<Triple<String, String, String>>) {
-            if (vars.isEmpty()) return
-            container.addView(
-                ctx.text(title, Tokens.T_TINY, Tokens.INK_DIM, bold = true),
-                ctx.lp(MATCH, WRAP, top = 12),
-            )
-            vars.forEach { (name, path, desc) ->
-                container.addView(
-                    ctx.row().apply {
-                        setPadding(0, ctx.dp(8), 0, ctx.dp(8))
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(ctx.text(name, Tokens.T_BODY, Tokens.ACCENT, bold = true), ctx.lp(WRAP, WRAP))
-                        addView(ctx.text(desc, Tokens.T_TINY, Tokens.INK_FAINT), ctx.lp(0, WRAP, 1f, left = 10))
-                        setOnClickListener {
-                            insertVarSmart(editor, path)
-                            dialog?.dismiss()
+        fun tplVar(name: String, desc: String) = Triple(name, "ctx.template.vars[${org.json.JSONObject.quote(name)}]", desc)
+        val sections = VAR_GROUPS.toMutableList()
+        if (conversationId != null) {
+            val local = config.conversation(conversationId)?.variables.orEmpty()
+            sections += "这个会话的变量" to local.map { tplVar(it.name, it.expr.ifBlank { "（空）" }) }
+            val inherited = config.group(parent)?.variables.orEmpty()
+            sections += "继承模板的变量" to inherited.map { tplVar(it.name, "来自模板") }
+        }
+        if (templateId != null) {
+            val local = config.group(templateId)?.variables.orEmpty()
+            sections += "这个模板的变量" to local.map { tplVar(it.name, it.expr.ifBlank { "（空）" }) }
+        }
+        picker(shell, "插入变量", "点击变量插入到当前文案。", "搜索名称或变量路径") { results, query, close ->
+            sections.forEach { (section, vars) ->
+                val matches = vars.filter { (name, path, description) ->
+                    "$section $name $path $description".contains(query, ignoreCase = true)
+                }
+                if (matches.isNotEmpty()) {
+                    val (icon, tone) = when (section) {
+                        "时间" -> Tokens.Icon.CLOCK to 0
+                        "对方", "会话" -> Tokens.Icon.PEOPLE to 1
+                        else -> Tokens.Icon.VARS to 2
+                    }
+                    results.addView(ctx.text(section, Tokens.T_SECTION, Tokens.INK, true),
+                        ctx.lp(MATCH, WRAP, top = if (results.childCount == 0) 2 else 12, bottom = 7))
+                    results.addView(ctx.panel().apply {
+                        paper(Tokens.R_LG)
+                        matches.forEach { (name, path, description) ->
+                            val custom = path.startsWith("ctx.template.")
+                            val title = if (custom) name else description
+                            val detail = if (custom) "$path · $description" else path
+                            pickerRow(icon, tone, title, detail, R.drawable.line_plus) {
+                                insertVarSmart(editor, path)
+                                close()
+                            }
                         }
-                    },
-                    ctx.lp(MATCH, WRAP),
-                )
+                    })
+                }
             }
         }
-
-        fun tplVar(name: String, desc: String): Triple<String, String, String> =
-            Triple(name, "ctx.template.vars[\"$name\"]", desc)
-
-        VAR_GROUPS.forEach { (title, vars) -> section(title, vars) }
-
-        if (conversationId != null) {
-            val conversation = config.conversation(conversationId)
-            section(
-                "这个会话的变量",
-                conversation?.variables?.map { tplVar(it.name, it.expr.ifBlank { "（空）" }) } ?: emptyList(),
-            )
-            section(
-                "继承模板的变量",
-                conversation?.inheritFrom?.let { config.group(it)?.variables?.map { v -> tplVar(v.name, "来自模板") } }
-                    ?: emptyList(),
-            )
-        }
-
-        if (templateId != null) {
-            section(
-                "这个模板的变量",
-                config.group(templateId)?.variables?.map { tplVar(it.name, it.expr.ifBlank { "（空）" }) } ?: emptyList(),
-            )
-        }
-
-        dialog = AlertDialog.Builder(shell.activity)
-            .setTitle("插入变量")
-            .setView(container)
-            .setNegativeButton("取消", null)
-            .show()
     }
 
     private fun pickTemplate(
         shell: Shell,
         config: SparkConfig,
-        conversation: ConversationTemplate?,
-        editor: EditText,
-        onPick: (String) -> Unit,
-        inheritHint: TextView? = null,
+        inheritFrom: String?,
+        onPick: (TemplateGroup?) -> Unit,
     ) {
         val ctx = shell.context
-        val groups = config.groups
-        val labels = ArrayList<String>(groups.size + 1)
-        groups.forEach { g ->
-            val inUse = config.conversations.count { it.inheritFrom == g.id }
-            val mark = if (conversation?.inheritFrom == g.id) "（当前）" else ""
-            labels.add("「${g.name}」 · $inUse 个会话在用$mark")
-        }
-        val blankIdx = labels.size
-        val blankMark = if (conversation?.inheritFrom == null) "（当前）" else ""
-        labels.add("不继承 · 用这个会话自己的一份$blankMark")
-
-        AlertDialog.Builder(shell.activity)
-            .setTitle("套用模板")
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == blankIdx) {
-                    onPick("")
-                    inheritHint?.text = config.inheritLabel(null)
-                    shell.context.tip("已改为不继承，模板改动不再同步过来")
-                } else {
-                    val g = groups[which]
-                    editor.setText(g.body)
-                    editor.setSelection(editor.text.length)
-                    onPick(g.id)
-                    inheritHint?.text = config.inheritLabel(g.id)
-                    shell.context.tip("已套用模板「${g.name}」，保存后生效")
+        picker(shell, "选择模板", "套用后会替换正文，保存后生效。", "搜索模板名称") { results, query, close ->
+            val rows = ctx.panel().apply { paper(Tokens.R_LG) }
+            config.groups.filter { it.name.contains(query, ignoreCase = true) }.forEach { group ->
+                val sticker = isStickerTemplate(group.body)
+                rows.pickerRow(
+                    if (sticker) Tokens.Icon.FIRE else R.drawable.line_templates, if (sticker) 0 else 1,
+                    group.name, "${config.membersOf(group.id).size} 个会话在用", Tokens.Icon.CHEVRON,
+                    selected = group.id == inheritFrom,
+                ) {
+                    onPick(group)
+                    close()
+                    ctx.tip("已套用模板「${group.name}」，保存后生效")
                 }
             }
-            .setNegativeButton("取消", null)
-            .show()
+            if ("不继承 独立文案".contains(query, ignoreCase = true)) {
+                rows.pickerRow(R.drawable.line_compose, 2, "不继承", "仅保留此会话自己的文案", Tokens.Icon.CHEVRON,
+                    selected = inheritFrom == null) {
+                    onPick(null)
+                    close()
+                    ctx.tip("保存后不再同步模板改动")
+                }
+            }
+            if (rows.childCount > 0) results.addView(rows)
+        }
     }
 
     private data class PushSpan(val open: Int, val close: Int, val inner: String)
@@ -537,4 +510,16 @@ object EditorSheet {
         editor.text.replace(start, end, snippet)
         editor.setSelection((start + snippet.length).coerceAtMost(editor.text.length))
     }
+}
+
+internal fun SparkConfig.withSavedTemplate(next: TemplateGroup): SparkConfig {
+    val old = group(next.id) ?: return copy(groups = groups + next)
+    val updated = groups.map { if (it.id == next.id) next else it }
+    if (old.body == next.body) return copy(groups = updated)
+    val hash = next.bodyHash
+    return copy(groups = updated, conversations = conversations.map { item ->
+        if (item.inheritFrom == old.id && item.autoSync && item.body == old.body) {
+            item.copy(body = next.body, parentHashAtSync = hash, updatedAt = next.updatedAt)
+        } else item
+    })
 }

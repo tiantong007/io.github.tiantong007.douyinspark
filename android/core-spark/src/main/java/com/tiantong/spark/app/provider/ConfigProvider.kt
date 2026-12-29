@@ -1,5 +1,6 @@
 package com.tiantong.spark.app.provider
 
+import com.tiantong.spark.app.config.model.summaryJson
 import com.tiantong.spark.core.TimeFmt
 import android.content.ContentProvider
 import android.content.Context
@@ -14,6 +15,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.tiantong.spark.app.config.ConfigCodec
 import com.tiantong.spark.app.config.ConfigStore
+import com.tiantong.spark.app.config.ConfigTransfer
+import com.tiantong.spark.app.config.PetDailyPlan
+import com.tiantong.spark.app.config.PetRunRecord
 import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.config.model.SparkKind
 import com.tiantong.spark.app.config.model.ConversationSnapshot
@@ -41,11 +45,18 @@ object ConfigContract {
     const val METHOD_WRITE = "write"
 
     const val METHOD_PET_UPDATE = "petUpdate"
+    const val METHOD_TAKE_PET_ACTION = "takePetAction"
+    const val METHOD_RELATION_NAMES = "relationNames"
 
     const val METHOD_MARK_SENT = "markSent"
 
     const val METHOD_MARK_SENT_BATCH = "markSentBatch"
 
+    const val EXTRA_ROSTER_OWNER = "rosterOwner"
+    const val EXTRA_SYNC_STATUS = "rosterStatus"
+    const val EXTRA_SYNC_FAILED = "rosterFailed"
+    const val METHOD_CONSUME_RETRY = "consumeRetry"
+    const val METHOD_ACTIVATE_ROSTER = "activateRoster"
     const val METHOD_PUT_SNAPSHOTS = "putSnapshots"
 
     const val METHOD_NOTE = "note"
@@ -69,6 +80,7 @@ object ConfigContract {
 
     const val ACTION_SEND_DONE = "com.tiantong.spark.action.SEND_DONE"
 
+    const val EXTRA_AUTO_START = "autoStartAt"
     const val ACTION_AUTO_RUN = "com.tiantong.spark.action.AUTO_RUN"
 
     const val EXTRA_TARGETS = "targets"
@@ -79,6 +91,7 @@ object ConfigContract {
 
     const val ACTION_HOST_ALIVE = "com.tiantong.spark.action.HOST_ALIVE"
 
+    const val METHOD_WAKE_PHASE = "wakePhase"
     const val METHOD_TOUCH_HOST = "touchHost"
 
     const val METHOD_PUT_AVATARS = "putAvatars"
@@ -133,27 +146,39 @@ class ConfigProvider : ContentProvider() {
         extras: Bundle?,
     ): Bundle {
         val context = context ?: return Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
-        val isWrite = method == ConfigContract.METHOD_WRITE || method == ConfigContract.METHOD_PET_UPDATE
+        val isWrite = method == ConfigContract.METHOD_WAKE_PHASE || method == ConfigContract.METHOD_WRITE || method == ConfigContract.METHOD_PUT_SNAPSHOTS || method == ConfigContract.METHOD_PET_UPDATE ||
+            method == ConfigContract.METHOD_CONSUME_RETRY || method == ConfigContract.METHOD_ACTIVATE_ROSTER ||
+            method == ConfigContract.METHOD_TAKE_PET_ACTION || method == ConfigContract.METHOD_RELATION_NAMES
         if (!isTrustedCaller(isWrite)) {
             throw SecurityException("caller not allowed: uid=${Binder.getCallingUid()}")
         }
         val result = when (method) {
+            ConfigContract.METHOD_WAKE_PHASE -> com.tiantong.spark.app.alarm.WakeSession.exchange(context, arg, extras)
             ConfigContract.METHOD_READ -> {
-                val json = ConfigCodec.encode(ConfigStore.load(context))
-                Bundle().apply {
-                    putBoolean(ConfigContract.KEY_OK, true)
-                    putString(ConfigContract.KEY_JSON, json)
-                }
+                ConfigTransfer.reply(ConfigCodec.encode(ConfigStore.load(context)), extras)
             }
 
             ConfigContract.METHOD_WRITE -> {
-                val json = extras?.getString(ConfigContract.KEY_JSON)
-                if (json == null) {
-                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
-                } else {
-                    ConfigStore.save(context, ConfigCodec.decode(json))
-                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
+                val config = ConfigTransfer.receive(extras)?.let(ConfigCodec::decodeOrNull)
+                val saved = config != null && runCatching { ConfigStore.save(context, config) }.isSuccess
+                Bundle().apply { putBoolean(ConfigContract.KEY_OK, saved) }
+            }
+
+            ConfigContract.METHOD_TAKE_PET_ACTION -> Bundle().apply {
+                putString(ConfigContract.KEY_JSON, PetPageRequest.take(arg.orEmpty()))
+            }
+            ConfigContract.METHOD_RELATION_NAMES -> Bundle().apply {
+                val snapshot = RelationSnapshotStore.load(context).lastOrNull { it.complete }
+                val names = JSONObject()
+                if (snapshot != null) {
+                    val peers = ConfigStore.load(context).snapshots.map { it.peerUid }.toSet()
+                    for (user in snapshot.following + snapshot.followers) {
+                        if (user.uid in peers && user.uid.isNotBlank() && user.nickname.isNotBlank() && !names.has(user.uid)) {
+                            names.put(user.uid, user.nickname)
+                        }
+                    }
                 }
+                putString(ConfigContract.KEY_JSON, names.toString())
             }
 
             ConfigContract.METHOD_PET_UPDATE -> {
@@ -192,9 +217,11 @@ class ConfigProvider : ContentProvider() {
                         runCatching {
                             val ids = JSONArray(idsJson)
                             ConfigStore.update(context) { config ->
-                                var days = config.sentDays
+                                check(config.roster.owner == arg)
+                                val days = config.sentDays.toMutableMap()
                                 for (i in 0 until ids.length()) {
-                                    days = days + (ids.optString(i) to day)
+                                    val id = ids.getString(i)
+                                    if (days[id].orEmpty() < day) days[id] = day
                                 }
                                 config.copy(sentDays = days)
                             }
@@ -203,18 +230,39 @@ class ConfigProvider : ContentProvider() {
                 }
             }
 
+            ConfigContract.METHOD_CONSUME_RETRY -> {
+                val ok = runCatching {
+                    ConfigStore.update(context) {
+                        check(it.roster.owner == arg && it.retryPending && it.enabled)
+                        it.copy(retryPending = false)
+                    }
+                }.isSuccess
+                Bundle().apply { putBoolean(ConfigContract.KEY_OK, ok) }
+            }
+
+            ConfigContract.METHOD_ACTIVATE_ROSTER -> {
+                val owner = requireNotNull(arg)
+                val changed = ConfigStore.activateRoster(context, owner)
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, true)
+                    putBoolean("changed", changed)
+                }
+            }
+
             ConfigContract.METHOD_PUT_SNAPSHOTS -> {
-                val json = extras?.getString(ConfigContract.KEY_JSON)
-                if (json == null) {
-                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
-                } else {
-                    val ok =
-                        runCatching {
-                            val snapshots = ConfigCodec.decode("""{"snapshots":$json}""").snapshots
-                            val now = System.currentTimeMillis()
-                            ConfigStore.update(context) { config -> config.mergeSnapshots(snapshots, now) }
-                        }.isSuccess
-                    Bundle().apply { putBoolean(ConfigContract.KEY_OK, ok) }
+                val saved = runCatching {
+                    val owner = requireNotNull(arg).also { require(it.isNotBlank() && it != "0") }
+                    val request = requireNotNull(extras)
+                    val json = requireNotNull(ConfigTransfer.receive(request))
+                    val rows = ConfigCodec.decode("""{"snapshots":$json}""").snapshots
+                    require(rows.isNotEmpty())
+                    ConfigStore.recordRoster(context, owner, rows, request.getInt("total"), request.getBoolean("stable"))
+                }.getOrNull()
+                Bundle().apply {
+                    putBoolean(ConfigContract.KEY_OK, saved != null)
+                    putBoolean("complete", saved?.roster?.complete == true)
+                    putInt("review", saved?.reviewIds?.size ?: 0)
+                    putInt("read", saved?.roster?.read ?: 0)
                 }
             }
 
@@ -224,7 +272,7 @@ class ConfigProvider : ContentProvider() {
                 if (text == null) {
                     Bundle().apply { putBoolean(ConfigContract.KEY_OK, false) }
                 } else {
-                    ConfigStore.update(context) { config -> config.copy(hostNote = text, hostNoteAt = at) }
+                    ConfigStore.note(context, text, at)
                     Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
                 }
             }
@@ -237,7 +285,7 @@ class ConfigProvider : ContentProvider() {
 
             ConfigContract.METHOD_TOUCH_HOST -> {
                 val at = extras?.getLong(ConfigContract.KEY_TIME) ?: System.currentTimeMillis()
-                ConfigStore.update(context) { config -> config.copy(hostAliveAt = at) }
+                ConfigStore.touchHost(context, at)
                 Bundle().apply { putBoolean(ConfigContract.KEY_OK, true) }
             }
 
@@ -319,9 +367,10 @@ class ConfigProvider : ContentProvider() {
             }
 
             ConfigContract.METHOD_CONSUME_RELATION_REQUEST -> {
-                val requested = ConfigStore.load(context).relationCollectRequested
-                if (requested) {
-                    ConfigStore.update(context) { it.copy(relationCollectRequested = false) }
+                var requested = false
+                ConfigStore.update(context) {
+                    requested = it.relationCollectRequested
+                    if (requested) it.copy(relationCollectRequested = false) else it
                 }
                 Bundle().apply {
                     putBoolean(ConfigContract.KEY_OK, true)
@@ -356,9 +405,10 @@ class ConfigProvider : ContentProvider() {
             }
 
             ConfigContract.METHOD_CONSUME_MEDIA_REQUEST -> {
-                val requested = ConfigStore.load(context).mediaCaptureRequested
-                if (requested) {
-                    ConfigStore.update(context) { it.copy(mediaCaptureRequested = false) }
+                var requested = false
+                ConfigStore.update(context) {
+                    requested = it.mediaCaptureRequested
+                    if (requested) it.copy(mediaCaptureRequested = false) else it
                 }
                 Bundle().apply {
                     putBoolean(ConfigContract.KEY_OK, true)
@@ -395,24 +445,29 @@ class ConfigProvider : ContentProvider() {
         return pkgs.any { it.startsWith("org.autojs.autojs") || it.startsWith("io.github.supermonster003.autojs6") }
     }
 
-    private fun applyPetPatch(config: SparkConfig, patch: JSONObject): SparkConfig =
-        config.copy(
-            petAutoFeed = patch.readBoolean("petAutoFeed", config.petAutoFeed),
-            petAutoTask = patch.readBoolean("petAutoTask", config.petAutoTask),
-            petAutoClaimCloseness = patch.readBoolean("petAutoClaimCloseness", config.petAutoClaimCloseness),
-            petRefreshRequested = patch.readBoolean("petRefreshRequested", config.petRefreshRequested),
-            petFeedRequested = patch.readBoolean("petFeedRequested", config.petFeedRequested),
-            petClosenessRequested = patch.readBoolean("petClosenessRequested", config.petClosenessRequested),
+    private fun applyPetPatch(config: SparkConfig, patch: JSONObject): SparkConfig {
+        if (patch.has("expectedOwner")) require(config.roster.owner == patch.getString("expectedOwner"))
+        val runs = patch.optJSONObject("petRun")?.let { PetRunRecord.parse(it).merge(config.petRuns) } ?: config.petRuns
+        val day = patch.optString("beginPetDaily")
+        if (day.isNotEmpty()) {
+            require(day == TimeFmt.fmt("yyyy-MM-dd") && config.petDailyPlan.due(day, config.petDailyDate))
+            require(config.petDailyPlan == PetDailyPlan.parse(patch.getJSONObject("expectedPlan")))
+            return config.copy(petDailyDate = day, petDailyResult = "已开始执行，结果待确认", petRuns = runs)
+        }
+        return config.copy(
+            petDailyPlan = if (patch.has("petDailyPlan")) PetDailyPlan.parse(patch.getJSONObject("petDailyPlan"))
+                else config.petDailyPlan,
+            petDailyResult = patch.readString("petDailyResult", config.petDailyResult),
             petStateJson =
                 when {
                     patch.has("petStateMerge") ->
                         mergePetState(config.petStateJson, patch.optJSONObject("petStateMerge"))
                     else -> patch.readString("petStateJson", config.petStateJson)
                 },
-            petLastAutoFeedDay = patch.readString("petLastAutoFeedDay", config.petLastAutoFeedDay),
-            petLastAutoTaskAt = patch.readLong("petLastAutoTaskAt", config.petLastAutoTaskAt),
             petLastResult = patch.readString("petLastResult", config.petLastResult),
+            petRuns = runs,
         )
+    }
 
     private fun mergePetState(baseText: String, patch: JSONObject?): String {
         if (patch == null) return baseText
@@ -426,6 +481,12 @@ class ConfigProvider : ContentProvider() {
             val value = patch.opt(key)
             if (value == null || value == JSONObject.NULL) {
                 out.remove(key)
+            } else if (key in setOf("closenessByPet", "tasksByPet", "foodsByPet") && value is JSONObject) {
+                val current = out.optJSONObject(key) ?: JSONObject()
+                for (id in value.keys()) {
+                    if (value.isNull(id)) current.remove(id) else current.put(id, value.get(id))
+                }
+                out.put(key, current)
             } else {
                 out.put(key, value)
             }
@@ -433,14 +494,8 @@ class ConfigProvider : ContentProvider() {
         return out.toString()
     }
 
-    private fun JSONObject.readBoolean(key: String, fallback: Boolean): Boolean =
-        if (has(key)) optBoolean(key, fallback) else fallback
-
     private fun JSONObject.readString(key: String, fallback: String): String =
         if (has(key)) optString(key, fallback) else fallback
-
-    private fun JSONObject.readLong(key: String, fallback: Long): Long =
-        if (has(key)) optLong(key, fallback) else fallback
 
     private fun bridgeEnabled(): Boolean = runCatching {
         val ctx = context ?: return false
@@ -454,14 +509,14 @@ class ConfigProvider : ContentProvider() {
     private fun sparkSummaryJson(config: com.tiantong.spark.app.config.SparkConfig): String {
         val today = TimeFmt.fmt("yyyy-MM-dd", locale = java.util.Locale.US)
         val snapshots = config.snapshots
-        val kinds = snapshots.map { SparkKind.of(it.hasSpark, it.state, it.stateText, it.expireText) }
+        val kinds = snapshots.filter { it.confirmed }.map { SparkKind.of(it.hasSpark, it.state, it.stateText, it.expireText) }
         val lit = kinds.count { it == SparkKind.LIT }
         val waiting = kinds.count { it == SparkKind.WAITING }
         val relight = kinds.count { it == SparkKind.RELIGHT || it == SparkKind.RELIGHT_VANISH }
         val dead = kinds.count { it == SparkKind.NONE }
         val sentToday = config.sentDays.count { it.value == today }
         val top = snapshots
-            .filter { it.hasSpark }
+            .filter { it.currentSpark }
             .sortedWith(compareByDescending<com.tiantong.spark.app.config.model.ConversationSnapshot> { it.needsRenewal }.thenByDescending { it.days })
             .take(12)
             .map { s ->
@@ -495,20 +550,14 @@ class ConfigProvider : ContentProvider() {
         return arr.toString()
     }
 
-    private fun snapshotJson(s: ConversationSnapshot): JSONObject = JSONObject()
-        .put("conversationId", s.conversationId)
+    private fun snapshotJson(s: ConversationSnapshot): JSONObject = s.summaryJson(s.name)
         .put("remark", s.remark)
-        .put("name", s.name)
-        .put("days", s.days)
         .put("state", s.state)
         .put("stateText", s.stateText)
         .put("flameText", s.flameText)
         .put("expireText", s.expireText)
         .put("recoverDays", s.recoverDays)
         .put("recoverNeedDays", s.recoverNeedDays)
-        .put("hasSpark", s.hasSpark)
-        .put("needsRenewal", s.needsRenewal)
-        .put("isGroup", s.isGroup)
         .put("missCount", s.missCount)
 
     private fun sparkConversationJson(config: SparkConfig, query: String?): String {

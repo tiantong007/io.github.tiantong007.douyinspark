@@ -51,15 +51,11 @@ object ConfigCodec {
     private const val KEY_MEDIA_CAPTURE_REQUEST = "mediaCaptureRequested"
     private const val KEY_LAST_AUTO_DAY = "lastAutoDay"
     private const val KEY_LAST_AUTO_RUN_AT = "lastAutoRunAt"
-    private const val KEY_PET_AUTO_FEED = "petAutoFeed"
-    private const val KEY_PET_AUTO_TASK = "petAutoTask"
-    private const val KEY_PET_AUTO_CLAIM_CLOSENESS = "petAutoClaimCloseness"
-    private const val KEY_PET_REFRESH_REQUESTED = "petRefreshRequested"
-    private const val KEY_PET_FEED_REQUESTED = "petFeedRequested"
-    private const val KEY_PET_CLOSENESS_REQUESTED = "petClosenessRequested"
+    private const val KEY_PET_DAILY_PLAN = "petDailyPlan"
+    private const val KEY_PET_DAILY_DATE = "petDailyDate"
+    private const val KEY_PET_DAILY_RESULT = "petDailyResult"
     private const val KEY_PET_STATE_JSON = "petStateJson"
-    private const val KEY_PET_LAST_AUTO_FEED_DAY = "petLastAutoFeedDay"
-    private const val KEY_PET_LAST_AUTO_TASK_AT = "petLastAutoTaskAt"
+    private const val KEY_PET_RUNS = "petRuns"
     private const val KEY_PET_LAST_RESULT = "petLastResult"
     private const val KEY_MACROS = "macros"
     private const val KEY_FUNCTIONS = "functions"
@@ -116,6 +112,11 @@ object ConfigCodec {
                     .put("isGroup", snapshot.isGroup)
                     .put("updatedAt", snapshot.updatedAt)
                     .put("missCount", snapshot.missCount)
+                    .put("firstMissAt", snapshot.firstMissAt)
+                    .put("lastMissAt", snapshot.lastMissAt)
+                    .put("missing", snapshot.missing)
+                    .put("sparkKnown", snapshot.sparkKnown)
+                    .put("noSparkSince", snapshot.noSparkSince)
                     .put("petElf", snapshot.petElf)
                     .put("petLevel", snapshot.petLevel)
                     .put("petCloseness", snapshot.petCloseness)
@@ -199,6 +200,7 @@ object ConfigCodec {
             .put(KEY_CONVERSATIONS, conversations)
             .put(KEY_SENT_DAYS, sentDays)
             .put(KEY_SNAPSHOTS, snapshots)
+            .put("roster", config.roster.json())
             .put(KEY_FORCED_RENEW, JSONArray(config.forcedRenew.toList()))
             .put(KEY_FORCED_SKIP, JSONArray(config.forcedSkip.toList()))
             .put(KEY_RENEW_RULES, rules)
@@ -234,16 +236,12 @@ object ConfigCodec {
             .put(KEY_MEDIA_CAPTURE_REQUEST, config.mediaCaptureRequested)
             .put(KEY_LAST_AUTO_DAY, config.lastAutoDay)
             .put(KEY_LAST_AUTO_RUN_AT, config.lastAutoRunAt)
-            .put(KEY_PET_AUTO_FEED, config.petAutoFeed)
-            .put(KEY_PET_AUTO_TASK, config.petAutoTask)
-            .put(KEY_PET_AUTO_CLAIM_CLOSENESS, config.petAutoClaimCloseness)
-            .put(KEY_PET_REFRESH_REQUESTED, config.petRefreshRequested)
-            .put(KEY_PET_FEED_REQUESTED, config.petFeedRequested)
-            .put(KEY_PET_CLOSENESS_REQUESTED, config.petClosenessRequested)
+            .put(KEY_PET_DAILY_PLAN, config.petDailyPlan.toJson())
+            .put(KEY_PET_DAILY_DATE, config.petDailyDate)
+            .put(KEY_PET_DAILY_RESULT, config.petDailyResult)
             .put(KEY_PET_STATE_JSON, config.petStateJson)
-            .put(KEY_PET_LAST_AUTO_FEED_DAY, config.petLastAutoFeedDay)
-            .put(KEY_PET_LAST_AUTO_TASK_AT, config.petLastAutoTaskAt)
             .put(KEY_PET_LAST_RESULT, config.petLastResult)
+            .put(KEY_PET_RUNS, JSONArray(config.petRuns.map { it.toJson() }))
             .toString()
     }
 
@@ -270,12 +268,13 @@ object ConfigCodec {
         val renewRules = decodeRenewRules(root)
         return SparkConfig(
             version = 4,
-            enabled = root.optBoolean(KEY_ENABLED),
+            enabled = root.optBoolean(KEY_ENABLED, true),
             mcpEnabled = root.optBoolean(KEY_MCP_ENABLED, true),
             groups = groups,
             conversations = conversations,
             sentDays = sentDays,
             snapshots = snapshots,
+            roster = RosterStatus.decode(root.optJSONObject("roster")),
             forcedRenew = root.readIdSet(KEY_FORCED_RENEW),
             forcedSkip = root.readIdSet(KEY_FORCED_SKIP),
             renewRules = renewRules,
@@ -292,7 +291,7 @@ object ConfigCodec {
             alarmHour = root.optInt(KEY_ALARM_HOUR, -1),
             alarmMinute = root.optInt(KEY_ALARM_MINUTE, 0),
             alarmAsked = root.optBoolean(KEY_ALARM_ASKED),
-            checkAtAlarmOnly = root.optBoolean(KEY_CHECK_AT_ALARM_ONLY, true),
+            checkAtAlarmOnly = root.optBoolean(KEY_CHECK_AT_ALARM_ONLY, false),
             checkWindowMinutes = root.optInt(KEY_CHECK_WINDOW_MINUTES, 10),
             launchMode = root.optString(KEY_LAUNCH_MODE, "auto"),
             afterRunAction = root.optString(KEY_AFTER_RUN_ACTION, "restore"),
@@ -311,16 +310,14 @@ object ConfigCodec {
             mediaCaptureRequested = root.optBoolean(KEY_MEDIA_CAPTURE_REQUEST, false),
             lastAutoDay = root.optString(KEY_LAST_AUTO_DAY, ""),
             lastAutoRunAt = root.optLong(KEY_LAST_AUTO_RUN_AT, 0L),
-            petAutoFeed = root.optBoolean(KEY_PET_AUTO_FEED, false),
-            petAutoTask = root.optBoolean(KEY_PET_AUTO_TASK, false),
-            petAutoClaimCloseness = root.optBoolean(KEY_PET_AUTO_CLAIM_CLOSENESS, false),
-            petRefreshRequested = root.optBoolean(KEY_PET_REFRESH_REQUESTED, false),
-            petFeedRequested = root.optBoolean(KEY_PET_FEED_REQUESTED, false),
-            petClosenessRequested = root.optBoolean(KEY_PET_CLOSENESS_REQUESTED, false),
+            petDailyPlan = root.optJSONObject(KEY_PET_DAILY_PLAN)?.let {
+                runCatching { PetDailyPlan.parse(it) }.getOrNull()
+            } ?: PetDailyPlan(),
+            petDailyDate = root.optString(KEY_PET_DAILY_DATE, ""),
+            petDailyResult = root.optString(KEY_PET_DAILY_RESULT, ""),
             petStateJson = root.optString(KEY_PET_STATE_JSON, ""),
-            petLastAutoFeedDay = root.optString(KEY_PET_LAST_AUTO_FEED_DAY, ""),
-            petLastAutoTaskAt = root.optLong(KEY_PET_LAST_AUTO_TASK_AT, 0L),
             petLastResult = root.optString(KEY_PET_LAST_RESULT, ""),
+            petRuns = PetRunRecord.read(root.optJSONArray(KEY_PET_RUNS)),
         )
     }
 
@@ -393,6 +390,11 @@ object ConfigCodec {
                         isGroup = item.optBoolean("isGroup"),
                         updatedAt = item.optLong("updatedAt"),
                         missCount = item.optInt("missCount"),
+                        firstMissAt = item.optLong("firstMissAt"),
+                        lastMissAt = item.optLong("lastMissAt"),
+                        missing = item.optBoolean("missing", item.optInt("missCount") > 0),
+                        sparkKnown = item.optBoolean("sparkKnown", true),
+                        noSparkSince = item.optLong("noSparkSince"),
                         petElf = item.optBoolean("petElf"),
                         petLevel = item.optInt("petLevel"),
                         petCloseness = item.optInt("petCloseness"),

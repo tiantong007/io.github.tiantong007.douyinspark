@@ -279,6 +279,20 @@ object McpServerHost {
 
     private fun io.ktor.server.routing.Routing.installRoutes() {
 
+            post("/internal/pet/{id}") {
+                val id = call.parameters["id"].orEmpty()
+                val reply = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val ctx = com.tiantong.spark.core.HostRuntime.requireContext()
+                    val request = com.tiantong.spark.app.config.ConfigClient.takePetAction(ctx, id)
+                    if (request == null) {
+                        org.json.JSONObject().put("ok", false).put("error", "操作已过期，请重新确认").toString()
+                    } else {
+                        com.tiantong.spark.tools.features.pet.PetAutomation.fromPage(ctx, org.json.JSONObject(request))
+                    }
+                }
+                call.respondText(reply, ContentType.Application.Json)
+            }
+
             post("/internal/relation/collect") {
                 val outcome =
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

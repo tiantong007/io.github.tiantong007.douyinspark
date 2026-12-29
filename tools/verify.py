@@ -79,8 +79,8 @@ def check_formula(code, name):
         err(f"versionName 必须是 vMAJOR.MINOR.PATCH，当前 {name}")
         return
     major, minor, patch = (int(x) for x in m.groups())
-    if minor > 999 or patch > 999:
-        err(f"MINOR/PATCH 必须 0..999，当前 {name}")
+    if minor > 99 or patch > 999:
+        err(f"MINOR 必须在 0..99，PATCH 必须在 0..999，当前 {name}")
         return
     want = major * 100000 + minor * 1000 + patch
     if code != want:
@@ -92,7 +92,6 @@ def check_anchors(code, name):
         "README.md": [f"version-anchor: {name} ({code})", f"（versionCode {code}）"],
         "android/core-spark/src/main/assets/docs/manual.md": [f"version-anchor: {name} ({code})", f"（versionCode {code}）"],
         "docs/ui/index.html": [f"{name}（{code}）"],
-        "docs/ui/index-b.html": [f"{name}（{code}）"],
     }
     for rel, needles in need.items():
         p = ROOT / rel
@@ -268,9 +267,10 @@ def check_wakelog():
 
 
 def check_mirror():
-    p = run([sys.executable, str(ROOT / "tools" / "sync-mirror.py"), "--dry-run"])
-    if p.returncode != 0:
-        err("sync-mirror.py --dry-run 失败：" + (p.stderr or p.stdout or "").strip())
+    for flavor in ("lite", "full"):
+        p = run([sys.executable, str(ROOT / "tools" / "sync-mirror.py"), "--flavor", flavor, "--dry-run"])
+        if p.returncode != 0:
+            err(f"商店说明 {flavor} 生成失败：" + (p.stderr or p.stdout or "").strip())
 
 
 def check_manual():

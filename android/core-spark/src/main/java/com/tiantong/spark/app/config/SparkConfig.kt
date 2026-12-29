@@ -46,6 +46,17 @@ data class RenewRules(
         }
     }
 
+    fun allows(state: Int, days: Int, isGroup: Boolean, includeLit: Boolean = false): Boolean {
+        if (isGroup && skipGroups) return false
+        val enabled = when (state) {
+            1 -> includeLit
+            2 -> renewState2
+            3 -> renewState3
+            else -> false
+        }
+        return enabled && dayAllowed(days, state)
+    }
+
     fun dayAllowed(days: Int, state: Int): Boolean {
         val floor = maxOf(minDays, if (state == 3) state3MinDays else 0)
         if (floor > 0 && days > 0 && days < floor) return false
@@ -62,12 +73,13 @@ data class RenewRules(
 data class SparkConfig(
 
     val version: Int = 4,
-    val enabled: Boolean = false,
+    val enabled: Boolean = true,
     val mcpEnabled: Boolean = true,
     val groups: List<TemplateGroup> = emptyList(),
     val conversations: List<ConversationTemplate> = emptyList(),
     val sentDays: Map<String, String> = emptyMap(),
     val snapshots: List<ConversationSnapshot> = emptyList(),
+    val roster: RosterStatus = RosterStatus(),
 
     val forcedRenew: Set<String> = emptySet(),
 
@@ -100,7 +112,7 @@ data class SparkConfig(
 
     val alarmAsked: Boolean = false,
 
-    val checkAtAlarmOnly: Boolean = true,
+    val checkAtAlarmOnly: Boolean = false,
 
     val checkWindowMinutes: Int = 10,
 
@@ -135,22 +147,21 @@ data class SparkConfig(
     val lastAutoDay: String = "",
     val lastAutoRunAt: Long = 0L,
 
-    val petAutoFeed: Boolean = false,
-    val petAutoTask: Boolean = false,
-    val petAutoClaimCloseness: Boolean = false,
-    val petRefreshRequested: Boolean = false,
-    val petFeedRequested: Boolean = false,
-    val petClosenessRequested: Boolean = false,
+    val petDailyPlan: PetDailyPlan = PetDailyPlan(),
+    val petDailyDate: String = "",
+    val petDailyResult: String = "",
     val petStateJson: String = "",
-    val petLastAutoFeedDay: String = "",
-    val petLastAutoTaskAt: Long = 0L,
     val petLastResult: String = "",
+    val petRuns: List<PetRunRecord> = emptyList(),
 ) {
+    private val conversationIndex by lazy { conversations.associateBy { it.conversationId } }
+    private val snapshotIndex by lazy { snapshots.associateBy { it.conversationId } }
+
     fun group(id: String?): TemplateGroup? = groups.firstOrNull { it.id == id }
 
-    fun conversation(id: String): ConversationTemplate? = conversations.firstOrNull { it.conversationId == id }
+    fun conversation(id: String): ConversationTemplate? = conversationIndex[id]
 
-    fun snapshot(id: String): ConversationSnapshot? = snapshots.firstOrNull { it.conversationId == id }
+    fun snapshot(id: String): ConversationSnapshot? = snapshotIndex[id]
 
     fun inheritLabel(inheritFrom: String?): String =
         when {
@@ -161,49 +172,44 @@ data class SparkConfig(
 
     fun inheritKey(conversationId: String): String? = conversation(conversationId)?.inheritFrom
 
-    fun ruleEligible(snapshot: ConversationSnapshot): Boolean {
-        if (snapshot.isGroup && renewRules.skipGroups) return false
-        val byState =
-            when {
-                snapshot.state == 1 -> true
-                snapshot.state == 2 -> renewRules.renewState2
-                snapshot.state == 3 -> renewRules.renewState3
-                else -> false
-            }
-        if (!byState) return false
-        return renewRules.dayAllowed(snapshot.days, snapshot.state)
+    private val macroTargets by lazy { macros.flatMapTo(HashSet<String>()) { it.appliesTo } }
+
+    fun hasScript(id: String): Boolean {
+        val own = conversation(id)
+        return !own?.body.isNullOrBlank() || id in macroTargets || own?.inheritFrom?.let { it in macroTargets } == true
     }
+
+    val reviewIds: Set<String> by lazy {
+        val ids = snapshots.filter { !it.isHidden && it.hasSpark && !it.confirmed }
+            .mapTo(linkedSetOf()) { it.conversationId }
+        forcedRenew.filterTo(ids) { it !in forcedSkip && snapshot(it)?.confirmed != true }
+        ids
+    }
+
+    fun ruleEligible(snapshot: ConversationSnapshot): Boolean =
+        snapshot.currentSpark && renewRules.allows(snapshot.state, snapshot.days, snapshot.isGroup, includeLit = true)
 
     fun needsRenewal(snapshot: ConversationSnapshot): Boolean =
-        when (snapshot.conversationId) {
+        snapshot.confirmed && when (snapshot.conversationId) {
             in forcedSkip -> false
             in forcedRenew -> true
-            else -> {
-                val byState =
-                    when {
-                        snapshot.state == 2 -> renewRules.renewState2
-                        snapshot.state == 3 -> renewRules.renewState3
-                        else -> false
-                    }
-                byState &&
-                    !(snapshot.isGroup && renewRules.skipGroups) &&
-                    renewRules.dayAllowed(snapshot.days, snapshot.state)
-            }
+            else -> snapshot.hasSpark && renewRules.allows(snapshot.state, snapshot.days, snapshot.isGroup)
         }
 
-    fun ruleAllowsSpark(spark: JSONObject?, isGroup: Boolean): Boolean {
-        if (isGroup && renewRules.skipGroups) return false
-        val state = spark?.optInt("state", -1) ?: -1
-        val days = spark?.optInt("days") ?: 0
-        val byState =
-            when {
-                state == 2 -> renewRules.renewState2
-                state == 3 -> renewRules.renewState3
-                else -> false
-            }
-        if (!byState) return false
-        return renewRules.dayAllowed(days, state)
+    fun canAutoSend(row: JSONObject, retry: Boolean): Boolean {
+        val id = row.optString("conversationId")
+        if (id.isBlank() || id in forcedSkip || !row.optBoolean("sparkKnown")) return false
+        val spark = row.optJSONObject("spark") ?: return false
+        if (spark.optBoolean("absent")) {
+            val saved = snapshot(id) ?: return false
+            if (!saved.confirmed || saved.hasSpark) return false
+        }
+        if (retry && spark.optInt("state", -1) !in 2..3) return false
+        return id in forcedRenew || ruleAllowsSpark(spark, row.optBoolean("isGroup"))
     }
+
+    fun ruleAllowsSpark(spark: JSONObject?, isGroup: Boolean): Boolean =
+        renewRules.allows(spark?.optInt("state", -1) ?: -1, spark?.optInt("days") ?: 0, isGroup)
 
     fun inSendWindow(): Boolean {
         val cal = Calendar.getInstance()
@@ -213,28 +219,9 @@ data class SparkConfig(
     fun mergeSnapshots(
         fresh: List<ConversationSnapshot>,
         now: Long,
-    ): SparkConfig {
-        val previous = snapshots.associateBy { it.conversationId }
-        val merged =
-            fresh.map { item ->
-                val old = previous[item.conversationId] ?: return@map item
-
-                item.copy(
-                    name = item.name.ifBlank { old.name },
-                    remark = item.remark.ifBlank { old.remark },
-                    avatar = item.avatar.ifBlank { old.avatar },
-                    peerUid = item.peerUid.ifBlank { old.peerUid },
-                )
-            }
-        val seen = fresh.map { it.conversationId }.toSet()
-        val kept = mutableListOf<ConversationSnapshot>()
-        snapshots.forEach { old ->
-            if (old.conversationId in seen) return@forEach
-            if (now - old.updatedAt <= SNAPSHOT_GRACE_MS) kept += old.copy(missCount = old.missCount + 1)
-        }
-
-        return copy(snapshots = merged + kept)
-    }
+        total: Int = fresh.size,
+        stable: Boolean = true,
+    ): SparkConfig = RosterPolicy.merge(this, fresh, now, total, stable)
 
     fun templateVarsFor(conversationId: String): List<TemplateVar> {
         val own = conversation(conversationId)
@@ -267,7 +254,7 @@ data class SparkConfig(
         }
 
     fun conversationLabel(conversationId: String): String =
-        snapshots.firstOrNull { it.conversationId == conversationId }?.displayName?.takeIf { it.isNotBlank() }
+        snapshot(conversationId)?.displayName?.takeIf { it.isNotBlank() }
             ?: conversationId
 
     fun sources(excludeConversationId: String? = null): List<TemplateSource> =
@@ -325,11 +312,14 @@ data class SparkConfig(
 
     fun pruneTemplates(now: Long): SparkConfig {
         val selected = selectedIds()
+        val protectedIds = snapshots.filter { !it.confirmed }.mapTo(mutableSetOf()) { it.conversationId } +
+            forcedRenew + forcedSkip
         val dropped = mutableSetOf<String>()
         var changed = false
         val kept =
             conversations.mapNotNull { template ->
                 val id = template.conversationId
+                if (id in protectedIds) return@mapNotNull template
                 if (id in selected) {
                     if (template.selectedAt == now) {
                         template
@@ -351,7 +341,7 @@ data class SparkConfig(
         if (!changed) return this
 
         val keptIds = kept.map { it.conversationId }.toSet()
-        val keptDays = sentDays.filterKeys { it in selected || it in keptIds }
+        val keptDays = sentDays.filterKeys { it in selected || it in keptIds || it in protectedIds }
         return copy(conversations = kept, sentDays = keptDays)
     }
 
@@ -362,6 +352,8 @@ data class SparkConfig(
         const val SNAPSHOT_GRACE_MS = 30L * 24 * 60 * 60 * 1000
 
         const val HIDDEN_AFTER_MISSES = 5
+        const val MISS_INTERVAL_MS = 30L * 60 * 1000
+        const val HIDE_DELAY_MS = 24L * 60 * 60 * 1000
 
         const val BUILTIN_PREFIX = "builtin:"
 

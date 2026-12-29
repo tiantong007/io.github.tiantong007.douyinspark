@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.publish.bridge
 
-import android.graphics.BitmapFactory
+import com.tiantong.spark.tools.core.ImageUploadSupport
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
@@ -86,7 +86,7 @@ object PublishUploader {
         return paths.mapIndexed { index, path ->
             val uri = keys[index] ?: throw IllegalStateException("第 ${index + 1} 张图片上传失败")
             val size = imageSize(path)
-            UploadedMedia(uri, size.first, size.second, formatOf(path))
+            UploadedMedia(uri, size.first, size.second, ImageUploadSupport.formatOf(path))
         }
     }
 
@@ -337,19 +337,16 @@ object PublishUploader {
                 val values = orderedValues(info)
                 val key = values.firstOrNull { it is String && it.isNotBlank() } as? String
                 val index = (values.firstOrNull { it is Number } as? Number)?.toInt() ?: -1
-                if (index in keys.indices && key != null && keys[index] == null) {
-                    keys[index] = key
-                    latch.countDown()
-                }
+                ImageUploadSupport.record(keys, latch, index, key)
             }
 
             NOTIFY_ALL_FINISHED -> {
-                drain(latch)
+                ImageUploadSupport.drain(latch)
             }
 
             NOTIFY_FAILED -> {
                 failed.set(true)
-                drain(latch)
+                ImageUploadSupport.drain(latch)
             }
         }
     }
@@ -402,17 +399,12 @@ object PublishUploader {
         }
     }
 
-    private fun drain(latch: CountDownLatch) {
-        while (latch.count > 0) latch.countDown()
-    }
-
     private fun imageSize(path: String): Pair<Int, Int> {
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, options)
-        if (options.outWidth <= 0 || options.outHeight <= 0) {
+        val size = ImageUploadSupport.imageSize(path)
+        if (size.first <= 0 || size.second <= 0) {
             throw IllegalStateException("无法读取图片尺寸（文件不存在或非图片）: $path")
         }
-        return options.outWidth to options.outHeight
+        return size
     }
 
     fun isVideoFile(path: String): Boolean =
@@ -437,13 +429,4 @@ object PublishUploader {
             runCatching { retriever.release() }
         }
     }
-
-    private fun formatOf(path: String): String =
-        when (path.substringAfterLast('.', "").lowercase()) {
-            "png" -> "png"
-            "gif" -> "gif"
-            "webp" -> "webp"
-            "heic", "heif" -> "heic"
-            else -> "jpeg"
-        }
 }

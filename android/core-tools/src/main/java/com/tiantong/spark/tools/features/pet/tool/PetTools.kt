@@ -3,7 +3,8 @@ package com.tiantong.spark.tools.features.pet.tool
 import com.tiantong.spark.app.config.ConfigClient
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.core.addDouMcpTool
-import com.tiantong.spark.tools.core.boolArgOrNull
+import com.tiantong.spark.app.config.PetDailyPlan
+import com.tiantong.spark.tools.core.stringArrayProp
 import com.tiantong.spark.tools.core.boolProp
 import com.tiantong.spark.tools.core.inputSchema
 import com.tiantong.spark.tools.core.toolCall
@@ -26,9 +27,8 @@ internal fun Server.registerPetTools() {
                 .put("ok", true)
                 .put("state", petToolState(cfg.petStateJson))
                 .put("lastResult", cfg.petLastResult)
-                .put("refreshRequested", cfg.petRefreshRequested)
-                .put("feedRequested", cfg.petFeedRequested)
-                .put("closenessRequested", cfg.petClosenessRequested)
+                .put("dailyDate", cfg.petDailyDate)
+                .put("dailyResult", cfg.petDailyResult)
                 .toString()
         }
     }
@@ -49,7 +49,7 @@ internal fun Server.registerPetTools() {
         name = "petFeed",
         description =
             "立即执行一次精灵喂养：使用 feed/get 里 price=0 且非多闪专属的免费食物（优先辣条 88204），" +
-                "以 GetBatchFeedInfo 的可喂养列表调用 BatchFeed；price>0 或今日无可喂养精灵会跳过，不消耗火星",
+                "逐只核对最新食物和喂养状态，跳过需付费或今日已喂养的精灵，不消耗火星",
     ) { _ ->
         toolCallIo {
             val context = HostRuntime.context ?: return@toolCallIo petToolError("宿主上下文未就绪")
@@ -70,8 +70,7 @@ internal fun Server.registerPetTools() {
     addDouMcpTool(
         name = "petTask",
         description =
-            "立即同步精灵任务列表（触发宿主成就刷新，事件回写 tasks 到 state）。" +
-                "需要先有 selectedConversationFullId，没有就先执行 petRefresh",
+            "从宿主缓存同步当前精灵的赚火星任务、进度与奖励，不提交任务或领取。需要先执行 petRefresh",
     ) { _ ->
         toolCallIo {
             val context = HostRuntime.context ?: return@toolCallIo petToolError("宿主上下文未就绪")
@@ -85,37 +84,29 @@ internal fun Server.registerPetTools() {
             inputSchema(
                 properties =
                     mapOf(
-                        "petAutoFeed" to boolProp(),
-                        "petAutoTask" to boolProp(),
-                        "petAutoClaimCloseness" to boolProp(),
+                        "enabled" to boolProp(),
+                        "jobs" to stringArrayProp(),
+                        "all" to boolProp(),
+                        "ids" to stringArrayProp(),
                     ),
             ),
         description =
-            "读取或修改精灵自动任务开关：petAutoFeed（每日自动喂养，只喂免费食物）/" +
-                "petAutoTask（每日任务同步）/ petAutoClaimCloseness（每日亲密度领取）。" +
-                "不传参数只读；传任一字段即按字段更新（原子 patch）",
+            "读取或整体保存每日首次打开抖音时的精灵任务。无参数只读，保存需同时传 enabled、jobs（feed 免费喂养、play 互动、claim 领取亲密度、spark 仅领取已达成的火星奖励）、all（全部精灵）、ids（指定精灵会话短 ID 字符串数组）。开启时至少选择一项任务，非全部时至少指定一只",
     ) { request ->
         toolCall {
             val context = HostRuntime.context ?: return@toolCall petToolError("宿主上下文未就绪")
-            val feed = request.arguments.boolArgOrNull("petAutoFeed")
-            val task = request.arguments.boolArgOrNull("petAutoTask")
-            val closeness = request.arguments.boolArgOrNull("petAutoClaimCloseness")
-            val updated = feed != null || task != null || closeness != null
+            val args = request.arguments
+            val updated = !args.isNullOrEmpty()
             if (updated) {
-                val patch = JSONObject()
-                if (feed != null) patch.put("petAutoFeed", feed)
-                if (task != null) patch.put("petAutoTask", task)
-                if (closeness != null) patch.put("petAutoClaimCloseness", closeness)
-                if (!ConfigClient.petUpdate(context, patch)) return@toolCall petToolError("写入配置失败")
+                val plan = runCatching { PetDailyPlan.parse(JSONObject(kotlinx.serialization.json.JsonObject(args.orEmpty()).toString())) }
+                    .getOrElse { return@toolCall petToolError("请提供有效的 enabled、jobs、all、ids 完整设置") }
+                if (!ConfigClient.petUpdate(context, JSONObject().put("petDailyPlan", plan.toJson()))) {
+                    return@toolCall petToolError("写入配置失败")
+                }
             }
             val cfg = ConfigClient.read(context) ?: return@toolCall petToolError("读取配置失败")
-            JSONObject()
-                .put("ok", true)
-                .put("updated", updated)
-                .put("petAutoFeed", cfg.petAutoFeed)
-                .put("petAutoTask", cfg.petAutoTask)
-                .put("petAutoClaimCloseness", cfg.petAutoClaimCloseness)
-                .toString()
+            cfg.petDailyPlan.toJson().put("ok", true).put("updated", updated)
+                .put("dailyDate", cfg.petDailyDate).put("dailyResult", cfg.petDailyResult).toString()
         }
     }
 }

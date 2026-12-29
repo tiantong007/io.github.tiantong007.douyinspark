@@ -7,14 +7,7 @@ internal object VolumeGuard {
     private const val PREFS = "volume_guard"
     private const val KEY = "saved"
 
-    private val STREAMS =
-        intArrayOf(
-            AudioManager.STREAM_MUSIC,
-            AudioManager.STREAM_RING,
-            AudioManager.STREAM_NOTIFICATION,
-            AudioManager.STREAM_ALARM,
-            AudioManager.STREAM_SYSTEM,
-        )
+    private val STREAMS = intArrayOf(AudioManager.STREAM_MUSIC)
 
     fun mute(context: Context) {
         runCatching {
@@ -37,7 +30,9 @@ internal object VolumeGuard {
                 if (kv.size == 2) {
                     val stream = kv[0].toIntOrNull()
                     val vol = kv[1].toIntOrNull()
-                    if (stream != null && vol != null) runCatching { am.setStreamVolume(stream, vol, 0) }
+                    if (stream != null && vol != null && am.getStreamVolume(stream) == 0) {
+                        runCatching { am.setStreamVolume(stream, vol, 0) }
+                    }
                 }
             }
             sp.edit().remove(KEY).apply()

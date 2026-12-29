@@ -16,7 +16,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 同步使用手册
-        run: python3 tools/sync_manual.py
+        run: |
+          python3 tools/sync_manual.py
+          git diff --exit-code --quiet -- docs/ui/index.html || { echo "::error::网页手册或赞赏图未同步"; exit 1; }
 
       - name: 版本公式与锚点
         run: python3 tools/verify.py --stage ci

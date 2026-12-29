@@ -1,6 +1,6 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
-import android.graphics.BitmapFactory
+import com.tiantong.spark.tools.core.ImageUploadSupport
 import com.tiantong.spark.tools.core.DexKitSupport
 import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.core.ModLog
@@ -57,19 +57,16 @@ object CommentImageUploader {
                                 val info = args[2]
                                 val index = (Reflect.field(info!!, IMAGE_FILE_INDEX) as? Number)?.toInt() ?: -1
                                 val key = Reflect.field(info, IMAGE_OBJECT_KEY) as? String
-                                if (index in keys.indices && key != null && keys[index] == null) {
-                                    keys[index] = key
-                                    latch.countDown()
-                                }
+                                ImageUploadSupport.record(keys, latch, index, key)
                             }
 
                             NOTIFY_ALL_FINISHED -> {
-                                drain(latch)
+                                ImageUploadSupport.drain(latch)
                             }
 
                             NOTIFY_FAILED -> {
                                 failed.set(true)
-                                drain(latch)
+                                ImageUploadSupport.drain(latch)
                             }
                         }
                         null
@@ -100,8 +97,8 @@ object CommentImageUploader {
 
         return paths.mapIndexed { index, path ->
             val uri = keys[index] ?: throw IllegalStateException("第 ${index + 1} 张图片上传失败")
-            val size = imageSize(path)
-            UploadedImage(uri, size.first, size.second, formatOf(path))
+            val size = ImageUploadSupport.imageSize(path)
+            UploadedImage(uri, size.first, size.second, ImageUploadSupport.formatOf(path))
         }
     }
 
@@ -124,23 +121,4 @@ object CommentImageUploader {
                 }.firstOrNull()
                 ?.getMethodInstance(HostRuntime.requireClassLoader())
         }
-
-    private fun imageSize(path: String): Pair<Int, Int> {
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, options)
-        return options.outWidth to options.outHeight
-    }
-
-    private fun formatOf(path: String): String =
-        when (path.substringAfterLast('.', "").lowercase()) {
-            "png" -> "png"
-            "gif" -> "gif"
-            "webp" -> "webp"
-            "heic", "heif" -> "heic"
-            else -> "jpeg"
-        }
-
-    private fun drain(latch: CountDownLatch) {
-        while (latch.count > 0) latch.countDown()
-    }
 }

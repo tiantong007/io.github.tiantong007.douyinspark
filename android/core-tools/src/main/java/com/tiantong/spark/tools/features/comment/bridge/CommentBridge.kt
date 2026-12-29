@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.comment.bridge
 
+import com.tiantong.spark.tools.core.SuspendInvoker
 import com.tiantong.spark.core.Time
 import com.tiantong.spark.core.Json
 import com.tiantong.spark.tools.core.DexKitSupport
@@ -182,7 +183,7 @@ object CommentBridge {
                     fetcher.declaringClass.getDeclaredConstructor().newInstance()
                 }
             val raw =
-                invokeSuspend(fetcher, fetcherInstance, listOf(params))
+                SuspendInvoker.invoke(fetcher, fetcherInstance, listOf(params))
                     ?: return null.also { ModLog.e("子评论：挂起调用无结果") }
 
             if (raw.javaClass.name != COMMENT_ITEM_LIST) {
@@ -208,63 +209,6 @@ object CommentBridge {
         val aweme = runCatching { method.invoke(null, awemeId, "") }.getOrNull() ?: return null
         awemeContextCache[awemeId] = aweme
         return aweme
-    }
-
-    private fun invokeSuspend(
-        method: java.lang.reflect.Method,
-        instance: Any?,
-        args: List<Any?>,
-    ): Any? {
-        val classLoader = method.declaringClass.classLoader
-        val continuationType = method.parameterTypes.last()
-
-        val hostEmptyContext =
-            runCatching {
-                classLoader
-                    ?.loadClass("kotlin.coroutines.EmptyCoroutineContext")
-                    ?.getField("INSTANCE")
-                    ?.get(null)
-            }.getOrNull()
-
-        var outcome: Any? = null
-        val latch = java.util.concurrent.CountDownLatch(1)
-
-        val continuation =
-            java.lang.reflect.Proxy.newProxyInstance(
-                continuationType.classLoader,
-                arrayOf(continuationType),
-            ) { _, m, a ->
-                when (m.name) {
-                    "resumeWith" -> {
-                        outcome = a[0]
-                        latch.countDown()
-                        null
-                    }
-
-                    "getContext" -> {
-                        hostEmptyContext
-                    }
-
-                    else -> {
-                        null
-                    }
-                }
-            }
-
-        val direct =
-            runCatching { method.invoke(instance, *args.toTypedArray(), continuation) }
-                .getOrElse {
-                    ModLog.e("子评论：挂起方法调用异常", it.cause ?: it)
-                    return null
-                }
-        val suspended = direct is Enum<*> && direct.name == "COROUTINE_SUSPENDED"
-        if (!suspended) return direct
-
-        if (!latch.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
-            ModLog.e("子评论：挂起调用超时")
-            return null
-        }
-        return outcome
     }
 
     private fun setAllStringFields(

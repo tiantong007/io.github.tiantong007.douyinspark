@@ -79,23 +79,44 @@ def main() -> int:
         ],
     }
 
-    ASSET.parent.mkdir(parents=True, exist_ok=True)
-    ASSET.write_text(
-        json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-
-    lines = ["# 工具目录", "", f"> 共 **{catalog['count']}** 个工具。本文件由 `tools/gen_tools_catalog.py` 自动生成，勿手改。", ""]
+    payload = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
+    lines = [
+        "# Full 工具目录", "",
+        f"Full 的工具台收录 **{len(keys)}** 类、**{catalog['count']}** 个工具。"
+        "在「工具台」按名称、分类或用途搜索，点工具查看说明。Lite 不提供本机工具服务。", "",
+        "本页和随包目录由 `tools/gen_tools_catalog.py` 从工具注册信息生成。"
+        "已安装版本实际可用的工具以运行中的服务为准。详见[接口契约](接口契约.md)。", "",
+        "部分操作会修改账号数据或发送内容。请先核对对象和影响，勿将本机端口开放到公网。", "",
+        "## 分类索引", "",
+    ]
     for g in catalog["groups"]:
+        label = g["label"]
+        size = len(g["tools"])
+        anchor = "group-" + g["key"]
+        lines.append(f"- [{label}（{size}）](#{anchor})")
+    lines.append("")
+    for g in catalog["groups"]:
+        lines.append(f'<a id="group-{g["key"]}"></a>')
+        lines.append("")
         lines.append(f"## {g['label']}（{len(g['tools'])}）")
         lines.append("")
         lines.append("| 工具 | 说明 |")
         lines.append("|---|---|")
         for t in g["tools"]:
-            lines.append(f"| `{t['name']}` | {t['desc']} |")
+            desc = t["desc"].replace(r'\"', '"').replace("|", r"\|").replace("<", "&lt;").replace(">", "&gt;")
+            lines.append(f"| `{t['name']}` | {desc} |")
         lines.append("")
-    DOC.write_text("\n".join(lines), encoding="utf-8")
+    outputs = ((ASSET, payload), (DOC, "\n".join(lines)))
+    if "--check" in sys.argv:
+        stale = [str(p.relative_to(ROOT)) for p, expected in outputs
+                 if not p.is_file() or p.read_text(encoding="utf-8") != expected]
+        if stale:
+            print("工具目录需更新：" + ", ".join(stale))
+            return 1
+        return 0
+    for path, text in outputs:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
 
     for g in catalog["groups"]:
         print(f"  {g['label']}: {len(g['tools'])}")

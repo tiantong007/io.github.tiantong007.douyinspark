@@ -22,12 +22,15 @@ internal class PetRepository(private val context: Context) {
                 .put("source", "template_video"),
         )
 
-    fun fetchFeedProducts(conversationShortId: String): JSONObject =
+    fun fetchFeedProducts(conversationShortId: String, exquisite: Boolean): JSONObject =
         post(
             "/ttgame/social_pet/feed/get",
             conversationShortId,
-            JSONObject().put("is_exquisite_image", false),
+            JSONObject().put("is_exquisite_image", exquisite),
         )
+
+    fun feedOne(conversationShortId: String, food: JSONObject, exquisite: Boolean): JSONObject =
+        post("/ttgame/social_pet/feed", conversationShortId, PetFeedPolicy.singleBody(food, exquisite))
 
     fun fetchHome(conversationShortId: String): JSONObject =
         post(
@@ -45,23 +48,6 @@ internal class PetRepository(private val context: Context) {
             JSONObject().put("is_exquisite_image", false),
         )
 
-    fun batchFeed(
-        conversationShortId: String,
-        convIds: List<String>,
-        foodId: Int,
-        foodPrice: Int,
-    ): JSONObject {
-        val body =
-            JSONObject()
-                .put("food_id", foodId)
-                .put("food_price", foodPrice)
-                .put("conv_ids", JSONArray(convIds))
-                .put("is_post_free", false)
-                .put("skip_post_free_check", false)
-                .put("is_exquisite_image_map", JSONObject())
-        return post("/ttgame/social_pet/feed/BatchFeed", conversationShortId, body)
-    }
-
     fun closenessInteract(conversationShortId: String): JSONObject =
         post("/ttgame/social_pet/closeness/interact", conversationShortId, JSONObject())
 
@@ -75,8 +61,15 @@ internal class PetRepository(private val context: Context) {
     fun refreshSpark(conversationShortId: String): JSONObject =
         post("/ttgame/social_pet/reward/spark_refresh", conversationShortId, JSONObject())
 
-    fun refreshAchieve(fullConversationId: String) {
-        PetHostApi.refreshAchieve(context, fullConversationId)
+    fun sparkTasks(shortId: String): JSONArray? = PetHostApi.sparkTasks(shortId)
+
+    fun claimSpark(body: JSONObject): JSONObject {
+        val version = "1.0.0.1297"
+        val response = PetHostApi.postJson(
+            context, "https://api.amemv.com/aweme/im/growth/pet/task/reward",
+            linkedMapOf("scm_version" to version, "scm_version_v2" to version), body,
+        )
+        return JSONObject(response.body)
     }
 
     private fun post(

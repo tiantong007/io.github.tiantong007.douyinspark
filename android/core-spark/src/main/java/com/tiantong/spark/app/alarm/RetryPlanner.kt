@@ -13,7 +13,7 @@ internal object RetryPlanner {
             val today = dayStr()
             val plan =
                 RunScheduler.planRetry(
-                    enabled = config.retryEnabled,
+                    enabled = DailyAlarm.isActive(config) && config.retryEnabled,
                     maxRounds = config.retryMaxRounds,
                     retryDay = config.retryDay,
                     today = today,
@@ -27,7 +27,7 @@ internal object RetryPlanner {
                 ConfigStore.update(context) { it.copy(retryDay = today, retryRound = plan.nextRound, retryPending = false) }
                 return
             }
-            ConfigStore.update(context) { it.copy(retryDay = today, retryRound = plan.nextRound) }
+            ConfigStore.update(context) { it.copy(retryDay = today, retryRound = plan.nextRound, retryPending = false) }
             DailyAlarm.scheduleRetryAt(context, plan.at)
         }
     }

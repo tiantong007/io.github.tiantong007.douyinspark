@@ -6,7 +6,6 @@ import com.tiantong.spark.core.HostRuntime
 import com.tiantong.spark.tools.features.pet.PetHostCapture
 import org.json.JSONObject
 import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 
 internal class PetHostHttpException(
     val status: Int,
@@ -23,7 +22,7 @@ internal object PetHostApi {
     private val METHOD_CLASS = "X.0SLD".also { "obfuscated-ok: 宿主 XBridge 请求方法枚举，按 410701 适配" }
     private val CALLER_CLASS = "X.0SL6".also { "obfuscated-ok: 宿主 XBridge 同步网络入口，按 410701 适配" }
     private val DEPEND_HOLDER_CLASS = "X.0ShE".also { "obfuscated-ok: 宿主 XBridge 依赖容器，按 410701 适配" }
-    private val REFRESH_CLASS = "X.1L5d".also { "obfuscated-ok: 宿主成就刷新入口，按 410701 适配" }
+    private val TASK_CACHE_CLASS = "X.1L1y".also { "obfuscated-ok: 410701 的火星任务缓存无公开类名，按 long 到 JsonObject 签名读取" }
 
     private val REQUEST_URL_FIELD = "LIZ".also { "obfuscated-ok: 请求对象 URL 字段，按 410701 适配" }
     private val ADD_COMMON_PARAMS = "LIZJ".also { "obfuscated-ok: 请求对象是否追加公共参数，按 410001 适配" }
@@ -43,7 +42,6 @@ internal object PetHostApi {
         "com.bytedance.ies.xbridge.base.runtime.depend.IHostNetworkDepend"
     private const val EVENT_CENTER_CLASS = "com.bytedance.ies.xbridge.event.EventCenter"
     private const val EVENT_CLASS = "com.bytedance.ies.xbridge.event.Event"
-    private const val FUNCTION1_CLASS = "kotlin.jvm.functions.Function1"
 
     data class HttpResponse(
         val status: Int,
@@ -123,35 +121,16 @@ internal object PetHostApi {
         return HttpResponse(status, bodyText, errorText, exception)
     }
 
-    fun refreshAchieve(context: Context, fullConversationId: String) {
-        if (fullConversationId.isBlank()) {
-            throw IllegalArgumentException("刷新任务需要完整会话 ID")
-        }
+    fun sparkTasks(shortId: String): org.json.JSONArray? {
         requireHostVersion()
-        val loader = HostRuntime.requireClassLoader()
-        val refreshClass = Class.forName(REFRESH_CLASS, false, loader)
-        val function1 = loader.loadClass(FUNCTION1_CLASS)
-        val method =
-            refreshClass.methods.firstOrNull {
-                it.parameterCount == 3 &&
-                    it.parameterTypes[0] == String::class.java &&
-                    it.parameterTypes[1] == Boolean::class.javaPrimitiveType &&
-                    it.parameterTypes[2] == function1
-            } ?: throw NoSuchMethodException(
-                "宿主成就刷新入口缺少 (String, boolean, Function1) 方法",
-            )
-        val callbackType = method.parameterTypes[2]
-        val callback =
-            Proxy.newProxyInstance(function1.classLoader ?: loader, arrayOf(callbackType)) { proxy, callbackMethod, args ->
-                when (callbackMethod.name) {
-                    "invoke" -> Unit
-                    "toString" -> "PetRefreshCallback"
-                    "hashCode" -> System.identityHashCode(proxy)
-                    "equals" -> proxy === args?.firstOrNull()
-                    else -> null
-                }
-            }
-        method.invoke(null, fullConversationId, false, callback)
+        val cache = Class.forName(TASK_CACHE_CLASS, false, HostRuntime.requireClassLoader())
+        val read = cache.declaredMethods.single {
+            java.lang.reflect.Modifier.isStatic(it.modifiers) &&
+                it.parameterTypes.contentEquals(arrayOf(Long::class.javaPrimitiveType)) &&
+                it.returnType.name == "com.google.gson.JsonObject"
+        }
+        val result = read.invoke(null, shortId.toLong()) ?: return null
+        return JSONObject(result.toString()).optJSONArray("new_task_list")
     }
 
     fun enqueueEventMethod(): Method {

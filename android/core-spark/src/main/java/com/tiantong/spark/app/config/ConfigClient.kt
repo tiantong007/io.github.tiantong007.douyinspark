@@ -6,9 +6,10 @@ import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.app.config.model.ConversationSnapshot
 
 object ConfigClient {
-    fun read(context: Context): SparkConfig? =
-        resolve(context, ConfigContract.METHOD_READ)?.getString(ConfigContract.KEY_JSON)
-            ?.let(ConfigCodec::decode)
+    fun read(context: Context): SparkConfig? = runCatching {
+        ConfigTransfer.request { resolve(context, ConfigContract.METHOD_READ, extras = it) }
+            ?.let(ConfigCodec::decodeOrNull)
+    }.getOrNull()
 
     fun readRelationSnapshots(context: Context): String? =
         resolve(context, ConfigContract.METHOD_READ_RELATION_SNAPSHOTS)
@@ -20,10 +21,21 @@ object ConfigClient {
             ?.takeIf { it.getBoolean(ConfigContract.KEY_OK) }
             ?.getString(ConfigContract.KEY_JSON)
 
-    fun write(context: Context, config: SparkConfig): Boolean =
-        ok(context, ConfigContract.METHOD_WRITE) {
-            putString(ConfigContract.KEY_JSON, ConfigCodec.encode(config))
-        }
+    fun write(context: Context, config: SparkConfig): Boolean = runCatching {
+        ConfigTransfer.send(ConfigCodec.encode(config), Bundle()) {
+            resolve(context, ConfigContract.METHOD_WRITE, extras = it)
+        }?.getBoolean(ConfigContract.KEY_OK) == true
+    }.getOrDefault(false)
+
+    fun takePetAction(context: Context, id: String): String? =
+        resolve(context, ConfigContract.METHOD_TAKE_PET_ACTION, id)?.getString(ConfigContract.KEY_JSON)
+
+    fun relationNames(context: Context): Map<String, String> {
+        val json = resolve(context, ConfigContract.METHOD_RELATION_NAMES)?.getString(ConfigContract.KEY_JSON)
+            ?: return emptyMap()
+        val names = org.json.JSONObject(json)
+        return names.keys().asSequence().associateWith { names.optString(it) }
+    }
 
     fun petUpdate(context: Context, patch: org.json.JSONObject): Boolean =
         ok(context, ConfigContract.METHOD_PET_UPDATE) {
@@ -35,8 +47,8 @@ object ConfigClient {
             putString(ConfigContract.KEY_DAY, day)
         }
 
-    fun markSentBatch(context: Context, conversationIds: List<String>, day: String): Boolean =
-        ok(context, ConfigContract.METHOD_MARK_SENT_BATCH) {
+    fun markSentBatch(context: Context, conversationIds: List<String>, day: String, owner: String): Boolean =
+        ok(context, ConfigContract.METHOD_MARK_SENT_BATCH, owner) {
             putString(ConfigContract.KEY_JSON, org.json.JSONArray(conversationIds).toString())
             putString(ConfigContract.KEY_DAY, day)
         }
@@ -75,10 +87,32 @@ object ConfigClient {
             putBundle(ConfigContract.KEY_NAMES, names)
         }
 
-    fun putSnapshots(context: Context, snapshots: List<ConversationSnapshot>): Boolean =
-        ok(context, ConfigContract.METHOD_PUT_SNAPSHOTS) {
-            putString(ConfigContract.KEY_JSON, ConfigCodec.encodeSnapshots(snapshots).toString())
+    internal fun consumeRetry(context: Context, owner: String): Boolean =
+        ok(context, ConfigContract.METHOD_CONSUME_RETRY, owner) {}
+
+    fun activateRoster(context: Context, owner: String): Boolean? =
+        resolve(context, ConfigContract.METHOD_ACTIVATE_ROSTER, owner)
+            ?.takeIf { it.getBoolean(ConfigContract.KEY_OK) }?.getBoolean("changed")
+
+    data class RosterResult(val complete: Boolean, val review: Int, val read: Int)
+
+    fun putSnapshots(
+        context: Context,
+        owner: String,
+        snapshots: List<ConversationSnapshot>,
+        total: Int,
+        stable: Boolean,
+    ): RosterResult? = runCatching {
+        val extras = Bundle().apply {
+            putInt("total", total)
+            putBoolean("stable", stable)
         }
+        ConfigTransfer.send(ConfigCodec.encodeSnapshots(snapshots).toString(), extras) {
+            resolve(context, ConfigContract.METHOD_PUT_SNAPSHOTS, owner, it)
+        }?.takeIf { it.getBoolean(ConfigContract.KEY_OK) }?.let {
+            RosterResult(it.getBoolean("complete"), it.getInt("review"), it.getInt("read", snapshots.size))
+        }
+    }.getOrNull()
 
     fun putRelationSnapshot(context: Context, json: String): Boolean =
         ok(context, ConfigContract.METHOD_PUT_RELATION_SNAPSHOT) {
@@ -103,6 +137,14 @@ object ConfigClient {
 
     fun consumeMediaRequest(context: Context): Boolean =
         count(context, ConfigContract.METHOD_CONSUME_MEDIA_REQUEST) {} > 0
+
+    internal fun wakeState(context: Context): Bundle? = resolve(context, ConfigContract.METHOD_WAKE_PHASE)
+
+    internal fun wakePhase(context: Context, id: Long, phase: com.tiantong.spark.app.alarm.WakePhase, message: String = "") =
+        ok(context, ConfigContract.METHOD_WAKE_PHASE, phase.name) {
+            putLong("id", id)
+            putString("message", message)
+        }
 
     private fun resolve(context: Context, method: String, arg: String? = null, extras: Bundle? = null): Bundle? =
         try {

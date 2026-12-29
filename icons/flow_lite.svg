@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1024" height="1024" viewBox="0 0 72 72">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="5" x2="54" y2="74" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FF9B24"/>
+        <stop offset="0.36" stop-color="#FF5827"/>
+        <stop offset="0.69" stop-color="#FE2C45"/>
+        <stop offset="1" stop-color="#D81052"/>
+    </linearGradient>
+    <radialGradient id="light" cx="38" cy="55" r="36" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#B2052D" stop-opacity="0.24"/>
+        <stop offset="1" stop-color="#B2052D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="base" x1="32" y1="9" x2="40" y2="62" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFFFFF"/>
+        <stop offset="0.5" stop-color="#FFFDF5"/>
+        <stop offset="1" stop-color="#FFF0C5"/>
+    </linearGradient>
+    <linearGradient id="curl" x1="61" y1="21" x2="37" y2="63" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFFDF2"/>
+        <stop offset="0.5" stop-color="#FFE491"/>
+        <stop offset="1" stop-color="#FFB849"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="14" y1="25" x2="34" y2="60" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFFFFF"/>
+        <stop offset="0.5" stop-color="#FFFCEE"/>
+        <stop offset="1" stop-color="#FFE7B4"/>
+    </linearGradient>
+    <linearGradient id="tip" x1="40" y1="6" x2="37" y2="31" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFF7D1" stop-opacity="0.66"/>
+        <stop offset="1" stop-color="#FFF7D1" stop-opacity="0"/>
+    </linearGradient>
+    <path id="flame" fill-rule="evenodd" clip-rule="evenodd"
+          d="M43.75 7.94 C44.55 6.55 43.58 5.53 42.1 5.98 C30.25 9.66 22.5 18.76 22 29.1 C19.21 27.93 17.58 25.8 16.4 22.98 C15.93 21.92 14.64 21.9 14.12 22.99 C6.05 39.89 13.24 60.97 34.42 61.94 C48.82 62.6 60.11 53.44 60.11 39.69 C60.11 25.4 36.61 20.1 43.75 7.94 Z M35.47 25.22 Q36.05 22.72 38.48 22.72 H41.51 Q43.52 22.72 43.69 24.74 C44.03 28.43 46.25 30.72 50.85 32.25 Q52.26 32.73 51.94 34.37 L51.18 38.16 Q50.85 39.75 49.14 39.31 Q43.74 37.96 41.24 34.45 L39.19 44.1 C37.82 50.56 33.72 54.03 27.89 54.03 C22.81 54.03 19.05 50.54 19.05 45.95 C19.05 40.09 24.83 35.52 32.94 36.73 Z"/>
+    <clipPath id="mark">
+        <use xlink:href="#flame" clip-rule="evenodd"/>
+    </clipPath>
+  </defs>
+
+  <!-- 启动器显示中间 72 × 72，前景和背景分别用 -18 -18 108 108 导出。 -->
+  <g id="background">
+    <rect x="-18" y="-18" width="108" height="108" fill="url(#bg)"/>
+    <rect x="-18" y="-18" width="108" height="108" fill="url(#light)"/>
+  </g>
+  <g id="foreground">
+    <use xlink:href="#flame" fill="url(#base)"/>
+    <g clip-path="url(#mark)">
+            <path d="M43.9 5 C29.2 20.6 70.5 33.83 44.6 60.45 Q53.3 71.6 75 63 L76 0 Z" fill="url(#curl)"/>
+            <path d="M13.9 19 C10 44.1 32.2 61.83 54.66 53.57 L49 67 L1 68 V19 Z" fill="url(#edge)"/>
+            <path d="M19 33 Q26.8 17.3 43.5 7.4 L42 0 H18Z" fill="url(#tip)"/>
+    </g>
+    <path fill="#FFF4BB" transform="translate(54.2 16.08) rotate(7) scale(0.595)"
+          d="M0 -10 C1.5 -10 1.4 -5.8 3.6 -3.45 C5.8 -1.2 9 -1.32 9 0 C9 1.32 5.8 1.2 3.6 3.45 C1.4 5.8 1.5 10 0 10 C-1.5 10 -1.4 5.8 -3.6 3.45 C-5.8 1.2 -9 1.32 -9 0 C-9 -1.32 -5.8 -1.2 -3.6 -3.45 C-1.4 -5.8 -1.5 -10 0 -10 Z"/>
+  </g>
+</svg>

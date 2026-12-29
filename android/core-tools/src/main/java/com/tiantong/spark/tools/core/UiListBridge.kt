@@ -1,6 +1,5 @@
 package com.tiantong.spark.tools.core
 
-import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import com.tiantong.spark.core.Json
@@ -22,7 +21,7 @@ object UiListBridge {
     private var lastDiag: String = ""
 
     fun dumpCurrentList(all: Boolean = false, limit: Int = 200): String {
-        val act = currentActivity() ?: return Json.err("当前没有可读取的前台 Activity（请先打开目标页面）")
+        val act = ForegroundActivity.current() ?: return Json.err("当前没有可读取的前台 Activity（请先打开目标页面）")
         val root: View? = act.window?.decorView ?: act.findViewById(android.R.id.content)
         if (root == null) return Json.err("拿不到页面根视图（${act.javaClass.simpleName}）")
 
@@ -221,26 +220,6 @@ object UiListBridge {
                 (Reflect.field(t!!, "b") as? String)?.let { a.put(it) }
             }
             a
-        }.getOrNull()
-
-    private fun currentActivity(): Activity? =
-        runCatching {
-            val atCls = Class.forName("android.app.ActivityThread")
-            val at = atCls.getDeclaredMethod("currentActivityThread").apply { isAccessible = true }.invoke(null) ?: return null
-            val f = atCls.getDeclaredField("mActivities").apply { isAccessible = true }
-            val map = f.get(at) as? Map<*, *> ?: return null
-            var fallback: Activity? = null
-            for (rec in map.values) {
-                if (rec == null) continue
-                val af = rec.javaClass.getDeclaredField("activity").apply { isAccessible = true }
-                val a = af.get(rec) as? Activity ?: continue
-                if (a.isFinishing || a.window == null) continue
-                val pausedF = runCatching { rec.javaClass.getDeclaredField("paused").apply { isAccessible = true } }.getOrNull()
-                val paused = (pausedF?.get(rec) as? Boolean) ?: false
-                if (!paused) return a
-                if (fallback == null) fallback = a
-            }
-            fallback
         }.getOrNull()
 
     private fun findRecyclerView(

@@ -4,6 +4,7 @@ import com.tiantong.spark.core.TimeFmt
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.tiantong.spark.app.ui.v2.comp.badge
 import com.tiantong.spark.app.ui.v2.comp.chips
 import com.tiantong.spark.app.ui.v2.comp.shape
 import com.tiantong.spark.app.alarm.DailyAlarm
@@ -18,51 +19,51 @@ import com.tiantong.spark.app.ui.v2.comp.text
 import com.tiantong.spark.app.ui.v2.theme.Tokens
 import com.tiantong.spark.app.ui.v2.comp.mono
 import com.tiantong.spark.app.ui.v2.comp.dpF
+import com.tiantong.spark.app.ui.v2.comp.tip
 
 internal fun SettingsScreen.wakeSummary(): String {
-        val entries = WakeLog.entries(shell.state.config)
-        if (entries.isEmpty()) return "还没有记录"
-        val ok = entries.count {
-            it.method == DailyAlarm.LaunchMethod.MONKEY || it.method == DailyAlarm.LaunchMethod.PRELOAD
-        }
-        val fail = entries.count { it.method == DailyAlarm.LaunchMethod.FAILED }
-        return "共 ${entries.size} 次 · 成功 $ok / 失败 $fail"
-    }
+    val last = WakeLog.entries(shell.state.config).lastOrNull { it.trigger != "手动测试" }
+        ?: return "测试连接或查看记录"
+    val outcome = last.outcome.ifBlank { if (last.method == DailyAlarm.LaunchMethod.FAILED) "启动失败" else "结果未确认" }
+    return TimeFmt.fmt("MM-dd HH:mm", java.util.Date(last.at)) + " · " + outcome
+}
 
 internal fun SettingsScreen.showWakeLog() {
-        val entries = WakeLog.entries(shell.state.config).asReversed()
-        val body = if (entries.isEmpty()) {
-            "还没有唤醒记录。"
-        } else {
-            entries.joinToString("\n\n") { e ->
-                val head = TimeFmt.fmt("MM-dd HH:mm:ss", java.util.Date(e.at)) + "  " + when (e.method) {
-                    DailyAlarm.LaunchMethod.MONKEY -> "MONKEY"
-                    DailyAlarm.LaunchMethod.PRELOAD -> "PRELOAD"
-                    DailyAlarm.LaunchMethod.FAILED -> "FAILED"
-                } + if (e.trigger.isNotBlank()) " · ${e.trigger}" else ""
-                val path = if (e.path.isNotBlank()) "\n  路径：${e.path}" else ""
-                val out = if (e.outcome.isNotBlank()) "\n  结果：${e.outcome}" else ""
-                val bad = if (e.detail.isNotBlank()) "\n  备注：${e.detail}" else ""
-                head + path + out + bad
+    val entries = WakeLog.entries(shell.state.config).asReversed()
+    val sheet = com.tiantong.spark.app.ui.v2.comp.Sheet.open(shell.activity, "唤醒诊断") { body ->
+        body.addView(ctx.text(wakeSummary(), Tokens.T_SUB, Tokens.INK))
+        body.addView(ctx.text("测试只检查连接和消息服务，不发送消息，也不重启抖音。可选择延时测试后锁屏，再回到这里查看记录。", 12f, Tokens.INK_DIM),
+            ctx.lp(MATCH, WRAP, top = 6))
+        body.addView(ctx.mono(com.tiantong.spark.app.alarm.WakeSchedule.diagnostic(ctx), 12f, Tokens.INK_DIM),
+            ctx.lp(MATCH, WRAP, top = 12))
+        body.addView(ctx.text("历史记录", 14f, Tokens.INK, true), ctx.lp(MATCH, WRAP, top = 16))
+        val lines = entries.joinToString("\n\n") { e ->
+            val method = when (e.method) {
+                DailyAlarm.LaunchMethod.ONLINE -> "复用进程"
+                DailyAlarm.LaunchMethod.LAUNCHER -> "桌面入口"
+                DailyAlarm.LaunchMethod.MONKEY -> "旧版冷启动"
+                DailyAlarm.LaunchMethod.PRELOAD -> "静默预载"
+                DailyAlarm.LaunchMethod.FAILED -> "未就绪"
             }
+            listOf(TimeFmt.fmt("MM-dd HH:mm:ss", java.util.Date(e.at)) + " · " + e.trigger + " · " + method,
+                e.path, e.outcome, e.detail, e.note.takeIf { it.startsWith("hostNote=") }.orEmpty())
+                .filter { it.isNotBlank() }.joinToString("\n")
         }
-        com.tiantong.spark.app.ui.v2.comp.Sheet.open(shell.activity, "唤醒日志") { b ->
-            b.addView(ctx.text(wakeSummary(), Tokens.T_SUB, Tokens.INK_DIM))
-            b.addView(
-                ctx.mono(body, 12f, Tokens.INK).apply { setLineSpacing(ctx.dpF(4f), 1f) },
-                ctx.lp(MATCH, WRAP, top = 8),
-            )
-            b.addView(
-                ctx.text(
-                    "说明：每行依次是 时间 / 启动方式 / 触发来源 / 实际路径 / 收尾结果。" +
-                        "PRELOAD=只起进程不拉界面，MONKEY=root 拉起界面。" +
-                        "重装本应用后 KernelSU/Magisk 的授权会被撤销，需要重新授予。",
-                    11f, Tokens.INK_FAINT,
-                ),
-                ctx.lp(MATCH, WRAP, top = 10),
-            )
+        body.addView(ctx.mono(lines.ifBlank { "暂无记录" }, 12f, Tokens.INK),
+            ctx.lp(MATCH, WRAP, top = 8))
+    }
+    sheet.footerButton("关闭", false) { it.dismiss() }
+    sheet.footerButton("15 秒后测试", false) {
+        it.dismiss()
+        when {
+            DailyAlarm.yieldsToFull(ctx) -> ctx.tip("双版同装，请在 Full 版使用唤醒")
+            !exactAlarmOk() -> ctx.tip("延时测试需要精确闹钟权限，请先检查唤醒权限")
+            DailyAlarm.scheduleTest(ctx) -> ctx.tip("15 秒后测试，现在可以锁屏", true)
+            else -> ctx.tip("测试闹钟登记失败，请检查唤醒权限")
         }
     }
+    sheet.footerButton("测试唤醒") { it.dismiss(); testWake() }
+}
 
 internal data class LogEntry(
     val kind: String,
@@ -112,7 +113,7 @@ internal fun SettingsScreen.showHostLog() {
                 }
                 if (rows.isEmpty()) {
                     body.addView(
-                        ctx.text(if (entries.isEmpty()) "没有内容。" else "这一类暂时没有记录。", Tokens.T_SUB, Tokens.INK_FAINT).apply { setPadding(0, ctx.dp(18), 0, 0) },
+                        ctx.text(if (entries.isEmpty()) "没有内容。" else "这一类暂时没有记录。", Tokens.T_SUB, Tokens.INK_DIM).apply { setPadding(0, ctx.dp(18), 0, 0) },
                         ctx.lp(MATCH, WRAP),
                     )
                 } else {
@@ -129,7 +130,7 @@ internal fun SettingsScreen.showHostLog() {
     }
 
 internal fun SettingsScreen.logRowView(e: LogEntry): View {
-        val time = ctx.text(e.time, Tokens.T_TINY, Tokens.INK_FAINT)
+        val time = ctx.text(e.time, Tokens.T_TINY, Tokens.INK_DIM)
         return when (e.kind) {
             "state" -> ctx.row().apply {
                 setPadding(0, ctx.dp(7), 0, ctx.dp(7))
@@ -180,15 +181,12 @@ internal fun SettingsScreen.logRowView(e: LogEntry): View {
     }
 
 internal fun SettingsScreen.pill(label: String, fg: Int, bg: Int): TextView =
-        ctx.text(label, 10f, fg, bold = true).apply {
-            setPadding(ctx.dp(6), ctx.dp(2), ctx.dp(6), ctx.dp(2))
-            background = ctx.shape(bg, Tokens.R_PILL)
-        }
+        ctx.badge(label, fg, bg)
 
 internal fun SettingsScreen.flameStyle(state: Int): Triple<String, Int, Int> = when (state) {
-        1 -> Triple("在燃", Tokens.OK, Tokens.OK_SOFT)
-        2 -> Triple("待对方回", Tokens.WARN, Tokens.WARN_SOFT)
-        3 -> Triple("可重燃", Tokens.INFO, Tokens.INFO_SOFT)
+        1 -> Triple("已燃", Tokens.OK, Tokens.OK_SOFT)
+        2 -> Triple("待互动", Tokens.WARN, Tokens.WARN_SOFT)
+        3 -> Triple("待重燃", Tokens.INFO, Tokens.INFO_SOFT)
         else -> Triple("无火花", Tokens.MUTED, Tokens.MUTED_SOFT)
     }
 

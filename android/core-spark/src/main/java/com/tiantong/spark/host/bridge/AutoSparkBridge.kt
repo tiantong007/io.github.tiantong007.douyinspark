@@ -1,5 +1,6 @@
 package com.tiantong.spark.host.bridge
 
+import com.tiantong.spark.app.config.SparkConfig
 import android.content.Context
 import com.tiantong.spark.core.ModLog
 import com.tiantong.spark.app.config.BuiltinTemplates
@@ -17,19 +18,16 @@ private val visibleActivities = java.util.concurrent.atomic.AtomicInteger(0)
 
 private val watcherInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
 
-private val autoRunning = java.util.concurrent.atomic.AtomicBoolean(false)
-
-private var lastHostTouchMs = 0L
+private val lastHostTouchMs = java.util.concurrent.atomic.AtomicLong(0L)
 
 @Volatile
-
 internal var lastAutoRunMs = 0L
 
-private fun touchHostIfStale(context: Context) {
+internal fun touchHostIfStale(context: Context) {
     val now = System.currentTimeMillis()
-    if (now - lastHostTouchMs < HOST_TOUCH_INTERVAL_MS) return
-    lastHostTouchMs = now
-    ConfigClient.touchHost(context, now)
+    val last = lastHostTouchMs.get()
+    if (now - last in 0L until HOST_TOUCH_INTERVAL_MS || !lastHostTouchMs.compareAndSet(last, now)) return
+    if (!ConfigClient.touchHost(context, now)) lastHostTouchMs.compareAndSet(now, 0L)
 }
 
 private var watcherContext: Context? = null
@@ -42,13 +40,13 @@ internal fun lastRunDay(context: Context): String =
 internal fun markRunDay(
     context: Context,
     day: String,
-) {
-    runCatching { lastRunFile(context).writeText(day) }
-    runCatching { ConfigClient.markRunDay(context, day) }
+): Boolean {
+    val saved = ConfigClient.markRunDay(context, day)
+    if (saved) runCatching { lastRunFile(context).writeText(day) }
+    return saved
 }
 
-internal fun shouldCheckNow(context: Context): Boolean {
-    val config = ConfigClient.read(context) ?: return true
+internal fun shouldCheckNow(config: SparkConfig): Boolean {
     if (!config.checkAtAlarmOnly) return true
     if (config.alarmHour !in 0..23) return true
     val target =
@@ -79,8 +77,11 @@ fun startDayWatcher(application: android.app.Application) {
 
                 Thread {
                     touchHostIfStale(context)
-                    if (enteredForeground) scanOnForeground(context) else pushSnapshotIfStale(context)
-                    autoRunIfDayChanged(context)
+                    when {
+                        enteredForeground -> runOnActivityWorker(context, AutoTrigger.FOREGROUND)
+                        lastRunDay(context) != dayKey() -> runOnActivityWorker(context, AutoTrigger.DAY)
+                        else -> pushSnapshotIfStale(context)
+                    }
                 }.start()
                 rescheduleWatcher()
             }
@@ -102,7 +103,8 @@ fun startDayWatcher(application: android.app.Application) {
     )
 }
 
-private var lastSnapshotFailMs = 0L
+@Volatile
+internal var lastSnapshotFailMs = 0L
 
 private fun rescheduleWatcher() {
     val context = watcherContext ?: return
@@ -110,7 +112,7 @@ private fun rescheduleWatcher() {
     if (visibleActivities.get() <= 0) return
     watcherHandler.postDelayed(
         {
-            Thread { autoRunIfDayChanged(context) }.start()
+            requestAutoRound(context, AutoTrigger.DAY)
             rescheduleWatcher()
         },
         watcherDelayMs(),
@@ -134,32 +136,13 @@ private fun watcherDelayMs(): Long {
     }
 }
 
-private fun autoRunIfDayChanged(context: Context) {
-    val today = dayKey(Date())
-    if (lastRunDay(context) == today) return
-    if (!autoRunning.compareAndSet(false, true)) return
-    try {
-
-        if (!pushSnapshotToModule(context)) lastSnapshotFailMs = System.currentTimeMillis()
-        val summary = runRenew(context, respectEnabled = true)
-        if (summary.optBoolean("ok")) {
-            markRunDay(context, today)
-            lastAutoRunMs = System.currentTimeMillis()
-            val sent = summary.optJSONArray("sent")?.length() ?: 0
-            HostTrace.add(context, "跨天补跑完成：已发 $sent 个")
-        }
-
-        pushSnapshotToModule(context, attempts = 2, syncMedia = true)
-    } catch (error: Throwable) {
-        ModLog.e("跨天补跑失败", error)
-    } finally {
-        autoRunning.set(false)
-    }
-}
-
 internal fun error(message: String): JSONObject = JSONObject().put("ok", false).put("error", message)
 
 data class RefreshOutcome(
     val ok: Boolean,
     val detail: String,
-)
+    val partial: Boolean = false,
+    val review: Int = 0,
+) {
+    internal var fetched: Fetched? = null
+}

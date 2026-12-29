@@ -99,7 +99,6 @@ if (-not $key)   { $key = $store }
 
 if (-not (Test-Path $ks)) { throw "找不到 keystore: $ks（用 SPARK_KS_FILE 指定）" }
 
-# 使用手册 = README 清洗版（不入库）；构建前同步 App 内 manual.md 与两个原型的 manualMd，避免漂移
 $syncManual = Join-Path $root "tools\sync_manual.py"
 if (Test-Path $syncManual) {
     & python $syncManual

@@ -97,18 +97,13 @@ fun Context.mono(
         includeFontPadding = true
     }
 
-fun Context.icon(
-    glyph: String,
-    size: Float = 18f,
-    color: Int = Tokens.INK,
-): TextView =
-    TextView(this).apply {
-        text = glyph
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        setTextColor(color)
-        typeface = Tokens.iconFont(this@icon)
-        includeFontPadding = false
-        gravity = Gravity.CENTER
+fun Context.icon(glyph: Int, size: Float = 18f, color: Int = Tokens.INK) =
+    lineIcon(glyph, color).apply {
+        val side = dpF(size).toInt()
+        layoutParams = LinearLayout.LayoutParams(side, side)
+        adjustViewBounds = true
+        maxWidth = side
+        maxHeight = side
     }
 
 fun View.rounded(

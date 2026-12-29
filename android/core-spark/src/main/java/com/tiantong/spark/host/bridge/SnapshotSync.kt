@@ -12,6 +12,7 @@ import com.tiantong.spark.host.im.AvatarCache
 import com.tiantong.spark.host.im.EmojiImageCache
 import com.tiantong.spark.app.provider.ConfigContract
 import com.tiantong.spark.host.im.ImBridge
+import com.tiantong.spark.host.account.AccountBridge
 import com.tiantong.spark.host.im.HostEmojiCatalog
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,10 +22,80 @@ private val refreshReceiverInstalled = AtomicBoolean(false)
 
 private var refreshReceiver: BroadcastReceiver? = null
 
-fun refreshSnapshot(context: Context, light: Boolean = false, syncMedia: Boolean = false): RefreshOutcome {
-    val fetched = loadConversationsStable(light = light, budgetMs = CONV_STABLE_REFRESH_BUDGET_MS)
+private val rosterFlight = RosterFlight<RefreshOutcome>()
+private val sampling = Any()
+private val retryScheduled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+private val mediaRequested = java.util.concurrent.atomic.AtomicReference<String?>(null)
+private val mediaWorker = java.util.concurrent.ThreadPoolExecutor(
+    1, 1, 30L, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.ArrayBlockingQueue<Runnable>(1),
+    java.util.concurrent.ThreadFactory { task -> Thread(task, "spark-roster-media").apply { isDaemon = true } },
+    java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy(),
+).apply { allowCoreThreadTimeOut(true) }
+
+private fun notifyRoster(context: Context, progress: String? = null, failed: Boolean = false) {
+    runCatching {
+        val intent = Intent(ConfigContract.ACTION_SNAPSHOT_UPDATED).setPackage(ModuleIdentity.packageName)
+        if (progress != null) intent.putExtra(ConfigContract.EXTRA_SYNC_STATUS, progress)
+        if (failed) intent.putExtra(ConfigContract.EXTRA_SYNC_FAILED, true)
+        context.sendBroadcast(intent)
+    }.onFailure { ModLog.w("通知模块更新名单失败", it) }
+}
+
+internal fun probeRoster(): RefreshOutcome = synchronized(sampling) {
+    val owner = currentRosterOwner() ?: return@synchronized RefreshOutcome(false, "未登录")
+    val read = fetchConversations(owner, light = true)
+    val ready = (read.conversations?.length() ?: 0) > 0
+    RefreshOutcome(ready, if (ready) "IM 已就绪" else read.error.ifBlank { "会话尚未加载" })
+}
+
+fun refreshSnapshot(context: Context, syncMedia: Boolean = false): RefreshOutcome =
+    syncRoster(context, syncMedia, retry = true)
+
+private fun syncRoster(context: Context, syncMedia: Boolean, retry: Boolean): RefreshOutcome {
+    val owner = currentRosterOwner()
+    if (owner == null) {
+        notifyRoster(context, "未登录，保留上次名单", failed = true)
+        return RefreshOutcome(false, "未登录")
+    }
+    if (syncMedia) mediaRequested.set(owner)
+    return runCatching {
+        rosterFlight.join(owner) {
+            val outcome = runCatching {
+                check(currentRosterOwner() == owner)
+                notifyRoster(context, "正在同步会话…")
+                val result = collectRoster(context, owner)
+                if (retry && result.review > 0 && retryScheduled.add(owner)) {
+                    Thread({
+                        try {
+                            Thread.sleep(15_000L)
+                            val latest = ConfigClient.read(context)
+                            if (latest?.roster?.owner == owner && latest.reviewIds.isNotEmpty() &&
+                                currentRosterOwner() == owner) syncRoster(context, false, retry = false)
+                        } finally {
+                            retryScheduled.remove(owner)
+                        }
+                    }, "spark-roster-recheck").apply { isDaemon = true }.start()
+                }
+                result
+            }.getOrElse {
+                ModLog.w("名单同步未完成", it)
+                RefreshOutcome(false, "同步未完成，已保留本地名单")
+            }
+            if (!outcome.ok) notifyRoster(context, outcome.detail, failed = true)
+            outcome
+        }
+    }.getOrElse { RefreshOutcome(false, "等待同步失败") }
+}
+
+private fun collectRoster(context: Context, owner: String): RefreshOutcome {
+    val changed = ConfigClient.activateRoster(context, owner)
+        ?: return RefreshOutcome(false, "账号名单切换失败，请重试")
+    if (changed) notifyRoster(context)
+    val fetched = loadConversationsStable(CONV_STABLE_REFRESH_BUDGET_MS, owner) { count ->
+        notifyRoster(context, "正在同步，已读取 $count 个会话")
+    }
     val conversations = fetched.conversations ?: return RefreshOutcome(false, fetched.error)
-    if (conversations.length() == 0) return RefreshOutcome(false, "IM 会话列表为空（还没加载完）")
+    if (conversations.length() == 0) return RefreshOutcome(false, "会话尚未加载，保留上次名单")
     val now = System.currentTimeMillis()
     val snapshots = mutableListOf<ConversationSnapshot>()
     for (index in 0 until conversations.length()) {
@@ -45,6 +116,9 @@ fun refreshSnapshot(context: Context, light: Boolean = false, syncMedia: Boolean
                 flameText = spark?.optString("flameText") ?: "",
                 expireText = spark?.optString("expireText") ?: "",
                 hasSpark = spark?.optBoolean("hasSpark") == true,
+                sparkKnown = conversation.optBoolean("sparkKnown") && spark != null &&
+                    fetched.verified(conversation.optString("conversationId")),
+                noSparkSince = if (spark?.optBoolean("absent") == true) now else 0L,
                 needsRenewal = spark?.optBoolean("needsRenewal") == true,
                 petElf = spark?.optBoolean("petElf") == true,
                 isGroup = conversation.optBoolean("isGroup"),
@@ -52,13 +126,19 @@ fun refreshSnapshot(context: Context, light: Boolean = false, syncMedia: Boolean
             )
     }
     val enriched = withCloseness(context, snapshots)
-    traceConversations(context, fetched)
-    val written = ConfigClient.putSnapshots(context, enriched)
-    if (!written) return RefreshOutcome(false, "快照写入配置失败（跨进程通道不可用）")
+    if (owner != currentRosterOwner()) return RefreshOutcome(false, "账号已变化，请刷新")
+    val result = ConfigClient.putSnapshots(context, owner, enriched, fetched.total, fetched.stable)
+        ?: return RefreshOutcome(false, "快照写入失败，保留上次名单")
+    notifyRoster(context)
+    val focus = if (result.review == 0) "火花已同步" else "重点待复核 ${result.review}"
+    val scope = if (result.complete) "列表采样稳定" else "部分同步，已保留旧会话"
+    val detail = "$focus · IM 原始 ${fetched.total}，读取 ${result.read}，$scope"
+    HostTrace.add(context, detail)
 
-    if (syncMedia) {
+    val requested = mediaRequested.get()
+    if (requested == owner && mediaRequested.compareAndSet(requested, null)) mediaWorker.execute {
+        if (owner != currentRosterOwner()) return@execute
         runCatching {
-
             AvatarCache.sync(
                 context,
                 snapshots
@@ -72,8 +152,10 @@ fun refreshSnapshot(context: Context, light: Boolean = false, syncMedia: Boolean
         }.onFailure { ModLog.w("表情图同步失败", it) }
     }
 
-    ConfigClient.prune(context, now)
-    return RefreshOutcome(true, "${snapshots.size} 个会话")
+    lastSnapshotPushMs = System.currentTimeMillis()
+    return RefreshOutcome(true, detail, partial = !result.complete, review = result.review).also {
+        it.fetched = fetched
+    }
 }
 
 fun installRefreshReceiver(context: Context) {
@@ -85,7 +167,7 @@ fun installRefreshReceiver(context: Context) {
                 intent: Intent?,
             ) {
                 val action = intent?.action
-                ConfigClient.touchHost(context, System.currentTimeMillis())
+                touchHostIfStale(context)
                 when (action) {
                     ConfigContract.ACTION_PING_HOST -> {
 
@@ -99,13 +181,15 @@ fun installRefreshReceiver(context: Context) {
                         if (targets.isNullOrEmpty()) {
                             HostTrace.add(context, "手动发送被拒：未指定目标（避免误触发全量）")
                         } else {
-                            Thread({ sendNowAndNotify(context, targets) }, "spark-send").apply { isDaemon = true }.start()
+                            val expectedOwner = intent.getStringExtra(ConfigContract.EXTRA_ROSTER_OWNER)
+                            Thread({ sendNowAndNotify(context, targets, expectedOwner = expectedOwner) }, "spark-send").apply { isDaemon = true }.start()
                         }
                     }
 
                     ConfigContract.ACTION_AUTO_RUN -> {
 
-                        Thread({ runAutoRound(context) }, "spark-auto-run").apply { isDaemon = true }.start()
+                        val wakeId = intent.getLongExtra(ConfigContract.EXTRA_AUTO_START, 0L)
+                        if (wakeId > 0L) requestAutoRound(context, AutoTrigger.ALARM, wakeId)
                     }
 
                     else -> Thread({ refreshAndNotify(context) }, "spark-refresh").apply { isDaemon = true }.start()
@@ -133,65 +217,15 @@ fun installRefreshReceiver(context: Context) {
 fun refreshAndNotify(context: Context) {
     wakeModule(context)
     val outcome = refreshSnapshot(context, syncMedia = true)
-    HostTrace.add(context, if (outcome.ok) "手动刷新成功：${outcome.detail}" else "手动刷新失败：${outcome.detail}")
-    if (!outcome.ok) return
-    runCatching { context.sendBroadcast(Intent(ConfigContract.ACTION_SNAPSHOT_UPDATED)) }
-        .onFailure { ModLog.e("快照更新广播发送失败", it) }
+    if (!outcome.ok) HostTrace.add(context, "刷新失败：${outcome.detail}")
 }
 
 fun runAutoRound(context: Context) {
-    if (renewRunning.get()) return
-    Thread(
-        {
-            wakeModule(context)
-            HostTrace.add(context, "收到 AUTO_RUN：开始探测 IM")
-            var attempt = 0
-            var outcome = refreshSnapshot(context, light = true)
-            while (!outcome.ok && attempt < MAX_ATTEMPTS) {
-                attempt++
-                if (attempt % 4 == 0) HostTrace.add(context, "AUTO_RUN 第 $attempt 次探测未就绪：${outcome.detail}")
-                Thread.sleep(RETRY_DELAY_MS)
-                outcome = refreshSnapshot(context, light = true)
-            }
-            if (!outcome.ok) {
-                HostTrace.add(context, "AUTO_RUN 探测 $MAX_ATTEMPTS 次仍未就绪，本次跳过")
-                return@Thread
-            }
-            refreshSnapshot(context)
-            val summary = runRenew(context, respectEnabled = true)
-            if (summary.optBoolean("ok")) {
-                markRunDay(context, dayKey())
-                lastAutoRunMs = System.currentTimeMillis()
-                val sent = summary.optJSONArray("sent")?.length() ?: 0
-                HostTrace.add(context, "AUTO_RUN 完成：已发 $sent 个")
-            } else {
-                HostTrace.add(context, "AUTO_RUN 未执行：${summary.optString("error").ifBlank { "未知原因" }}")
-            }
-            pushSnapshotToModule(context, attempts = 2, syncMedia = true)
-        },
-        "spark-auto-run",
-    ).apply { isDaemon = true }.start()
+    requestAutoRound(context, AutoTrigger.ALARM)
 }
 
 @Volatile
 private var lastSnapshotPushMs = 0L
-
-@Volatile
-private var lastForegroundScanMs = 0L
-
-internal fun scanOnForeground(context: Context) {
-    val now = System.currentTimeMillis()
-
-    if (!shouldCheckNow(context)) return
-    if (now - lastForegroundScanMs < FOREGROUND_SCAN_INTERVAL_MS) return
-    if (now - lastAutoRunMs < FOREGROUND_SCAN_AFTER_AUTO_MS) return
-    lastForegroundScanMs = now
-    if (renewRunning.get()) return
-    val outcome = refreshSnapshot(context)
-    if (!outcome.ok) return
-    val summary = runRenew(context, respectEnabled = true)
-    if (summary.optBoolean("ok")) lastAutoRunMs = System.currentTimeMillis()
-}
 
 internal fun pushSnapshotIfStale(context: Context) {
     val now = System.currentTimeMillis()
@@ -204,103 +238,133 @@ internal fun pushSnapshotToModule(
     context: Context,
     attempts: Int = 6,
     syncMedia: Boolean = false,
-): Boolean {
+): RefreshOutcome {
     wakeModule(context)
     var attempt = 0
     while (true) {
         val outcome = refreshSnapshot(context, syncMedia = syncMedia)
         if (outcome.ok) {
             HostTrace.add(context, "快照已同步到 App：${outcome.detail}")
-            return true
+            return outcome
         }
         attempt++
         if (attempt >= attempts) {
             HostTrace.add(context, "快照同步失败：${outcome.detail}")
-            return false
+            return outcome
         }
         runCatching { Thread.sleep(RETRY_DELAY_MS) }
     }
 }
 
-internal fun loadConversations(): JSONArray? = fetchConversations().conversations
+internal fun currentRosterOwner(): String? =
+    AccountBridge.getCurrentUserId()?.takeIf { it.isNotBlank() && it != "0" }
 
-internal fun loadConversationsStable(
-    light: Boolean = false,
-    budgetMs: Long = CONV_STABLE_BUDGET_MS,
-): Fetched {
-    var prevIds: Set<String>? = null
-    var prevSpark = -1
-    val deadline = System.currentTimeMillis() + budgetMs
-    while (true) {
-        val convs = fetchConversations(light = true).conversations
-        if (convs != null && convs.length() > 0) {
-            val ids = HashSet<String>()
-            var spark = 0
-            for (i in 0 until convs.length()) {
-                val c = convs.optJSONObject(i) ?: continue
-                val id = c.optString("conversationId")
-                if (id.isNotEmpty()) ids.add(id)
-                if (c.has("spark")) spark++
-            }
-            val stable = ids == prevIds && spark == prevSpark
-            prevIds = ids
-            prevSpark = spark
-            if (stable) break
-        }
-        if (System.currentTimeMillis() >= deadline) break
-        Thread.sleep(CONV_STABLE_SAMPLE_MS)
-    }
-    return fetchConversations(light = light)
-}
-
-internal fun traceConversations(
-    context: Context,
-    fetched: Fetched,
-) {
-    val conversations = fetched.conversations ?: return
-    var sparkPresent = 0
-    for (index in 0 until conversations.length()) {
-        if (conversations.optJSONObject(index)?.has("spark") == true) sparkPresent++
-    }
-    HostTrace.add(
-        context,
-        "IM 会话 ${fetched.total} 条，进入快照的 ${conversations.length()} 条，其中带火花数据 $sparkPresent 条",
-    )
-    for (index in 0 until conversations.length()) {
-        val conversation = conversations.optJSONObject(index) ?: continue
-        val name = conversation.optString("remarkName").ifBlank { conversation.optString("name") }
-        val spark = conversation.optJSONObject("spark")
-        val summary =
-            if (spark == null) {
-                "无火花数据"
-            } else {
-                "hasSpark=${spark.optBoolean("hasSpark")} state=${spark.optInt("state", -1)} " +
-                    "days=${spark.optInt("days")} text=${spark.optString("stateText")} " +
-                    "level=${spark.optString("level")} start=${spark.optLong("start")} end=${spark.optLong("end")} " +
-                    "petElf=${spark.optBoolean("petElf")} relation=${spark.optString("relationType")} " +
-                    "effect=${spark.optString("effectKind")}"
-            }
-        HostTrace.add(context, "$name · $summary")
-        spark?.optString("raw")?.takeIf { it.isNotBlank() }?.let { raw ->
-            HostTrace.add(context, "raw[$name]=${raw.take(700)}")
-        }
-    }
-}
-
-internal class Fetched(
+internal data class Fetched(
     val conversations: JSONArray?,
     val error: String,
     val total: Int = 0,
-)
+    val owner: String = "",
+    val stable: Boolean = false,
+    val stableIds: Set<String> = emptySet(),
+    val sampledAt: Long = -1L,
+    val sampledDay: String = "",
+) {
+    fun reusable(expected: String, today: String, now: Long): Boolean =
+        (stable || stableIds.isNotEmpty()) && owner == expected && sampledDay == today && sampledAt >= 0L &&
+            now - sampledAt in 0L..CONV_STABLE_SAMPLE_MS
 
-internal fun fetchConversations(light: Boolean = false): Fetched =
-    runCatching {
-        val json =
-            JSONObject(
-                ImBridge.getConversationsJson(DEFAULT_LIMIT, withSpark = true, resolveUsers = !light),
+    fun verified(id: String) = stable || id in stableIds
+
+    fun sample(requireAll: Boolean = true): Map<String, String>? {
+        val rows = conversations ?: return null
+        if (rows.length() == 0 || (requireAll && rows.length() != total)) return null
+        val result = HashMap<String, String>(rows.length())
+        val duplicates = hashSetOf<String>()
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: if (requireAll) return null else continue
+            val id = row.optString("conversationId")
+            if (id.isBlank() || result.containsKey(id)) {
+                if (requireAll) return null
+                duplicates += id
+                continue
+            }
+            val spark = row.optJSONObject("spark")
+            result[id] = when {
+                spark == null -> "unknown"
+                spark.optBoolean("absent") -> "absent"
+                else -> spark.optInt("state", -1).toString()
+            }
+        }
+        result.keys.removeAll(duplicates)
+        return result
+    }
+}
+
+internal class StableRows {
+    private val recent = ArrayDeque<Map<String, String>>()
+
+    fun observe(read: Fetched) {
+        if (recent.size == 3) recent.removeFirst()
+        recent.addLast(read.sample(requireAll = false).orEmpty())
+    }
+
+    fun verified(full: Fetched): Set<String> {
+        if (recent.size < 3) return emptySet()
+        return full.sample(requireAll = false).orEmpty().filter { (id, state) ->
+            state != "unknown" && recent.all { it[id] == state }
+        }.keys
+    }
+}
+
+internal fun loadConversationsStable(
+    budgetMs: Long = CONV_STABLE_BUDGET_MS,
+    owner: String = currentRosterOwner().orEmpty(),
+    progress: (Int) -> Unit = {},
+): Fetched = synchronized(sampling) {
+    collectStable(budgetMs, owner, progress)
+}
+
+private fun collectStable(budgetMs: Long, owner: String, progress: (Int) -> Unit): Fetched {
+    if (owner.isEmpty()) return Fetched(null, "未登录")
+    val deadline = android.os.SystemClock.elapsedRealtime() + budgetMs
+    var previous: Map<String, String>? = null
+    val stableRows = StableRows()
+    var repeats = 0
+    var reported = -1
+    while (true) {
+        val read = fetchConversations(owner, light = true)
+        val count = read.conversations?.length() ?: 0
+        if (count != reported) {
+            reported = count
+            progress(count)
+        }
+        if (currentRosterOwner() != owner) return Fetched(null, "账号已变化")
+        stableRows.observe(read)
+        val sample = read.sample()
+        repeats = if (sample == null) 0 else if (sample == previous) repeats + 1 else 1
+        previous = sample
+        val remaining = deadline - android.os.SystemClock.elapsedRealtime()
+        if (repeats >= 3 || remaining <= 0L) {
+            val sampledAt = android.os.SystemClock.elapsedRealtime()
+            val sampledDay = dayKey()
+            val full = fetchConversations(owner, light = false)
+            val stable = repeats >= 3 && sample != null && full.sample() == sample
+            return full.copy(
+                stable = stable,
+                stableIds = if (stable) emptySet() else stableRows.verified(full),
+                sampledAt = sampledAt,
+                sampledDay = sampledDay,
             )
+        }
+        Thread.sleep(minOf(remaining, CONV_STABLE_SAMPLE_MS))
+    }
+}
+
+internal fun fetchConversations(owner: String, light: Boolean): Fetched =
+    runCatching {
+        val json = ImBridge.readConversations(owner, withSpark = true, sampleOnly = light)
         if (json.optBoolean("ok")) {
-            Fetched(json.optJSONArray("conversations"), "", json.optInt("total"))
+            Fetched(json.getJSONArray("conversations"), "", json.getInt("total"), owner)
         } else {
             Fetched(null, json.optString("error").ifBlank { "会话列表读取失败" })
         }

@@ -149,7 +149,7 @@ object ToolsEntry {
         runCatching {
             val cfg = ConfigClient.read(context)
             if (cfg?.relationCollectRequested == true || cfg?.relationSnapshotEnabled == true) {
-                collectRelationSnapshot(context)
+                collectRelationSnapshot(context, cfg)
             }
             if (cfg?.mediaCaptureRequested == true) {
                 captureMedia(context, cfg)
@@ -245,13 +245,13 @@ object ToolsEntry {
         return com.tiantong.spark.host.aweme.CurrentAwemeBridge.currentAwemeJson()
     }
 
-    private fun collectRelationSnapshot(context: Context) {
+    private fun collectRelationSnapshot(context: Context, initial: SparkConfig?) {
         if (HostRuntime.processName != context.packageName) return
         if (!collecting.compareAndSet(false, true)) return
         Thread {
             try {
-                repeat(8) {
-                    val cfg = runCatching { ConfigClient.read(context) }.getOrNull()
+                repeat(8) { attempt ->
+                    val cfg = if (attempt == 0) initial else ConfigClient.read(context)
                     val force = cfg?.relationCollectRequested == true
                     if (!force && cfg?.relationSnapshotEnabled != true) return@Thread
                     val out =

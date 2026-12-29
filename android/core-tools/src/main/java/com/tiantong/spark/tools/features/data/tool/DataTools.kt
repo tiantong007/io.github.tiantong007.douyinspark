@@ -1,5 +1,6 @@
 package com.tiantong.spark.tools.features.data.tool
 
+import com.tiantong.spark.app.config.model.summaryJson
 import com.tiantong.spark.app.config.ConfigClient
 import com.tiantong.spark.app.relation.ProviderRelationBackend
 import com.tiantong.spark.app.relation.RelationCollector
@@ -57,14 +58,8 @@ internal fun Server.registerDataTools() {
                 if (!hit) continue
                 matched++
                 val row =
-                    JSONObject()
-                        .put("conversationId", snapshot.conversationId)
-                        .put("name", snapshot.displayName)
-                        .put("days", snapshot.days)
-                        .put("hasSpark", snapshot.hasSpark)
-                        .put("needsRenewal", snapshot.needsRenewal)
+                    snapshot.summaryJson(snapshot.displayName)
                         .put("petElf", snapshot.petElf)
-                        .put("isGroup", snapshot.isGroup)
                         .put("peerUid", snapshot.peerUid)
                         .put("updatedAt", snapshot.updatedAt)
                 if (!compact) {

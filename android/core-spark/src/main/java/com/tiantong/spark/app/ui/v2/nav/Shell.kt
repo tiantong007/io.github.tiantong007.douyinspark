@@ -20,6 +20,8 @@ interface Shell {
 
     fun refreshFromHost()
 
+    fun onSelectionChanged()
+
     fun rebuild()
 
     fun say(message: CharSequence)
