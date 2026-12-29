@@ -48,13 +48,19 @@ python tools/verify.py --stage precommit
 python tools/verify.py --stage release
 ```
 
-核对两包的包名、版本、签名、内置手册、源码指纹和 SHA-256。Full 的安装版本名带 `-full` 后缀，发行标签使用基础版本名。构建记录内的 commit 供追溯，是否需要重建看实际输入和文件哈希。
+核对两包的包名、版本、签名、内置手册、源码指纹和 SHA-256。Full 的安装版本名带 `-full` 后缀。主仓标签使用基础版本名。构建记录内的 commit 供追溯，是否需要重建看实际输入和文件哈希。
 
 ## 发布顺序
 
 1. 检查 Git 状态和待提交文件，确认必要的新资源、新源码、测试与两包都在范围内。按项目规则通过命名、提交和发布检查。
 2. 获准发布后提交并先推送主仓 main。确认目标提交已进入 `origin/main`，再创建并推送 `<versionCode>-<versionName>` 标签。不要覆盖已发布版本。
 3. 在干净工作树执行 `python tools/publish.py publish --notes .tmp/release-notes.md`。它会更新双商店并发布三处附件。`publish --dry-run` 仍会检查远端标签，离线准备使用上面的本地检查。
-4. 回读主仓与两商店的标签和附件，核对校验和、网页入口、两版切换和商店图片。
+4. 回读三仓的最新正式版，核对实际标签、附件和校验和。另查三个 main 分支的文件、网页入口、两版切换和商店图片。
+
+### Full 商店的标签
+
+发布工具创建三处 Release 时使用同一个基础标签。Full 商店机器人随后会按 APK 的安装版本名创建带 `-full` 的标签，并将该次 Release 关联到新标签。例如 v4.5.0 的主仓和 Lite 正式版使用 `405000-v4.5.0`，Full 正式版使用 `405000-v4.5.0-full`。
+
+用 `gh release view -R Xposed-Modules-Repo/io.github.tiantong007.douyinpro --json tagName,url,assets` 查看最新正式版，核对版本码及 `douyinpro.apk` 的 SHA-256。商店五个文件从 main 核对。基础标签仍可能存在，按它查不到 Release 时，先检查带后缀的正式版，避免重复发布。
 
 历史决策见[运行与配置](adr/0001-代码注释决策记录.md)、[双包身份](adr/0002-lite-full双包独立包名.md)及[发布校验](adr/0003-发布链路与版本号纪律.md)。
