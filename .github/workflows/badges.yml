@@ -1,0 +1,52 @@
+name: badges
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - "tools/homepage.py"
+      - "tools/update_badges.py"
+      - ".github/workflows/badges.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: badges
+
+jobs:
+  refresh:
+    if: github.repository == 'tiantong007/io.github.tiantong007.douyinspark'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            tools
+            icons/badges
+      - name: 打开独立的统计图分支，首次运行时创建
+        run: |
+          remote=$(git ls-remote --heads origin refs/heads/badges)
+          if [ -n "$remote" ]; then
+            git fetch --depth=1 origin refs/heads/badges
+            git worktree add --detach "$RUNNER_TEMP/badges" FETCH_HEAD
+          else
+            git worktree add --orphan -b badges "$RUNNER_TEMP/badges"
+          fi
+      - name: 生成三仓统计图
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/update_badges.py "$RUNNER_TEMP/badges"
+      - name: 只在图片变化时更新 badges
+        run: |
+          cd "$RUNNER_TEMP/badges"
+          git add icons/badges/*.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '刷新三仓首页统计图'
+          git push origin HEAD:refs/heads/badges
