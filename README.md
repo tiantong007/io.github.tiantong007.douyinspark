@@ -2,10 +2,10 @@
 
 <!-- homepage:start -->
 <p align="center">
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/v/release/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;label=版本&amp;labelColor=f4efff&amp;color=d1befb&amp;display_name=release" height="24" alt="最新版本"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://img.shields.io/github/downloads/tiantong007/io.github.tiantong007.douyinspark/total?style=flat&amp;label=下载量&amp;labelColor=e2faf4&amp;color=94e3d2" height="24" alt="本仓附件总下载量"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/stargazers"><img src="https://img.shields.io/github/stars/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;label=Star&amp;labelColor=fff9ed&amp;color=f3d69d" height="24" alt="主仓 Star"></a>
-  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark?style=flat&amp;label=Issues&amp;labelColor=f5f7fb&amp;color=ccd7e6" height="24" alt="主仓问题反馈"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/badges/icons/badges/main_version.svg" height="32" alt="最新版本"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/badges/icons/badges/main_downloads.svg" height="32" alt="本仓附件总下载量"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/stargazers"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/badges/icons/badges/stars.svg" height="32" alt="主仓 Star"></a>
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/badges/icons/badges/issues.svg" height="32" alt="主仓未关闭的问题"></a>
 </p>
 
 | 版本 | 应用名称 | 主要功能 | 操作 |

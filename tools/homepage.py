@@ -1,11 +1,10 @@
 """三仓首页和离线手册共用版本资料。内部 flavor 与公开名称分开。"""
 
-from html import escape
-
 SOURCE_REPO = "tiantong007/io.github.tiantong007.douyinspark"
 SOURCE = f"https://github.com/{SOURCE_REPO}"
 PREVIEW = f"https://tiantong007.github.io/{SOURCE_REPO.split('/')[1]}/ui/index.html"
 RAW = f"https://raw.githubusercontent.com/{SOURCE_REPO}/main"
+STATS = f"https://raw.githubusercontent.com/{SOURCE_REPO}/badges/icons/badges"
 
 MIRRORS = {
     "lite": {
@@ -31,25 +30,24 @@ MIRRORS = {
 }
 
 
-def statistics(repo):
-    # 版本与下载量按仓库统计。收藏和反馈统一指向源码仓。
+def statistics(store):
+    # 统计图由主仓工作流单独更新，商店仍只发布五个文件。
+    repo = MIRRORS[store]["repo"] if store else SOURCE_REPO
+    key = store or "main"
     latest = f"https://github.com/{repo}/releases/latest"
     badges = [
-        (latest, f"v/release/{repo}", "版本", "f4efff", "d1befb", "最新版本", "&display_name=release"),
-        (latest, f"downloads/{repo}/total", "下载量", "e2faf4", "94e3d2", "本仓附件总下载量", ""),
-        (f"{SOURCE}/stargazers", f"stars/{SOURCE_REPO}", "Star", "fff9ed", "f3d69d", "主仓 Star", ""),
-        (f"{SOURCE}/issues", f"issues/{SOURCE_REPO}", "Issues", "f5f7fb", "ccd7e6", "主仓问题反馈", ""),
+        (latest, f"{key}_version", "最新版本"),
+        (latest, f"{key}_downloads", "本仓附件总下载量"),
+        (f"{SOURCE}/stargazers", "stars", "主仓 Star"),
+        (f"{SOURCE}/issues", "issues", "主仓未关闭的问题"),
     ]
     lines = ['<p align="center">']
-    for href, metric, label, left, right, alt, extra in badges:
-        src = (f"https://img.shields.io/github/{metric}?style=flat&label={label}"
-               f"&labelColor={left}&color={right}{extra}")
-        lines.append(f'  <a href="{href}"><img src="{escape(src)}" height="24" alt="{alt}"></a>')
+    for href, image, alt in badges:
+        lines.append(f'  <a href="{href}"><img src="{STATS}/{image}.svg" height="32" alt="{alt}"></a>')
     return "\n".join(lines + ["</p>"])
 
 
 def selection(store=None):
-    repo = MIRRORS[store]["repo"] if store else SOURCE_REPO
     icons = f"{RAW}/icons/badges" if store else "icons/badges"
 
     # 只指定宽度，让 SVG 自身保持 32px 高。窄列隐藏图标以保留文字。
@@ -58,7 +56,7 @@ def selection(store=None):
                 f'width="78" alt="{alt}"></a>')
 
     lines = [
-        statistics(repo), "",
+        statistics(store), "",
         "| 版本 | 应用名称 | 主要功能 | 操作 |",
         "|:---:|---|---|:---:|",
     ]
