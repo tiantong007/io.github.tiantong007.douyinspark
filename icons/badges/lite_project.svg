@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="30" viewBox="0 0 210 30" role="img" aria-label="Lite 项目 · 抖音续火花cc">
+  <title>Lite 项目 · 抖音续火花cc</title>
+  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#e2faf4"/><stop offset="1" stop-color="#cbf5ec"/></linearGradient>
+  <rect x=".5" y=".5" width="209" height="29" rx="14.5" fill="url(#bg)" stroke="#94e3d2"/>
+  <g color="#008a77" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <g transform="translate(11 6)"><path d="M8 1.5c.8 4.4-5.3 6-5.3 10.1a6.3 6.3 0 0 0 12.6-.6 9 9 0 0 0-1.9-5.3c0 2-1.4 3.1-1.4 3.1C12.6 5.7 10.4 3 8 1.5Z"/><path d="M6.8 15.9C5.6 13.2 8 12.4 8.8 10c3.3 3.3 2.8 5.1 2.4 5.9"/></g>
+    <path d="M188 19l8-8m-7 0h7v7"/>
+  </g>
+  <text x="107.5" y="19.5" text-anchor="middle" fill="#076858" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="600">Lite 项目 · 抖音续火花cc</text>
+</svg>

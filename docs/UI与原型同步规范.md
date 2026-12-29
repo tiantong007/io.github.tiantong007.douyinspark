@@ -47,6 +47,7 @@
 | `preview-status.png` | Lite 今天 |
 | `preview-drawer.png` | Lite 今天打开侧栏 |
 | `preview-drawer-b.png` | Full 今天打开侧栏，保留原文件名 |
+| `icons/preview-pet.png`（仓库根目录起） | Full 精灵，`?mode=full&page=pet&frame=1` |
 | `preview-media.png` | Full 媒体明细 |
 | `preview-relation.png` | Full 关系变化 |
 

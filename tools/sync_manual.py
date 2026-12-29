@@ -23,7 +23,12 @@ RELEASES = "https://github.com/tiantong007/io.github.tiantong007.douyinspark/rel
 SCRIPT_RE = re.compile(r'(<script type="text/markdown" id="manualMd">).*?(</script>)', re.S)
 P_BLOCK_RE = re.compile(r"<p[^>]*>.*?</p>\s*", re.S)
 IMG_MD_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)\s*")
-BADGE_LINK_RE = re.compile(r"\[!\[([^\]]+)\]\(https://img\.shields\.io/[^)]+\)\]\(([^)]+)\)")
+BADGE_LINK_RE = re.compile(r"\[!\[([^\]]+)\]\(icons/badges/[\w-]+\.svg\)\]\(([^)]+)\)")
+EDITION_RE = re.compile(
+    r"^(\[[^\]\n]+\]\([^)]+\)) · \[`(douyinspark\.apk|douyinpro\.apk)`\]"
+    rf"\({re.escape(RELEASES)}/latest/download/\2\)<br>\n(.+)$",
+    re.M,
+)
 
 
 def clean(text):
@@ -33,12 +38,19 @@ def clean(text):
     text = re.sub(r'^(?:<div align="center">|</div>)$', "", text, flags=re.M)
     text = text.replace(") [![", ") · [![")
     text = BADGE_LINK_RE.sub(r"[\1](\2)", text)
-    text = text.replace("|:---:|:---:|---|", "|---|---|---|")
     text = IMG_MD_RE.sub("", text)
     # 离线手册随安装包长期保留，保留历史版本入口，表格只展示包名。
-    text = text.replace(f"({RELEASES}/latest)", f"({RELEASES})")
-    for apk in ("douyinspark.apk", "douyinpro.apk"):
-        text = text.replace(f"[`{apk}`]({RELEASES}/latest/download/{apk})", f"`{apk}`")
+    text = text.replace("\n[打开网页预览](", f"\n[下载安装包]({RELEASES}) · [打开网页预览](", 1)
+    # 首页按版分行，窄屏不压缩按钮。离线手册仍使用三列对照表。
+    rows = list(EDITION_RE.finditer(text))
+    if ([row[2] for row in rows] != ["douyinspark.apk", "douyinpro.apk"]
+            or text[rows[0].end():rows[1].start()].strip()):
+        raise ValueError("README 应包含 Lite 和 Full 两行项目链接、安装包和功能说明")
+    table = ["| 选哪个版本 | 安装包 | 功能 |", "|---|---|---|"]
+    for row in rows:
+        project, apk, features = row.groups()
+        table.append(f"| {project} | `{apk}` | {features} |")
+    text = text[:rows[0].start()] + "\n".join(table) + text[rows[-1].end():]
     text = re.sub(r"[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip() + "\n"
