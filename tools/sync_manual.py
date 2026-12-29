@@ -23,11 +23,17 @@ RELEASES = "https://github.com/tiantong007/io.github.tiantong007.douyinspark/rel
 SCRIPT_RE = re.compile(r'(<script type="text/markdown" id="manualMd">).*?(</script>)', re.S)
 P_BLOCK_RE = re.compile(r"<p[^>]*>.*?</p>\s*", re.S)
 IMG_MD_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)\s*")
+BADGE_LINK_RE = re.compile(r"\[!\[([^\]]+)\]\(https://img\.shields\.io/[^)]+\)\]\(([^)]+)\)")
 
 
 def clean(text):
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = P_BLOCK_RE.sub("", text)
+    # 仓库可点击徽章在离线手册中保留可读文字和链接。
+    text = re.sub(r'^(?:<div align="center">|</div>)$', "", text, flags=re.M)
+    text = text.replace(") [![", ") · [![")
+    text = BADGE_LINK_RE.sub(r"[\1](\2)", text)
+    text = text.replace("|:---:|:---:|---|", "|---|---|---|")
     text = IMG_MD_RE.sub("", text)
     # 离线手册随安装包长期保留，保留历史版本入口，表格只展示包名。
     text = text.replace(f"({RELEASES}/latest)", f"({RELEASES})")

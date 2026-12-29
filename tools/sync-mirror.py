@@ -73,6 +73,7 @@ def mirror_readme(flavor: str) -> str:
     latest = f"https://github.com/{cfg['repo']}/releases/latest"
     download = f"{latest}/download/{cfg['apk']}"
     preview = PREVIEW if lite else f"{PREVIEW}?mode=full"
+    color, other_color = ("0f766e", "7c3aed") if lite else ("7c3aed", "0f766e")
     if lite:
         intro = "只用续火花可选 Lite。它提供今天、会话名单、模板、设置和使用文档，不申请 INTERNET 权限。底栏点「手册」查看说明。"
         images = [("status", "今日清单"), ("drawer", "Lite 全部功能")]
@@ -89,9 +90,11 @@ def mirror_readme(flavor: str) -> str:
 - **工具台和调试**　搜索 {tool_count()} 个工具，查看会话同步和服务状态。本机 REST 与 MCP 随抖音运行，默认使用回环端口 19320。更改服务开关后重启抖音。详见[接口契约]({SOURCE}/blob/main/docs/接口契约.md)。
 """
     pictures = "\n".join(f'  <img src="{IMAGES}/preview-{key}.png" width="230" alt="{label}">' for key, label in images)
-    return f"""# {name} · {edition}
+    return f"""<div align="center">
 
-<p>
+# {name} · {edition}
+
+<p align="center">
   <a href="{latest}"><img src="https://img.shields.io/github/v/release/{cfg['repo']}?display_name=release&amp;logo=github&amp;label=Release&amp;color=2563eb" alt="最新版本"></a>
   <a href="{download}"><img src="https://img.shields.io/github/downloads/{cfg['repo']}/total?label=Downloads&amp;color=0f766e" alt="本仓附件总下载量"></a>
   <img src="https://img.shields.io/badge/Android-9%2B-15803d?logo=android&amp;logoColor=white" alt="Android 9 及以上">
@@ -100,9 +103,21 @@ def mirror_readme(flavor: str) -> str:
 
 {intro}
 
-**[下载 {edition} APK]({download})** · [更新说明]({latest}) · [网页预览]({preview}) · [查看 {other.capitalize()}](https://github.com/{MIRRORS[other]['repo']}) · [项目源码]({SOURCE})
+<p align="center">
+  <a href="{download}"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-{edition}%20APK-{color}?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="下载 {edition} APK"></a>
+  <a href="{latest}"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-%E6%9B%B4%E6%96%B0%E8%AF%B4%E6%98%8E-2563eb?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="更新说明"></a>
+  <a href="{SOURCE}/issues"><img src="https://img.shields.io/github/issues/tiantong007/io.github.tiantong007.douyinspark?style=for-the-badge&amp;label=Issues&amp;color=d97706" alt="反馈问题"></a>
+</p>
+
+<p align="center">
+  <a href="{preview}"><img src="https://img.shields.io/badge/%E9%A2%84%E8%A7%88-%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-{color}?style=flat" alt="网页预览"></a>
+  <a href="{SOURCE}"><img src="https://img.shields.io/badge/GitHub-%E9%A1%B9%E7%9B%AE%E6%BA%90%E7%A0%81-475569?style=flat&amp;logo=github&amp;logoColor=white" alt="项目源码"></a>
+  <a href="https://github.com/{MIRRORS[other]['repo']}"><img src="https://img.shields.io/badge/{other.capitalize()}-%E5%8F%A6%E4%B8%80%E7%89%88%E6%9C%AC-{other_color}?style=flat&amp;logo=github&amp;logoColor=white" alt="查看 {other.capitalize()} 项目"></a>
+</p>
 
 网页默认打开 {edition}，顶部可切换版本。会话和操作结果为离线示例，不会发送消息。赞赏码与 App 相同。
+
+</div>
 
 <p align="center">
 {pictures}
@@ -132,7 +147,7 @@ def mirror_readme(flavor: str) -> str:
 
 ## 帮助与许可
 
-[使用指南]({SOURCE}#快速上手) · [反馈问题]({SOURCE}/issues) · [LICENSE](LICENSE) · [NOTICE](NOTICE)
+[![使用指南](https://img.shields.io/badge/Docs-%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97-2563eb?style=flat)]({SOURCE}#快速上手) [![NOTICE](https://img.shields.io/badge/NOTICE-%E6%9D%A5%E6%BA%90%E8%AF%B4%E6%98%8E-64748b?style=flat)](NOTICE)
 
 本项目以 Apache-2.0 发布。感谢 [yfishyon/doumcp](https://github.com/yfishyon/doumcp) 和 [WorldMargin/SparkFlame](https://github.com/WorldMargin/SparkFlame)。
 """
