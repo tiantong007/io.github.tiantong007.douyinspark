@@ -15,6 +15,12 @@ import io.github.libxposed.api.XposedModule
 import org.json.JSONArray
 import org.json.JSONObject
 import com.tiantong.spark.app.config.PetDailyPlan
+import com.tiantong.spark.app.config.PetBonusTrigger
+import com.tiantong.spark.app.config.PetReceipts
+import com.tiantong.spark.app.config.rewards
+import com.tiantong.spark.host.bridge.PetWakeBridge
+import com.tiantong.spark.host.bridge.PetWakeResult
+import com.tiantong.spark.host.account.AccountBridge
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal object PetAutomation {
@@ -43,9 +49,11 @@ internal object PetAutomation {
     fun bind(module: XposedModule, context: Context) {
         boundModule = module
         boundContext = context.applicationContext ?: context
+        PetWakeBridge.handler = PetBonusQueue
+        PetBonusQueue.attach(boundContext ?: context)
     }
 
-    private fun installIfNeeded(cfg: SparkConfig?): Boolean {
+    internal fun installIfNeeded(cfg: SparkConfig?): Boolean {
         if (installed.get()) return true
         if (cfg?.petDailyPlan?.enabled != true) return false
         val m = boundModule ?: return false
@@ -85,7 +93,8 @@ internal object PetAutomation {
     }
 
     fun onHostResumed(context: Context, cfg: SparkConfig?) {
-        if (cfg == null || !installIfNeeded(cfg)) return
+        if (cfg == null || !installIfNeeded(cfg) || ConfigClient.petWakeInProgress(context)) return
+        if (cfg.petDailyDate == PetReceipts.today()) PetBonusQueue.resume(context, cfg)
         val today = TimeFmt.fmt("yyyy-MM-dd")
         if (!cfg.petDailyPlan.due(today, cfg.petDailyDate) || !running.compareAndSet(false, true)) return
         Thread {
@@ -108,6 +117,37 @@ internal object PetAutomation {
                 running.set(false)
             }
         }.apply { isDaemon = true; name = "dyspark-pet" }.start()
+    }
+
+    fun bonus(
+        context: Context, trigger: PetBonusTrigger, day: String, targets: Set<String>?, alive: () -> Boolean,
+        expectedOwner: String? = null,
+    ): PetWakeResult? {
+        val cfg = ConfigClient.read(context) ?: return null
+        if (expectedOwner != null && expectedOwner != cfg.roster.owner) return PetWakeResult("账号已变化", false)
+        if (day != PetReceipts.today() || !trigger.allowed(cfg) || !alive()) return PetWakeResult("计划已取消或跨日", false)
+        val plan = cfg.petDailyPlan.rewards(targets) ?: return PetWakeResult("无符合计划的奖励", true)
+        if (!installIfNeeded(cfg) || !running.compareAndSet(false, true)) return null
+        try {
+            val request = JSONObject().put("action", "bonus").put("trigger", trigger.name)
+                .put("expectedOwner", cfg.roster.owner).put("rewardDay", day).put("plan", plan.toJson())
+            val run = PetRunRecord.start(request, PetRunRecord.Source.AUTO, plan)
+            val stamp = JSONObject().put("expectedOwner", cfg.roster.owner).put("rewardDay", day)
+                .put("expectedPlan", cfg.petDailyPlan.toJson()).put("expectedBonus", cfg.petBonus.toJson())
+                .put("petRun", run.toJson())
+            if (!ConfigClient.petUpdate(context, stamp)) return PetWakeResult("补领计划已变化", false)
+            return try {
+                val reply = execute(context, request, run, bonusConfig = cfg, alive = alive)
+                PetWakeResult(reply.getString("lastResult"), reply.getBoolean("ok"), reply.optBoolean("partial"))
+            } catch (t: Throwable) {
+                val message = "补领未完成：" + describe(t)
+                ConfigClient.petUpdate(context, JSONObject().put("expectedOwner", cfg.roster.owner)
+                    .put("petRun", run.finish(message, true, false).toJson()))
+                PetWakeResult(message, false)
+            }
+        } finally {
+            running.set(false)
+        }
     }
 
     fun refreshNow(context: Context): String = runNow(context, JSONObject().put("action", "refresh"))
@@ -145,7 +185,10 @@ internal object PetAutomation {
     private fun nowError(message: String): String =
         JSONObject().put("ok", false).put("error", message).toString()
 
-    private fun execute(context: Context, request: JSONObject, run: PetRunRecord, plan: PetDailyPlan? = null): JSONObject {
+    private fun execute(
+        context: Context, request: JSONObject, run: PetRunRecord, plan: PetDailyPlan? = null,
+        bonusConfig: SparkConfig? = null, alive: () -> Boolean = { true },
+    ): JSONObject {
         val cfg = ConfigClient.read(context) ?: error("读取配置失败")
         if (request.has("expectedOwner")) {
             require(cfg.roster.owner == request.getString("expectedOwner")) { "账号已切换，请重新刷新" }
@@ -153,12 +196,19 @@ internal object PetAutomation {
         var completed = false
         val original = parseState(cfg.petStateJson)
         val state = JSONObject(original.toString())
-        val repo = PetRepository(context)
         val action = request.getString("action")
+        val day = request.optString("rewardDay", PetReceipts.today())
+        val guard = PetRewardGuard(context, cfg, state, day, bonusConfig != null, alive)
+        val repo = PetRepository(context, guard)
+        if (action == "bonus") {
+            guard.checkActive()
+            if (bonusConfig != null) require(cfg.petDailyPlan == bonusConfig.petDailyPlan &&
+                cfg.petBonus == bonusConfig.petBonus) { "补领计划已变化" }
+        }
         val target = request.optString("owner")
         val notes = mutableListOf<String>()
         val errors = mutableListOf<String>()
-        val fresh = action in listOf("refresh", "auto", "runOnce", "free", "batchFeed", "claimAll")
+        val fresh = action in listOf("refresh", "auto", "runOnce", "free", "batchFeed", "claimAll", "bonus")
         val preferred = target.ifBlank { PetStatePolicy.selectedShortId(state) }
         if (fresh) {
             val friends = PetElfBridge.friendConversationIds(context, cfg.snapshots.filter { it.petElf }.map { it.conversationId }.toSet())
@@ -215,6 +265,18 @@ internal object PetAutomation {
             if (price > 0) "$receipt，花费 $price 火星" else receipt
         }
         if (action == "auto") PetDailyRunner.run(requireNotNull(plan), ids, ops, notes, errors)
+        if (action == "bonus") {
+            val trigger = PetBonusTrigger.valueOf(request.getString("trigger"))
+            val selected = PetDailyPlan.parse(request.getJSONObject("plan"))
+            require(selected.enabled && (bonusConfig != null || trigger == PetBonusTrigger.MANUAL && !selected.all))
+            PetBonusRunner.run(selected, trigger, ids, ops, state, day, notes, errors, guard::checkActive)
+            guard.checkActive()
+            val checks = state.optJSONObject("bonusChecks") ?: JSONObject()
+            selected.targets(ids).forEach { checks.put(it, System.currentTimeMillis()) }
+            state.put("bonusChecks", checks)
+            if (trigger == PetBonusTrigger.NIGHT && errors.isEmpty()) state.put("nightChecked", day)
+            if (trigger == PetBonusTrigger.LAST && errors.isEmpty()) state.put("lastChecked", day)
+        }
         if (action == "runOnce") {
             val once = PetDailyPlan.parse(request.getJSONObject("plan"))
             require(once.enabled && !once.all) { "请确认本次执行范围" }
@@ -286,8 +348,10 @@ internal object PetAutomation {
         val record = run.finish(message, errors.isNotEmpty(), completed || ops.completed > 0)
         patch.put("expectedOwner", cfg.roster.owner).put("petRun", record.toJson())
         if (plan != null) patch.put("petDailyResult", message)
+        if (action == "bonus") patch.put("rewardDay", day)
         check(ConfigClient.petUpdate(context, patch)) { "未能保存结果，请先刷新核对，勿重复操作" }
         return JSONObject().put("ok", errors.isEmpty()).put("lastResult", message)
+            .put("partial", record.outcome == PetRunRecord.Outcome.PARTIAL)
             .put("requested", sync).put("error", error)
     }
 
@@ -310,6 +374,7 @@ internal object PetAutomation {
             }
             ModLog.i("精灵全局列表为空，尝试兼容批量接口")
         } catch (t: Throwable) {
+            if (t is PetListPages.Incomplete) throw t
             ModLog.w("精灵全局列表接口失败，尝试兼容批量接口", t)
         }
         val fetched = fetchBatch(repo, state, preferred, friendConversationIds)
@@ -394,13 +459,31 @@ internal object PetAutomation {
         val update = toJsonObject(updateRaw)
             ?: throw IllegalStateException("update_data 不是对象")
         val cfg = ConfigClient.read(context) ?: return
+        if (cfg.roster.owner.isBlank() || cfg.roster.owner != AccountBridge.getCurrentUserId()) return
         val originalState = parseState(cfg.petStateJson)
         val state = JSONObject(originalState.toString())
         val id = PetStatePolicy.taskOwner(state, conversationId) ?: return
         val list = update.opt("new_task_list")?.let(::toJsonValue) as? JSONArray ?: return
         PetStatePolicy.storeTasks(state, id, list)
+        val tasks = state.getJSONObject("tasksByPet").getJSONObject(id)
+        val day = PetReceipts.today()
+        tasks.put("eventDay", day)
+        for (task in tasks.getJSONArray("items").objects()) {
+            val key = "s:" + task.optString("task_id")
+            if (task.optInt("task_status") == 3 && PetReceipts.status(state, day, id, key) == PetReceipts.PENDING) {
+                ConfigClient.petUpdate(context, JSONObject().put("expectedOwner", cfg.roster.owner).put("rewardDay", day)
+                    .put("receipt", JSONObject().put("id", id).put("key", key).put("status", PetReceipts.DONE)))
+            }
+        }
+        val previous = originalState.optJSONObject("tasksByPet")?.optJSONObject(id)
+        val changed = previous?.optString("eventDay") != PetReceipts.today() ||
+            previous.optJSONArray("items")?.toString() != tasks.getJSONArray("items").toString()
         val patch = JSONObject().put("petStateMerge", PetStatePolicy.diff(originalState, state))
+            .put("expectedOwner", cfg.roster.owner)
         if (ConfigClient.petUpdate(context, patch)) {
+            if (changed && PetBonusTrigger.EVENT.allowed(cfg) && (cfg.petDailyPlan.all || id in cfg.petDailyPlan.ids)) {
+                PetBonusQueue.event(context, cfg.roster.owner, id)
+            }
             runCatching {
                 context.sendBroadcast(android.content.Intent(ConfigContract.ACTION_SNAPSHOT_UPDATED)
                     .setPackage(ConfigContract.AUTHORITY.removeSuffix(".config")))

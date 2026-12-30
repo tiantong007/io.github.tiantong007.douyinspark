@@ -126,6 +126,31 @@ private fun performWake(context: Context, id: Long, kind: WakeKind) {
             return
         }
         if (!report(WakePhase.READY)) return
+        if (kind.pet) {
+            val trigger = if (kind == WakeKind.PET_LAST) com.tiantong.spark.app.config.PetBonusTrigger.LAST
+                else com.tiantong.spark.app.config.PetBonusTrigger.NIGHT
+            val owner = currentRosterOwner()
+            val cfg = ConfigClient.read(context)
+            if (owner == null || cfg == null || owner != cfg.roster.owner || !trigger.allowed(cfg)) {
+                report(WakePhase.SKIPPED, "账号或补领计划已变化")
+                return
+            }
+            val handler = PetWakeBridge.handler
+            if (handler == null) {
+                report(WakePhase.FAILED, "精灵服务未就绪")
+                return
+            }
+            val result = handler.collect(context, trigger, dayKey(Date(id))) {
+                currentRosterOwner() == owner && ConfigClient.wakeState(context)?.getLong("id") == id
+            }
+            when {
+                result == null -> report(WakePhase.SKIPPED, "精灵任务正在运行，稍后再试")
+                result.ok -> report(WakePhase.DONE, result.message)
+                result.partial -> report(WakePhase.PARTIAL, result.message)
+                else -> report(WakePhase.FAILED, result.message)
+            }
+            return
+        }
         if (test) {
             report(WakePhase.DONE, "模块已响应，消息服务已就绪，未发送")
             return

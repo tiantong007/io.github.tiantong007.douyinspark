@@ -130,6 +130,7 @@ private fun collectRoster(context: Context, owner: String): RefreshOutcome {
     val result = ConfigClient.putSnapshots(context, owner, enriched, fetched.total, fetched.stable)
         ?: return RefreshOutcome(false, "快照写入失败，保留上次名单")
     notifyRoster(context)
+    PetWakeBridge.handler?.rosterChanged(context)
     val focus = if (result.review == 0) "火花已同步" else "重点待复核 ${result.review}"
     val scope = if (result.complete) "列表采样稳定" else "部分同步，已保留旧会话"
     val detail = "$focus · IM 原始 ${fetched.total}，读取 ${result.read}，$scope"

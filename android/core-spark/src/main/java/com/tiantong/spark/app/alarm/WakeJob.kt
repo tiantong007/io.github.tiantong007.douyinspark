@@ -23,7 +23,8 @@ class WakeJob : JobService() {
                         if (kind == WakeKind.TEST) {
                             WakeLog.record(applicationContext, method = DailyAlarm.LaunchMethod.FAILED,
                                 trigger = "手动测试", outcome = result)
-                        } else DailyAlarm.defer(applicationContext, kind == WakeKind.RETRY, until)
+                        } else if (kind.pet) PetAlarm.defer(applicationContext, kind, until)
+                        else DailyAlarm.defer(applicationContext, kind == WakeKind.RETRY, until)
                     }
                 } else {
                     WakeLog.record(applicationContext, method = DailyAlarm.LaunchMethod.FAILED,

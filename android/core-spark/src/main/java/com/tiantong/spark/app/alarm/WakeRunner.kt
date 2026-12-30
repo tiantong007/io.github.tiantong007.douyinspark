@@ -54,10 +54,14 @@ internal class WakeRunner(
         return state.locked && !takeover
     }
 
-    private fun allowed(c: SparkConfig) = test || (DailyAlarm.isActive(c) && (!retry || c.retryEnabled))
+    private fun allowed(c: SparkConfig) = if (kind.pet) {
+        PetAlarm.allowed(c, kind, until)
+    } else test || (DailyAlarm.isActive(c) && (!retry || c.retryEnabled))
     private fun active(): Boolean {
         if (Thread.currentThread().isInterrupted) throw InterruptedException()
         val c = ConfigStore.load(app)
+        if (kind.pet) return allowed(c) && c.launchMode == config.launchMode && c.roster.owner == config.roster.owner &&
+            c.petDailyPlan == config.petDailyPlan && c.petBonus == config.petBonus
         return allowed(c) && c.launchMode == config.launchMode &&
             c.alarmHour == config.alarmHour && c.alarmMinute == config.alarmMinute
     }
@@ -65,6 +69,7 @@ internal class WakeRunner(
     fun execute(): String {
         config = ConfigStore.load(app)
         if (!allowed(config)) return "已取消"
+        if (kind.pet && !PetAlarm.needsCheck(config, kind, java.time.LocalDate.now().toString())) return "已核对"
         if (DailyAlarm.yieldsToFull(app)) {
             val text = "双版同装，请在 Full 版使用唤醒"
             WakeLog.record(app, started, DailyAlarm.LaunchMethod.FAILED, "已跳过", outcome = text)
@@ -91,7 +96,7 @@ internal class WakeRunner(
                 }
                 if (takeover && initial.locked) steps += "用户接管，不切换应用"
                 if (retry) ConfigStore.update(app) { it.copy(retryPending = false) }
-                if (!test && run.phase in setOf(WakePhase.DONE, WakePhase.PARTIAL) && active()) {
+                if (!test && !kind.pet && run.phase in setOf(WakePhase.DONE, WakePhase.PARTIAL) && active()) {
                     DailyAlarm.cancelRecovery(app)
                     RetryPlanner.afterRun(app)
                 }
@@ -104,6 +109,8 @@ internal class WakeRunner(
                     WakeKind.RETRY -> "补发闹钟"
                     WakeKind.CATCH_UP -> "延后执行"
                     WakeKind.TEST -> "手动测试"
+                    WakeKind.PET -> "精灵定时补领"
+                    WakeKind.PET_LAST -> "精灵最后补查"
                 }
                 val seconds = (System.currentTimeMillis() - started).coerceAtLeast(0) / 1000
                 val logged = if (run.phase == WakePhase.WAITING) DailyAlarm.LaunchMethod.FAILED else method
@@ -116,7 +123,7 @@ internal class WakeRunner(
 
     private fun drive(): String {
         val mode = config.launchMode
-        if (!test && !config.inSendWindow()) return "已跳过：当前不在发送时段"
+        if (!test && !kind.pet && !config.inSendWindow()) return "已跳过：当前不在发送时段"
         if (mode == "root" && !test && !RootShell.hasRoot()) return "失败：未获 Root 授权"
         val budget = (config.snapshots.size.toLong() * (20L + config.renewRules.sendGapMaxSec) + 120L)
             .coerceIn(240L, 900L) * 1000L
@@ -126,6 +133,7 @@ internal class WakeRunner(
         var nextSignal = 0L
         steps += "探测模块"
         while (SystemClock.elapsedRealtime() < deadline) {
+            if (kind.pet && System.currentTimeMillis() >= until) return "补领时段已结束"
             val now = SystemClock.elapsedRealtime()
             val locked = stillLocked()
             if (!locked && muted) {
@@ -141,7 +149,7 @@ internal class WakeRunner(
                     WakePhase.DONE -> if (test) "测试通过" else "完成"
                     WakePhase.PARTIAL -> "部分失败"
                     WakePhase.SKIPPED -> if (!test && run.message.contains("运行") && active() &&
-                        DailyAlarm.defer(app, retry, until)) "正在执行其他任务，已延后" else "已跳过"
+                        postpone()) "正在执行其他任务，已延后" else "已跳过"
                     else -> "执行失败"
                 }
                 action == WakeAction.DEFER -> return defer()
@@ -187,9 +195,11 @@ internal class WakeRunner(
         return "超时，执行状态待确认，未强停"
     }
 
+    private fun postpone() = if (kind.pet) PetAlarm.defer(app, kind, until) else DailyAlarm.defer(app, retry, until)
+
     private fun defer(): String {
         val reason = if (run.phase == WakePhase.WAITING) "模块无响应" else "消息服务未就绪"
-        if (!test && active() && DailyAlarm.defer(app, retry, until)) return "$reason，已安排重试"
+        if (!test && active() && postpone()) return "$reason，已安排重试"
         return "失败：$reason"
     }
 }

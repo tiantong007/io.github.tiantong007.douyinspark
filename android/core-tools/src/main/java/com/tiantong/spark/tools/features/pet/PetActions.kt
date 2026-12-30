@@ -37,6 +37,7 @@ internal class PetActions(private val repo: PetRepository, private val state: JS
         val closeness = data.optJSONObject("closeness")
         require(closeness != null && closeness.optInt("total", -1) >= 0) { "未返回亲密度，保留上次记录" }
         PetStatePolicy.mergeHome(state, data, id)
+        repo.guard.reconcileHome(id, closeness.optJSONArray("behavior_closeness").objects())
         return closeness
     }
 
@@ -153,6 +154,11 @@ internal class PetActions(private val repo: PetRepository, private val state: JS
         val errors = mutableListOf<String>()
         var claimed = 0
         for (behavior in behaviors) {
+            val previous = repo.guard.status(id, "c:$behavior")
+            if (previous.isNotBlank()) {
+                if (previous == com.tiantong.spark.app.config.PetReceipts.PENDING) errors += "亲密度领取待确认"
+                continue
+            }
             runCatching {
                 val result = repo.claimCloseness(id, behavior)
                 claimed++

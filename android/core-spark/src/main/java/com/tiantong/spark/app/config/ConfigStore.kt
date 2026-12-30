@@ -62,6 +62,7 @@ object ConfigStore {
             check(config.roster.owner == current.roster.owner)
             config.copy(
                 snapshots = current.snapshots, roster = current.roster, petRuns = current.petRuns,
+                petDailyPlan = current.petDailyPlan, petBonus = current.petBonus,
                 petDailyDate = current.petDailyDate, petDailyResult = current.petDailyResult,
                 petLastResult = current.petLastResult, petStateJson = current.petStateJson,
             )

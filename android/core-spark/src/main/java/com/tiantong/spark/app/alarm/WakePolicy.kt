@@ -1,6 +1,9 @@
 package com.tiantong.spark.app.alarm
 
-internal enum class WakeKind { DAILY, RETRY, TEST, CATCH_UP }
+internal enum class WakeKind {
+    DAILY, RETRY, TEST, CATCH_UP, PET, PET_LAST;
+    val pet get() = this == PET || this == PET_LAST
+}
 internal enum class WakePhase { WAITING, PROBING, IM_TIMEOUT, READY, SENDING, DONE, PARTIAL, FAILED, SKIPPED }
 internal enum class WakeAction { WAIT, RESTART, DEFER, FINISH }
 
@@ -23,10 +26,12 @@ internal object WakePolicy {
         WakeKind.DAILY, WakeKind.CATCH_UP -> 0x5A21
         WakeKind.RETRY -> 0x5A22
         WakeKind.TEST -> 0x5A23
+        WakeKind.PET -> 0x5A24
+        WakeKind.PET_LAST -> 0x5A25
     }
 
     fun allowSending(kind: WakeKind, enabled: Boolean, hour: Int, inWindow: Boolean, retryEnabled: Boolean) =
-        kind != WakeKind.TEST && active(enabled, hour) && inWindow && (kind != WakeKind.RETRY || retryEnabled)
+        !kind.pet && kind != WakeKind.TEST && active(enabled, hour) && inWindow && (kind != WakeKind.RETRY || retryEnabled)
 
     fun canRestart(mode: String, kind: WakeKind, locked: Boolean, tookOver: Boolean, used: Boolean) =
         mode in setOf("auto", "root", "enhanced") && kind != WakeKind.TEST && locked && !tookOver && !used
@@ -51,7 +56,7 @@ internal object WakePolicy {
     fun transition(old: WakePhase, next: WakePhase): Boolean = when (old) {
         WakePhase.WAITING -> next == WakePhase.PROBING || next == WakePhase.SKIPPED
         WakePhase.PROBING -> next in setOf(WakePhase.READY, WakePhase.IM_TIMEOUT, WakePhase.FAILED, WakePhase.SKIPPED)
-        WakePhase.READY -> next in setOf(WakePhase.SENDING, WakePhase.DONE, WakePhase.FAILED, WakePhase.SKIPPED)
+        WakePhase.READY -> next in setOf(WakePhase.SENDING, WakePhase.DONE, WakePhase.PARTIAL, WakePhase.FAILED, WakePhase.SKIPPED)
         WakePhase.SENDING -> next in setOf(WakePhase.DONE, WakePhase.PARTIAL, WakePhase.FAILED)
         else -> false
     }

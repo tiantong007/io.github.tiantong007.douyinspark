@@ -7,7 +7,8 @@ class WakePolicyTest {
     @Test fun diagnosticHasIndependentJobAndNeverSends() {
         for (kind in WakeKind.values()) {
             if (kind != WakeKind.TEST) assertNotEquals(WakePolicy.jobId(kind), WakePolicy.jobId(WakeKind.TEST))
-            assertEquals(kind != WakeKind.TEST, WakePolicy.allowSending(kind, true, 0, true, true))
+            assertEquals(kind in setOf(WakeKind.DAILY, WakeKind.CATCH_UP, WakeKind.RETRY),
+                WakePolicy.allowSending(kind, true, 0, true, true))
             assertFalse(WakePolicy.allowSending(kind, false, 0, true, true))
             assertFalse(WakePolicy.allowSending(kind, true, 0, false, true))
         }

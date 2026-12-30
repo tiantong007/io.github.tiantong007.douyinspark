@@ -140,6 +140,11 @@ object ConfigClient {
 
     internal fun wakeState(context: Context): Bundle? = resolve(context, ConfigContract.METHOD_WAKE_PHASE)
 
+    fun petWakeInProgress(context: Context): Boolean {
+        val state = wakeState(context) ?: return true
+        return state.getBoolean("petWake")
+    }
+
     internal fun wakePhase(context: Context, id: Long, phase: com.tiantong.spark.app.alarm.WakePhase, message: String = "") =
         ok(context, ConfigContract.METHOD_WAKE_PHASE, phase.name) {
             putLong("id", id)

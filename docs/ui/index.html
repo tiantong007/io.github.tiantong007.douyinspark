@@ -1233,8 +1233,8 @@ button:active:not(:disabled){filter:brightness(.95)}
 <script type="text/markdown" id="manualMd">
 # 抖音续火花cc · 抖音procc
 
-<!-- version-anchor: v4.5.0 (405000) -->
-当前版本 **v4.5.0**（versionCode 405000）。
+<!-- version-anchor: v4.5.1 (405001) -->
+当前版本 **v4.5.1**（versionCode 405001）。
 
 [下载安装包](https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases) · [打开网页预览](https://tiantong007.github.io/io.github.tiantong007.douyinspark/ui/index.html) · [反馈问题](https://github.com/tiantong007/io.github.tiantong007.douyinspark/issues)
 
@@ -1312,12 +1312,15 @@ button:active:not(:disabled){filter:brightness(.95)}
 
 ### 精灵
 
-点「查看明细」逐只核对喂养、互动和可领取的奖励。进度环按每只三项统计。「已领完」只表示当前没有可领取的亲密度奖励。缺少当日明细时显示未确认。点头像切换精灵，默认进入「任务」。
+点「查看明细」逐只核对喂养、互动和奖励。进度环按每只的喂养、互动和亲密度三项统计。亲密度奖励需要确认已领取点亮火花奖励且当前没有其他可领项。每日互发火星单独显示。点头像切换精灵，默认进入「任务」。
 
 - **喂养**　点「更换食物」查看价格和收益。单只付费喂养需确认，价格变化时取消。批量喂养使用所选食物，免费时跳过需付费的精灵，付费时先确认总额上限。
 - **亲密度与任务**　「亲密度」领取已达成的奖励。「任务」还可选择互动或免费喂养。领取全部亲密度不会顺带执行互动和喂养。
 - **赚火星**　「一键领取火星」只领取当前精灵已达成的火星奖励。需要发消息或换装等任务请到抖音完成。
 - **自动完成任务**　默认关闭。选择精灵范围和免费喂养、精灵互动、领取亲密度、领取火星。领取火星默认不勾选。开启后每天首次打开抖音时按计划执行。「立即执行」只运行本次选择，不修改每日计划或占用自动次数。
+- **奖励自动补领**　默认关闭。在「自动完成任务」中开启每日计划并勾选领取亲密度或火星，即可打开补领。只核对所选范围的奖励，不发消息、不喂养、不互动。「立即补领」按本次选择执行，无需开启自动计划。
+- **智能补领**　抖音运行期间，任务发生变化、会话点亮或回到前台时按需检查。短时间内重复通知会合并。「等待互发」表示上次检查时任务尚未达成。「领取待确认」表示提交后结果不明，请先核对。
+- **定时补领**　默认 23:52 核对，23:57 按需补查，时间可调。沿用「设置」的唤醒方式，独立于自动发送开关和发送时段。系统调度可能延迟，跨天停止旧任务。火星依赖抖音任务缓存，缺少或无法确认最新状态时，请在抖音打开对应精灵的「赚火星」再刷新。
 - **运行记录**　可按来源筛选，查看范围和结果，保留当前账号最近 100 条。结果待确认时先刷新核对。
 
 ### 媒体和关系
@@ -1685,7 +1688,7 @@ function docsPage(){
   const brand=S.flavor==='full'?'抖音procc':'抖音续火花cc';
   const shortcuts=[['快速上手','play'],['续火花指南','flame'],['常见问题','info']];
   const links=shortcuts.map(([title,icon])=>`<button onclick="jumpTopic(${topics.indexOf(title)})">${lineIcon(icon,21)}${title}</button>`);
-  const header=uxBanner(brand,'v4.5.0 · '+(S.flavor==='full'?'Pro':'Lite'),uxStatus('离线手册'),
+  const header=uxBanner(brand,'v4.5.1 · '+(S.flavor==='full'?'Pro':'Lite'),uxStatus('离线手册'),
     `<div class="ux-figures doc-links">${links.join('')}</div>`);
   const controls=`<div class="ux-actions stretch ux-operation">${uxBtn('Star','star',"openProject()")}${uxBtn('支持作者','petHeart',"supportAuthor()",'')}</div>`;
   const marks=topics.map(title=>shortcuts.find(([label])=>label===title)?.[1]||'book');
@@ -2061,7 +2064,7 @@ function preferenceSections(groups){
     ['补发重试','swap',S.retryOn?`最多 ${S.retryMax} 轮`:'未开启'],
     ['任务收尾','back',afterRunLabel()],
     ['日志与诊断','graph','运行日志、系统诊断'],
-    ['关于','info','v4.5.0'],
+    ['关于','info','v4.5.1'],
     ['关系与媒体','people',REL_AUTO?'每日采集':'手动采集'],
     ['MCP 服务','tune',S.mcp===false?'已关闭':'已开启']
   ];
@@ -2481,7 +2484,7 @@ function settings(){
       erow('🛡', '系统诊断', '安装包自校验', '查看', "openText('系统诊断','安装包自校验：请在应用日志中核对签名与资源指纹')", true),
     ]},
     {title:'关于',tip:'',rows:[
-      erow('ℹ️', '版本', '', S.flavor==='full'?'v4.5.0-full（405000）':'v4.5.0（405000）', null, true),
+      erow('ℹ️', '版本', '', S.flavor==='full'?'v4.5.1-full（405001）':'v4.5.1（405001）', null, true),
       erow('📜', '许可与来源', '', 'Apache-2.0', "openText('许可与来源','Apache License 2.0 · 部分交互表情名与协议来自 yfishyon/doumcp（Apache-2.0）。')", true),
       erow('🔗', '源码', '', 'GitHub', "openProject()", true),
       erow('📘', '使用文档', '', '查看', "go('docs')", true),
@@ -2731,7 +2734,7 @@ function petProgress(pets){
   return [
     ['喂养',pets.filter(r=>petState(r).fed).length],
     ['互动',pets.filter(r=>petState(r).played).length],
-    ['已领完',pets.filter(r=>!petReady(petState(r)).length).length]
+    ['亲密度',pets.filter(r=>petState(r).claimed.includes('light')&&!petReady(petState(r)).length).length]
   ];
 }
 function petDetails(){
@@ -2740,8 +2743,9 @@ function petDetails(){
   showSheet('今日任务明细',summary+pets.map((r,i)=>{
     const m=petState(r), waiting=petReady(m).length;
     return `<button class="pet-summary" onclick="choosePet(${i},'task')"><b>${esc(r.n)}</b>
-      <span>${petBadge(m)}</span><span>${m.played?'已互动':'待互动'}</span><span>${waiting?waiting+' 项':'已领完'}</span></button>`;
-  }).join('')+'<div class="hint">已领完只统计当前可领的奖励。缺少当天明细时显示未确认。点击精灵可处理任务。</div>','');
+      <span>${petBadge(m)}</span><span>${m.played?'已互动':'待互动'}</span><span>${waiting?waiting+' 项':'暂无可领'}</span></button>
+      <div class="pet-note">点亮火花 · ${m.claimed.includes('light')?'已领取':'可领取'}　火星 · ${m.sparkClaimed?'已领取':i%2?'等待互发':'可领取'}</div>`;
+  }).join('')+'<div class="hint">待领列只统计当前可领取的亲密度。火星依赖抖音任务缓存，缺少最新记录时显示待确认。</div>','');
 }
 function togglePetChoice(set,key){
   if(set.has(key))set.delete(key);else set.add(key);
@@ -2750,7 +2754,8 @@ function petCheck(label,checked,action){
   return `<button class="pet-check" role="checkbox" aria-checked="${checked}" onclick="${action}">${label}<i>${checked?lineIcon('check',14):''}</i></button>`;
 }
 // 只在原型内保存草稿。关闭面板时丢弃，切换当前精灵不改变已指定的名单。
-let petAuto={enabled:false,jobs:new Set(['feed','play','claim']),all:false,ids:new Set()}, petDraft;
+let petAuto={enabled:false,jobs:new Set(['feed','play','claim']),all:false,ids:new Set(),
+  bonus:false,smart:true,nightly:true,again:true,first:'23:52',last:'23:57'}, petDraft;
 function openPetAuto(){
   petDraft=structuredClone(petAuto);
   if(!petDraft.ids.size&&petRows()[petIndex])petDraft.ids.add(petRows()[petIndex].id);
@@ -2759,7 +2764,12 @@ function openPetAuto(){
 function petAutoSheet(){
   const d=petDraft, pets=petRows();
   const count=pets.filter(r=>d.ids.has(r.id)).length;
-  const warning=!d.jobs.size?'请至少选择一项任务':!d.all&&!count?'请至少指定一只精灵':'';
+  const canClaim=d.jobs.has('spark')||d.jobs.has('claim'),active=d.enabled&&canClaim&&d.bonus;
+  const warning=!d.jobs.size?'请至少选择一项任务':!d.all&&!count?'请至少指定一只精灵':
+    active&&!d.smart&&!d.nightly?'请选择智能补领或定时补领':
+    active&&d.nightly&&(!d.first||d.again&&(!d.last||d.last<=d.first))?'请选择同日较晚的最后检查时间':'';
+  const toggle=(key,label)=>petCheck(label,d[key],"petDraft."+key+"=!petDraft."+key+";petAutoSheet()");
+  const clock=(key,label)=>'<label class="pet-line">'+label+'<input type="time" value="'+d[key]+'" onchange="petDraft.'+key+'=this.value;petAutoSheet()"></label>';
   showSheet('自动完成任务',`
     <button class="pet-master" role="switch" aria-checked="${d.enabled}" onclick="petDraft.enabled=!petDraft.enabled;petAutoSheet()">
       <span><b>每日自动执行</b><small>首次打开抖音时运行</small></span><span class="sw ${d.enabled?'on':''}"></span>
@@ -2767,18 +2777,25 @@ function petAutoSheet(){
     <fieldset class="pet-config">
       <h3>执行内容</h3>
       ${petJobs.map(([key,label])=>petCheck(label+(key==='feed'?'<small>不使用付费食物</small>':key==='spark'?'<small>仅领取「赚火星」中已达成的奖励</small>':''),d.jobs.has(key),`togglePetChoice(petDraft.jobs,'${key}');petAutoSheet()`)).join('')}
+      ${d.enabled&&canClaim?'<h3>奖励自动补领</h3>'+toggle('bonus','开启补领'):''}
+      ${active?toggle('smart','智能补领')+toggle('nightly','定时补领')+
+        (d.nightly?clock('first','补领时间')+toggle('again','最后检查')+(d.again?clock('last','最后检查时间'):''):'')+
+        '<p>只领取所选奖励，不发消息、不喂养、不互动。定时补领沿用唤醒方式。</p>':''}
       <h3>精灵范围</h3>
       <div class="segmented">${[true,false].map(all=>`<button aria-pressed="${all===d.all}" class="${all===d.all?'on':''}" onclick="petDraft.all=${all};petAutoSheet()">${all?'全部精灵':`指定精灵（${count}）`}</button>`).join('')}</div>
       ${d.all?`<p>包括当前 ${pets.length} 只及以后新增的精灵。</p>`:
         `<div class="pet-scope">${pets.map((r,i)=>petCheck(portrait(r)+`<span>${esc(r.n)}</span>`,d.ids.has(r.id),`togglePetChoice(petDraft.ids,petRows()[${i}].id);petAutoSheet()`)).join('')}</div>`}
     </fieldset>
     <button class="main-action" ${warning||!pets.length?'disabled':''} onclick="petRunOnce(petDraft)">立即执行</button>
+    ${canClaim?'<button class="main-action" '+(!d.all&&!count||!pets.length?'disabled':'')+' onclick="petRunOnce(petDraft,true)">立即补领</button>':''}
     <div class="pet-note">按本次选择执行一次，不保存设置，不占用每日自动执行次数。</div>
     ${warning?`<div class="pet-warning" role="alert">${warning}</div>`:''}`,
     `<button onclick="closeSheet()">取消</button><button class="pri" ${d.enabled&&warning?'disabled':''} onclick="savePetAuto()">保存设置</button>`);
 }
 function savePetAuto(){
-  petAuto=petDraft;closeSheet();render();
+  petAuto=petDraft;
+  if(!petAuto.enabled||!['claim','spark'].some(k=>petAuto.jobs.has(k)))petAuto.bonus=false;
+  closeSheet();render();
   toast(petAuto.enabled?'设置已保存，可模拟首次打开':'自动完成任务已关闭');
 }
 function petAutoRow(pets){
@@ -2786,18 +2803,19 @@ function petAutoRow(pets){
   const scope=all?'全部精灵':`指定 ${pets.filter(r=>ids.has(r.id)).length} 只`;
   const subtitle=enabled?`${jobs.size} 项任务 · ${scope}`:'每日自动执行未开启';
   return `<div class="pet-auto"><button onclick="openPetAuto()"><span class="pet-bolt">${lineIcon('petBolt',19)}</span>
-    <span class="pet-id"><b>自动完成任务</b><span>${subtitle}</span></span>
+    <span class="pet-id"><b>自动完成任务</b><span>${subtitle}</span>
+    ${petAuto.bonus?'<small>'+[petAuto.smart&&'智能补领',petAuto.nightly&&'补领 '+petAuto.first].filter(Boolean).join(' · ')+'</small>':''}</span>
     ${lineIcon('chev',16)}</button>
     <button class="pet-run" onclick="petHistory()">运行记录</button></div>`;
 }
-function petRunOnce(plan){
+function petRunOnce(plan,bonus=false){
   const targets=petRows().filter(r=>plan.all||plan.ids.has(r.id));
   if(!plan.jobs.size||!targets.length){openPetAuto();return}
-  const jobs=new Set(plan.jobs),labels=petJobs.filter(([k])=>jobs.has(k)).map(([,v])=>v).join('、');
+  const jobs=new Set([...plan.jobs].filter(k=>!bonus||['claim','spark'].includes(k))),labels=petJobs.filter(([k])=>jobs.has(k)).map(([,v])=>v).join('、');
   if(plan===petDraft)closeSheet();
-  confirmBox('立即执行',`本次对 ${targets.length} 只精灵执行${labels}。<br>仅操作离线示例，不保存设置，也不占用每日自动执行次数。`,'确认执行',()=>{
+  confirmBox(bonus?'立即补领':'立即执行',`本次对 ${targets.length} 只精灵执行${labels}。<br>仅操作离线示例，不保存设置，也不占用每日自动执行次数。`,bonus?'确认补领':'确认执行',()=>{
     const result=petApply(targets,jobs);
-    petRecord('临时执行',`指定 ${targets.length} 只 · ${labels}`,result.detail,result.outcome);
+    petRecord(bonus?'立即补领':'临时执行',`指定 ${targets.length} 只 · ${labels}`,result.detail,result.outcome);
     render();toast(result.detail);
   });
 }
@@ -2924,6 +2942,7 @@ function petHero(pets){
       <div class="pet-bars">${progress.map(([title,count])=>`<button onclick="petDetails()"><span>${title}</span>
         <i><i style="width:${count*100/pets.length}%"></i></i><b>${count} <small>/ ${pets.length}</small></b></button>`).join('')}</div>
     </div>
+    <div class="pet-note">互发火星 ${pets.filter(r=>petState(r).sparkClaimed).length}/${pets.length}　等待互发 ${pets.filter((r,i)=>i%2&&!petState(r).sparkClaimed).length}　火星待确认 0</div>
   </section>`;
 }
 function petPicker(pets,r,m){
@@ -3085,7 +3104,7 @@ function renderDrawer(brand){
        ${uxIcon(pageIcons[id],tint[id])}<span>${page.title}</span>${count?`<small>${count}</small>`:''}</button>`;
   }
   const intro=`<div class="ux-drawer-title"><div class="ux-between"><b>${brand}</b>${badge}</div>
-    <div class="ux-between">${uxStatus(hostStatus().status,S.online)}<small>v4.5.0（405000）</small></div></div>`;
+    <div class="ux-between">${uxStatus(hostStatus().status,S.online)}<small>v4.5.1（405001）</small></div></div>`;
   const today=`<div class="ux-drawer-today">${mascot()}<div>今日待发</div><strong>${PENDING().length}</strong> 个会话</div>`;
   const nav=items=>`<nav class="ux-route-list">${items.map(item).join('')}</nav>`;
   $('drawer').innerHTML=intro+today+nav(ids.filter(id=>id!=='docs'))+

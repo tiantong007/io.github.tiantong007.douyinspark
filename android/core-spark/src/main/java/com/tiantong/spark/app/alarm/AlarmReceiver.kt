@@ -31,6 +31,13 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         val config = ConfigStore.load(app)
+        if (intent.action == PetAlarm.ACTION) {
+            PetAlarm.receive(app, config, intent)
+            return
+        }
+        if (intent.action !in setOf(DailyAlarm.ACTION_ALARM, DailyAlarm.ACTION_RETRY, DailyAlarm.ACTION_RECOVER)) {
+            PetAlarm.sync(app, config)
+        }
         if (!DailyAlarm.isActive(config)) {
             DailyAlarm.sync(app, config)
             return

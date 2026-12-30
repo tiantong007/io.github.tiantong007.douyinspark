@@ -44,6 +44,7 @@ object DailyAlarm {
     internal fun isActive(config: SparkConfig) = WakePolicy.active(config.enabled, config.alarmHour)
 
     internal fun sync(context: Context, config: SparkConfig) {
+        PetAlarm.sync(context, config)
         val active = isActive(config)
         val changed = WakeSchedule.update(context, config, active)
         if (!active || !config.retryEnabled || changed) {
@@ -53,7 +54,7 @@ object DailyAlarm {
         if (!active || changed) cancelRecovery(context)
         if (!active) {
             cancel(context)
-            ScheduleGuardService.cancel(context)
+            if (!PetAlarm.active(context, config)) ScheduleGuardService.cancel(context)
             return
         }
         if (changed) arm(context, config.alarmHour, config.alarmMinute)
@@ -114,7 +115,7 @@ object DailyAlarm {
         setExact(manager, at, pending)
     }
 
-    private fun setExact(manager: AlarmManager, at: Long, pending: PendingIntent): Boolean {
+    internal fun setExact(manager: AlarmManager, at: Long, pending: PendingIntent): Boolean {
         return runCatching {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()) {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)

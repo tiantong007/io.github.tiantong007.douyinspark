@@ -237,6 +237,7 @@ object ConfigCodec {
             .put(KEY_LAST_AUTO_DAY, config.lastAutoDay)
             .put(KEY_LAST_AUTO_RUN_AT, config.lastAutoRunAt)
             .put(KEY_PET_DAILY_PLAN, config.petDailyPlan.toJson())
+            .put("petBonus", config.petBonus.toJson())
             .put(KEY_PET_DAILY_DATE, config.petDailyDate)
             .put(KEY_PET_DAILY_RESULT, config.petDailyResult)
             .put(KEY_PET_STATE_JSON, config.petStateJson)
@@ -313,6 +314,9 @@ object ConfigCodec {
             petDailyPlan = root.optJSONObject(KEY_PET_DAILY_PLAN)?.let {
                 runCatching { PetDailyPlan.parse(it) }.getOrNull()
             } ?: PetDailyPlan(),
+            petBonus = root.optJSONObject("petBonus")?.let {
+                runCatching { PetBonusPlan.parse(it) }.getOrNull()
+            } ?: PetBonusPlan(),
             petDailyDate = root.optString(KEY_PET_DAILY_DATE, ""),
             petDailyResult = root.optString(KEY_PET_DAILY_RESULT, ""),
             petStateJson = root.optString(KEY_PET_STATE_JSON, ""),

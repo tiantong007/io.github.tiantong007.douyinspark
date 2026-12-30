@@ -19,6 +19,7 @@ internal data class WakeSession(val id: Long, val kind: WakeKind) {
             private set
         private var lastId = 0L
         private var suppressUntil = 0L
+        private var petUntil = 0L
 
         @Synchronized fun begin(kind: WakeKind): WakeSession? {
             if (current != null) return null
@@ -35,13 +36,16 @@ internal data class WakeSession(val id: Long, val kind: WakeKind) {
         @Synchronized fun close(run: WakeSession) {
             if (current !== run) return
             if (run.kind == WakeKind.TEST) suppressUntil = SystemClock.elapsedRealtime() + 30_000L
+            if (run.kind.pet) petUntil = SystemClock.elapsedRealtime() + 30_000L
             current = null
         }
 
         @Synchronized fun exchange(context: Context, phase: String?, extras: Bundle?): Bundle {
             val run = current
             val response = Bundle()
-            response.putBoolean("suppress", SystemClock.elapsedRealtime() < suppressUntil)
+            val petWake = run?.kind?.pet == true || SystemClock.elapsedRealtime() < petUntil
+            response.putBoolean("petWake", petWake)
+            response.putBoolean("suppress", petWake || SystemClock.elapsedRealtime() < suppressUntil)
             if (run == null) return response
             response.putLong("id", run.id)
             response.putString("kind", run.kind.name)

@@ -11,6 +11,9 @@ import android.widget.TextView
 import com.tiantong.spark.R
 import com.tiantong.spark.app.config.ConfigClient
 import com.tiantong.spark.app.config.PetDailyPlan
+import com.tiantong.spark.app.config.PetBonusPlan
+import com.tiantong.spark.app.config.rewards
+import android.app.TimePickerDialog
 import com.tiantong.spark.app.ui.common.AvatarLoader
 import com.tiantong.spark.app.ui.v2.comp.*
 import com.tiantong.spark.app.ui.v2.nav.Shell
@@ -51,7 +54,11 @@ internal fun Context.petCheck(
     if (enabled) setOnClickListener { tap() }
 }
 
-internal fun Shell.openPetPlan(pets: List<JSONObject>, current: String, runOnce: (PetDailyPlan) -> Unit) {
+internal fun Shell.openPetPlan(
+    pets: List<JSONObject>, current: String, runOnce: (PetDailyPlan) -> Unit, collect: (PetDailyPlan) -> Unit,
+) {
+    var bonus = state.config.petBonus
+    val owner = state.config.roster.owner
     val plan = state.config.petDailyPlan
     var enabled = plan.enabled
     var all = plan.all
@@ -63,7 +70,9 @@ internal fun Shell.openPetPlan(pets: List<JSONObject>, current: String, runOnce:
     sheet.footerButton("取消", primary = false) { it.dismiss() }
     val save = sheet.footerButton("保存设置") {
         val draft = PetDailyPlan(enabled, jobs, all, ids)
-        if (ConfigClient.petUpdate(context, JSONObject().put("petDailyPlan", draft.toJson()))) {
+        val saved = if (enabled && jobs.any { it in PetBonusPlan.REWARDS }) bonus else bonus.copy(enabled = false)
+        val patch = JSONObject().put("expectedOwner", owner).put("petDailyPlan", draft.toJson()).put("petBonus", saved.toJson())
+        if (ConfigClient.petUpdate(context, patch)) {
             it.dismiss()
             rebuild()
             say(if (enabled) "设置已保存" else "自动完成任务已关闭")
@@ -76,7 +85,14 @@ internal fun Shell.openPetPlan(pets: List<JSONObject>, current: String, runOnce:
             !all && count == 0 -> "请至少指定一只精灵"
             else -> ""
         }
-        save.isEnabled = !enabled || warning.isEmpty()
+        val rewards = jobs.any { it in PetBonusPlan.REWARDS }
+        val problem = when {
+            !enabled || !rewards || !bonus.enabled -> ""
+            !bonus.smart && !bonus.nightly -> "请选择智能补领或定时补领"
+            !bonus.valid -> "最后检查时间须晚于首次补领，且在同一天"
+            else -> ""
+        }
+        save.isEnabled = !enabled || warning.isEmpty() && problem.isEmpty()
         save.alpha = if (save.isEnabled) 1f else 0.4f
         body.removeAllViews()
         body.addView(context.toggleRow("每日自动执行", "首次打开抖音时运行", enabled) {
@@ -96,6 +112,46 @@ internal fun Shell.openPetPlan(pets: List<JSONObject>, current: String, runOnce:
                     draw()
                 })
                 addView(context.divider())
+            }
+            if (enabled && rewards) {
+                addView(context.sectionLabel("奖励自动补领"))
+                addView(context.toggleRow("开启补领", "只领取勾选的奖励，不发消息、不喂养、不互动", bonus.enabled) {
+                    bonus = bonus.copy(enabled = it)
+                    draw()
+                })
+                if (bonus.enabled) {
+                    addView(context.petCheck("智能补领", "任务更新或回到抖音时检查", bonus.smart) {
+                        bonus = bonus.copy(smart = !bonus.smart)
+                        draw()
+                    })
+                    addView(context.petCheck("定时补领", "跟随唤醒方式，独立于自动发送时段", bonus.nightly) {
+                        bonus = bonus.copy(nightly = !bonus.nightly)
+                        draw()
+                    })
+                    fun clock(label: String, last: Boolean) {
+                        val slot = bonus.slot(last)
+                        addView(context.nextAction(label + "    " + PetBonusPlan.clock(slot), Tokens.ACCENT_INK) {
+                            TimePickerDialog(activity, { _, hour, minute ->
+                                val time = hour * 60 + minute
+                                bonus = if (last) bonus.copy(last = time) else bonus.copy(first = time)
+                                draw()
+                            }, slot / 60, slot % 60, true).show()
+                        }.apply { minimumHeight = context.dp(44) }, context.lp(MATCH, WRAP))
+                    }
+                    if (bonus.nightly) {
+                        clock("补领时间", false)
+                        addView(context.petCheck("最后检查", "只补查仍有待确认或待达成奖励的精灵", bonus.again) {
+                            bonus = bonus.copy(again = !bonus.again)
+                            draw()
+                        })
+                        if (bonus.again) clock("最后检查时间", true)
+                        val alarms = context.getSystemService(android.app.AlarmManager::class.java)
+                        if (android.os.Build.VERSION.SDK_INT >= 31 && !alarms.canScheduleExactAlarms()) {
+                            addView(context.formHint("未获精确闹钟权限，补领可能延迟。可前往定时与唤醒检查权限。"))
+                        }
+                    }
+                    if (problem.isNotEmpty()) addView(context.text(problem, 13f, Tokens.DANGER, true))
+                }
             }
             addView(context.sectionLabel("精灵范围"))
             val scope = context.chips(listOf("全部精灵", "指定精灵（$count）"), if (all) 0 else 1) {
@@ -123,7 +179,12 @@ internal fun Shell.openPetPlan(pets: List<JSONObject>, current: String, runOnce:
             sheet.dismiss()
             runOnce(once)
         }, context.lp(MATCH, WRAP, top = 8))
-        body.addView(context.formHint("按本次选择执行一次，不保存设置，不占用每日自动执行次数。"))
+        if (rewards) body.addView(context.primaryButton("立即补领", warning.isEmpty() && pets.isNotEmpty()) {
+            val once = PetDailyPlan(true, jobs, all, ids).once(pets.map { it.petId })
+            sheet.dismiss()
+            collect(requireNotNull(once.rewards()))
+        }, context.lp(MATCH, WRAP, top = 6))
+        body.addView(context.formHint("立即补领只领勾选的奖励。手动执行不保存设置，不占用每日自动执行次数。"))
     }
     draw()
 }

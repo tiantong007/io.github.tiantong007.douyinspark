@@ -40,8 +40,8 @@ android {
         // 应用 id 与版本号唯一真源：每次构建前只改下面两行 sparkCode / sparkName
         applicationId = "io.github.tiantong007.douyinspark"
         // versionCode = MAJOR*100000 + MINOR*1000 + PATCH，见 AGENTS.md 版本号段
-        val sparkCode = 405000
-        val sparkName = "v4.5.0"
+        val sparkCode = 405001
+        val sparkName = "v4.5.1"
         versionCode = sparkCode
         versionName = sparkName
         minSdk = 28

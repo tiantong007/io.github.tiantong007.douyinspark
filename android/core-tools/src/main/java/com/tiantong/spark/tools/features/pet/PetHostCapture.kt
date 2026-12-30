@@ -108,7 +108,7 @@ internal object PetHostCapture {
         state.put("updatedAt", System.currentTimeMillis())
         val patch = PetStatePolicy.diff(original, state)
         if (patch.length() == 0) return
-        if (!ConfigClient.petUpdate(context, JSONObject().put("petStateMerge", patch))) {
+        if (!ConfigClient.petUpdate(context, JSONObject().put("expectedOwner", cfg.roster.owner).put("petStateMerge", patch))) {
             ModLog.w("精灵宿主响应写入配置失败")
         }
     }

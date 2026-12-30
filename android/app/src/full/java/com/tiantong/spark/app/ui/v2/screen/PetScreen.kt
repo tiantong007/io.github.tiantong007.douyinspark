@@ -7,6 +7,11 @@ import android.widget.ScrollView
 import com.tiantong.spark.app.config.ConfigClient
 import com.tiantong.spark.app.config.PetRunRecord
 import com.tiantong.spark.app.config.PetDailyPlan
+import com.tiantong.spark.app.config.PetBonusPlan
+import com.tiantong.spark.app.config.PetBonusTrigger
+import com.tiantong.spark.app.config.PetReceipts
+import com.tiantong.spark.app.config.PetRewardProgress
+import com.tiantong.spark.app.config.PetRewardStatus
 import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.provider.PetPageRequest
 import com.tiantong.spark.app.ui.v2.comp.*
@@ -70,7 +75,7 @@ class PetScreen(private val shell: Shell) : PetPage {
             setPadding(0, 0, 0, 0)
             clipToOutline = true
             if (pets.isNotEmpty()) {
-                addView(dashboard(pets, progress))
+                addView(dashboard(pets, progress, data))
                 addView(context.divider())
             }
             addView(automation(cfg, pets))
@@ -114,7 +119,8 @@ class PetScreen(private val shell: Shell) : PetPage {
 
     override fun refreshPets() = send("refresh", "逐只刷新亲密度和赚火星")
 
-    private fun dashboard(pets: List<JSONObject>, progress: Map<String, PetProgress>) = context.column().apply {
+    private fun dashboard(pets: List<JSONObject>, progress: Map<String, PetProgress>, data: JSONObject) = context.column().apply {
+        val rewards = pets.associate { it.petId to PetRewardProgress.read(data, it.petId) }
         val small = resources.configuration.screenWidthDp < 360
         val size = if (small) 87 else 102
         setPadding(context.dp(if (small) 12 else 17), context.dp(10), context.dp(14), context.dp(17))
@@ -123,11 +129,11 @@ class PetScreen(private val shell: Shell) : PetPage {
         val groups = listOf(
             Triple("喂养", values.count { it.fed == true }, Tokens.ACCENT),
             Triple("互动", values.count { it.played == true }, 0xFFF4A339.toInt()),
-            Triple("已领完", values.count { it.waiting == 0 }, 0xFF44AE89.toInt()),
+            Triple("亲密度", rewards.values.count { it.closeness == PetRewardStatus.DONE }, 0xFF44AE89.toInt()),
         )
         val done = groups.sumOf { it.second }
         val total = pets.size * groups.size
-        fun details() = showDetails(pets, progress)
+        fun details() = showDetails(pets, progress, rewards)
         addView(context.row().apply {
             addView(context.text("今日任务", 17f, Tokens.INK, true), context.lp(0, WRAP, 1f))
             addView(context.nextAction("查看明细", 0xFF8B5034.toInt()) { details() }, context.lp(WRAP, WRAP))
@@ -162,9 +168,14 @@ class PetScreen(private val shell: Shell) : PetPage {
                 }, context.lp(MATCH, 33))
             }, context.lp(0, WRAP, 1f))
         })
+        val fire = rewards.values.count { it.spark == PetRewardStatus.DONE }
+        val waiting = rewards.values.count { it.closeness == PetRewardStatus.WAITING || it.spark == PetRewardStatus.WAITING }
+        val unknown = rewards.values.count { it.spark == PetRewardStatus.UNKNOWN || it.spark == PetRewardStatus.PENDING }
+        addView(context.text("互发火星 $fire/${pets.size}    等待互发 $waiting    火星待确认 $unknown",
+            12f, Tokens.INK_DIM).apply { setOnClickListener { details() } }, context.lp(MATCH, WRAP, top = 8))
     }
 
-    private fun showDetails(pets: List<JSONObject>, progress: Map<String, PetProgress>) {
+    private fun showDetails(pets: List<JSONObject>, progress: Map<String, PetProgress>, rewards: Map<String, PetRewardProgress>) {
         val sheet = Sheet.open(shell.activity, "今日任务明细") {}
         with(sheet.body) {
             fun table(pet: JSONObject?) = context.row().apply {
@@ -183,7 +194,7 @@ class PetScreen(private val shell: Shell) : PetPage {
                 val claim = when {
                     item == null -> "待领"
                     item.waiting == null -> "未确认"
-                    item.waiting == 0 -> "已领完"
+                    item.waiting == 0 -> "暂无可领"
                     else -> "${item.waiting} 项"
                 }
                 for (label in listOf(play, claim)) {
@@ -196,8 +207,11 @@ class PetScreen(private val shell: Shell) : PetPage {
             for (pet in pets) {
                 addView(context.divider())
                 addView(table(pet))
+                val reward = rewards.getValue(pet.petId)
+                addView(context.text("点亮火花 · ${reward.closeness.label}    火星 · ${reward.spark.label}",
+                    12f, Tokens.INK_DIM), context.lp(MATCH, WRAP, bottom = 8))
             }
-            hint("已领完只统计当前可领的奖励。缺少当天明细时显示未确认。点击精灵可处理任务。")
+            hint("待领列只统计当前可领取的亲密度。火星依赖抖音任务缓存，缺少最新记录时显示待确认。")
         }
     }
 
@@ -205,7 +219,7 @@ class PetScreen(private val shell: Shell) : PetPage {
         val plan = cfg.petDailyPlan
         val scope = if (plan.all) "全部精灵" else "指定 ${pets.count { it.petId in plan.ids }} 只"
         val caption = if (plan.enabled) "${plan.jobs.size} 项任务 · $scope" else "每日自动执行未开启"
-        fun settings() = shell.openPetPlan(pets, owner, ::confirmOnce)
+        fun settings() = shell.openPetPlan(pets, owner, ::confirmOnce, ::confirmBonus)
         setPadding(context.dp(14), 0, context.dp(14), 0)
         addView(context.row().apply {
             minimumHeight = context.dp(66)
@@ -213,6 +227,21 @@ class PetScreen(private val shell: Shell) : PetPage {
             addView(context.column().apply {
                 addView(context.text("自动完成任务", 14f, Tokens.INK, true))
                 addView(context.text(caption, 12f, Tokens.INK_DIM))
+                if (cfg.petBonus.active(plan)) {
+                    val b = cfg.petBonus
+                    val summary = buildList {
+                        if (b.smart) add("智能补领")
+                        if (b.nightly) {
+                            val now = java.time.LocalTime.now().toSecondOfDay() / 60
+                            add(when {
+                                now < b.first -> "补领 " + PetBonusPlan.clock(b.first)
+                                b.again && now < b.last -> "按需补查 " + PetBonusPlan.clock(b.last)
+                                else -> "明日 " + PetBonusPlan.clock(b.first)
+                            })
+                        }
+                    }
+                    addView(context.text(summary.joinToString(" · "), 12f, Tokens.ACCENT_INK))
+                }
             }, context.lp(0, WRAP, 1f))
             addView(context.lineIcon(R.drawable.line_chev, Tokens.INK_DIM), context.lp(15, 15, left = 6))
             setOnClickListener { settings() }
@@ -224,6 +253,14 @@ class PetScreen(private val shell: Shell) : PetPage {
             setTextColor(Tokens.ACCENT_INK)
             rounded(Tokens.ACCENT_SOFT, Tokens.R_MD)
         }, context.lp(WRAP, WRAP, left = 8))
+    }
+
+    private fun confirmBonus(plan: PetDailyPlan) {
+        val day = PetReceipts.today()
+        shell.activity.confirm("立即补领", "对 ${plan.ids.size} 只精灵${plan.jobNames()}。不会发消息、喂养或互动。", "确认补领") {
+            send("bonus", "核对并补领奖励", JSONObject().put("plan", plan.toJson())
+                .put("trigger", PetBonusTrigger.MANUAL.name).put("rewardDay", day))
+        }
     }
 
     private fun confirmOnce(plan: PetDailyPlan) {

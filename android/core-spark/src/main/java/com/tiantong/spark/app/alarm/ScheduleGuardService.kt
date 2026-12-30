@@ -14,7 +14,8 @@ class ScheduleGuardService : JobService() {
         runCatching {
             val config = ConfigStore.load(applicationContext)
             if (DailyAlarm.isActive(config)) WakeSchedule.guard(applicationContext, config)
-            else cancel(applicationContext)
+            if (PetAlarm.active(applicationContext, config)) PetAlarm.sync(applicationContext, config)
+            else if (!DailyAlarm.isActive(config)) cancel(applicationContext)
         }.onFailure { Log.w(TAG, "调度兜底重排闹钟失败", it) }
 
         return false

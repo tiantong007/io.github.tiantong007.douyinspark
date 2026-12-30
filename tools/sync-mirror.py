@@ -61,7 +61,11 @@ def mirror_readme(flavor: str) -> str:
     name, edition = cfg["name"], cfg["edition"]
     pro_label = "Pro（Full）" if lite else "Pro"
     if lite:
-        intro = "Lite 不申请 INTERNET 权限。点底栏「手册」查看说明。"
+        intro = (
+            "Lite 不申请 INTERNET 权限。点底栏「手册」查看说明。\n\n"
+            "「补发重试」会按设置再次发送消息。想在好友回复后只补领亲密度和火星，"
+            f"请使用 [Pro 的精灵补领]({SOURCE}#互发消息后补领奖励pro)。"
+        )
         pictures = screenshots(
             flavor,
             ("docs/ui/preview-status.png", "今日待发与优先处理", "page=home"),
@@ -69,7 +73,11 @@ def mirror_readme(flavor: str) -> str:
         )
         extra = ""
     else:
-        intro = "Pro（Full）可从底栏直达「精灵」。点右上角菜单打开调试和使用文档。"
+        intro = (
+            "Pro（Full）可从底栏直达「精灵」。点右上角菜单打开调试和使用文档。\n\n"
+            "好友在每日任务执行后才回复时，可用「奖励自动补领」分别检查点亮火花的亲密度和每日互发消息的火星。"
+            f"**升级后补领默认关闭**，原有计划保留。[查看设置步骤]({SOURCE}#互发消息后补领奖励pro)"
+        )
         pictures = screenshots(flavor, ("docs/ui/preview-drawer-b.png", "Pro 功能菜单", "panel=drawer"))
         extensions = screenshots(
             flavor,
@@ -83,6 +91,8 @@ def mirror_readme(flavor: str) -> str:
 {extensions}
 
 - **精灵**　点「查看明细」核对喂养、互动和奖励，点头像切换。批量喂养先核对单价和总额上限。每日自动计划默认关闭，只用免费食物，领取火星需单独勾选。结果见「运行记录」。
+- **奖励补领**　在「精灵 → 自动完成任务」开启「每日自动执行」，勾选领取亲密度或火星，再打开「开启补领」并保存。智能补领会在任务更新、点亮火花或回到抖音时检查。定时补领默认 23:52 检查、23:57 按需补查。也可以点「立即补领」只查一次。
+- **核对进度**　补领不发消息、不喂养、不互动。点「查看明细」核对每只精灵的奖励。火星状态待确认时，请在抖音打开对应精灵的「赚火星」再刷新。
 - **媒体明细**　在抖音打开作品后点「采当前作品」。可复制分享链接、文案和可用资源链接，直链可能过期。
 - **关系变化**　立即采集或每天首次打开抖音时自动采集。默认与上一份完整快照比较，可手动更换基准。
 - **工具台和调试**　搜索 {tool_count()} 个工具，查看会话同步和服务状态。本机 REST 与 MCP 随抖音运行，默认使用回环端口 19320。更改服务开关后重启抖音。详见[工具目录]({SOURCE}/blob/main/docs/工具目录.md)和[接口契约]({SOURCE}/blob/main/docs/接口契约.md)。

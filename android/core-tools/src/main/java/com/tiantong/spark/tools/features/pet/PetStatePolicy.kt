@@ -323,7 +323,12 @@ internal object PetStatePolicy {
             items.put(row)
         }
         val byPet = state.optJSONObject("tasksByPet") ?: JSONObject()
-        byPet.put(id, JSONObject().put("items", items).put("updatedAt", System.currentTimeMillis()))
+        val row = JSONObject().put("items", items).put("updatedAt", System.currentTimeMillis())
+        val previous = byPet.optJSONObject(id)
+        if (previous?.optJSONArray("items")?.toString() == items.toString() && previous.has("eventDay")) {
+            row.put("eventDay", previous.getString("eventDay"))
+        }
+        byPet.put(id, row)
         state.put("tasksByPet", byPet)
         if (id == selectedShortId(state)) state.put("tasks", items)
     }

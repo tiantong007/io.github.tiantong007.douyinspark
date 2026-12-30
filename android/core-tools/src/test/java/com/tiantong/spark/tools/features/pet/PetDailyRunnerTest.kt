@@ -37,6 +37,54 @@ class PetDailyRunnerTest {
         }
     }
 
+    @Test fun bonusNeverFeedsOrInteractsAndHonorsExplicitSelection() {
+        val fake = Fake()
+        val plan = PetDailyPlan(true, PetDailyPlan.JOBS, ids = setOf("b", "gone"))
+        PetBonusRunner.run(plan, com.tiantong.spark.app.config.PetBonusTrigger.NIGHT, listOf("a", "b", "b"),
+            fake, JSONObject(), "2026-12-31", mutableListOf(), mutableListOf()) {}
+        assertEquals(listOf("refresh b", "claim b [102]", "spark b"), fake.events)
+    }
+
+    @Test fun cancellationBetweenReadAndClaimPreventsWrites() {
+        val fake = Fake()
+        var checks = 0
+        val result = runCatching {
+            PetBonusRunner.run(PetDailyPlan(true, PetDailyPlan.JOBS, true), com.tiantong.spark.app.config.PetBonusTrigger.MANUAL,
+                listOf("a"), fake, JSONObject(), "2026-12-31", mutableListOf(), mutableListOf()) { check(++checks == 1) }
+        }
+        assertTrue(result.isFailure)
+        assertEquals(listOf("refresh a"), fake.events)
+    }
+
+    @Test fun pagingDoesNotLoseOrDuplicatePets() {
+        val first = (1..20).map { JSONObject().put("conversation_short_id", "$it") }
+        val data = PetListPages.load { offset ->
+            val pets = if (offset == 0) first else listOf(first.last(), JSONObject().put("conversation_short_id", "21"))
+            JSONObject().put("pet_list", org.json.JSONArray(pets))
+        }
+        assertEquals(21, data.getJSONArray("pet_list").length())
+        assertTrue(runCatching { PetListPages.load { JSONObject().put("pet_list", org.json.JSONArray(first)) } }.isFailure)
+    }
+
+    @Test fun finalCheckSkipsSettledClosenessAndRechecksOnlyOutstandingRewards() {
+        val day = com.tiantong.spark.app.config.PetReceipts.today()
+        val fake = Fake()
+        val state = JSONObject()
+        PetStatePolicy.mergeHome(state, JSONObject("""{"closeness":{"total":3,"behavior_closeness":[{"behavior_name":"点亮火花","behavior_id":101,"reward_ts":1,"is_claimable":false}]}}"""), "b")
+        val plan = PetDailyPlan(true, setOf("claim", "spark"), ids = setOf("b"))
+        PetBonusRunner.run(plan, com.tiantong.spark.app.config.PetBonusTrigger.LAST, listOf("b"),
+            fake, state, day, mutableListOf(), mutableListOf()) {}
+        assertEquals(listOf("spark b"), fake.events)
+    }
+
+    @Test fun smartCollectionDoesNotExpandScopeOrEnableSpark() {
+        val fake = Fake()
+        val plan = PetDailyPlan(true, ids = setOf("b"))
+        PetBonusRunner.run(plan, com.tiantong.spark.app.config.PetBonusTrigger.EVENT, listOf("a", "b"),
+            fake, JSONObject(), "2026-12-31", mutableListOf(), mutableListOf()) {}
+        assertEquals(listOf("refresh b", "claim b [102]"), fake.events)
+    }
+
     @Test fun scopedPhasesUseFreshRosterAndOnlyClaimAfterRefresh() {
         val fake = Fake()
         val plan = PetDailyPlan(true, ids = setOf("c", "a", "removed"))

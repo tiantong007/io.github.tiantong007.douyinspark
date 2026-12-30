@@ -148,6 +148,7 @@ data class SparkConfig(
     val lastAutoRunAt: Long = 0L,
 
     val petDailyPlan: PetDailyPlan = PetDailyPlan(),
+    val petBonus: PetBonusPlan = PetBonusPlan(),
     val petDailyDate: String = "",
     val petDailyResult: String = "",
     val petStateJson: String = "",

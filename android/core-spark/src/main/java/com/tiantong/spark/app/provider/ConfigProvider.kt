@@ -17,6 +17,9 @@ import com.tiantong.spark.app.config.ConfigCodec
 import com.tiantong.spark.app.config.ConfigStore
 import com.tiantong.spark.app.config.ConfigTransfer
 import com.tiantong.spark.app.config.PetDailyPlan
+import com.tiantong.spark.app.config.PetBonusPlan
+import com.tiantong.spark.app.config.PetReceipts
+import com.tiantong.spark.app.alarm.PetAlarm
 import com.tiantong.spark.app.config.PetRunRecord
 import com.tiantong.spark.app.config.SparkConfig
 import com.tiantong.spark.app.config.model.SparkKind
@@ -190,6 +193,9 @@ class ConfigProvider : ContentProvider() {
                         runCatching {
                             val patch = JSONObject(json)
                             ConfigStore.update(context) { config -> applyPetPatch(config, patch) }
+                            if (patch.has("petDailyPlan") || patch.has("petBonus")) {
+                                PetAlarm.sync(context, ConfigStore.load(context))
+                            }
                         }.isSuccess
                     Bundle().apply { putBoolean(ConfigContract.KEY_OK, ok) }
                 }
@@ -447,6 +453,17 @@ class ConfigProvider : ContentProvider() {
 
     private fun applyPetPatch(config: SparkConfig, patch: JSONObject): SparkConfig {
         if (patch.has("expectedOwner")) require(config.roster.owner == patch.getString("expectedOwner"))
+        if (patch.has("rewardDay")) require(patch.getString("rewardDay") == PetReceipts.today())
+        if (patch.has("expectedBonus")) {
+            require(config.petBonus == PetBonusPlan.parse(patch.getJSONObject("expectedBonus")))
+            require(config.petDailyPlan == PetDailyPlan.parse(patch.getJSONObject("expectedPlan")))
+        }
+        patch.optJSONObject("receipt")?.let { entry ->
+            val state = JSONObject(config.petStateJson.ifBlank { "{}" })
+            PetReceipts.mark(state, patch.getString("rewardDay"), entry.getString("id"),
+                entry.getString("key"), entry.getString("status"))
+            return config.copy(petStateJson = state.toString())
+        }
         val runs = patch.optJSONObject("petRun")?.let { PetRunRecord.parse(it).merge(config.petRuns) } ?: config.petRuns
         val day = patch.optString("beginPetDaily")
         if (day.isNotEmpty()) {
@@ -457,6 +474,7 @@ class ConfigProvider : ContentProvider() {
         return config.copy(
             petDailyPlan = if (patch.has("petDailyPlan")) PetDailyPlan.parse(patch.getJSONObject("petDailyPlan"))
                 else config.petDailyPlan,
+            petBonus = patch.optJSONObject("petBonus")?.let(PetBonusPlan::parse) ?: config.petBonus,
             petDailyResult = patch.readString("petDailyResult", config.petDailyResult),
             petStateJson =
                 when {
@@ -478,12 +496,16 @@ class ConfigProvider : ContentProvider() {
                 runCatching { JSONObject(baseText) }.getOrElse { JSONObject() }
             }
         for (key in patch.keys()) {
+            if (key == "rewardLedger") continue
             val value = patch.opt(key)
             if (value == null || value == JSONObject.NULL) {
                 out.remove(key)
             } else if (key in setOf("closenessByPet", "tasksByPet", "foodsByPet") && value is JSONObject) {
                 val current = out.optJSONObject(key) ?: JSONObject()
                 for (id in value.keys()) {
+                    val newer = current.optJSONObject(id)?.optLong("updatedAt") ?: 0L
+                    val incoming = value.optJSONObject(id)?.optLong("updatedAt") ?: 0L
+                    if (!value.isNull(id) && incoming > 0L && newer > incoming) continue
                     if (value.isNull(id)) current.remove(id) else current.put(id, value.get(id))
                 }
                 out.put(key, current)

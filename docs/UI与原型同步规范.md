@@ -12,7 +12,7 @@
 | 续火花模板 | `TemplatesScreen`、`EditorSheet` | 我的模板和内置模板，预览会话独立于发送对象，正文、表情和变量可编辑 |
 | 续火花设置 | `SettingsScreen`、`SettingsCards` | 总开关和自动名单在顶部。定时与唤醒、续火花规则、补发重试、任务收尾依次展开。搜索可定位高级项 |
 | 使用文档 | `DocsScreen`、`SupportSheet` | 版本、三个快捷入口、Star、支持作者、目录和正文 |
-| 精灵 | Full 的 `PetScreen`、`PetControls`、`PetHistory` | 任务进度环、切换精灵、喂养、亲密度、任务、赚火星、自动计划与运行记录 |
+| 精灵 | Full 的 `PetScreen`、`PetControls`、`PetHistory` | 任务进度环、切换精灵、喂养、亲密度、赚火星、自动计划、智能及定时补领、立即补领与运行记录 |
 | 媒体明细 | `MediaScreen` | 作品信息、可用资源、历史记录 |
 | 关系变化 | `RelationScreen` | 自动采集、对比基准、四项变化、快照完整性 |
 | 工具台 | `ToolsScreen` | 分类卡片、全文搜索、说明弹窗 |

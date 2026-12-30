@@ -50,6 +50,7 @@ data class PetRunRecord(
             val jobs = plan ?: request.optJSONObject("plan")?.let { runCatching { PetDailyPlan.parse(it) }.getOrNull() }
             val title = when (action) {
                 "auto" -> "每日任务"
+                "bonus" -> PetBonusTrigger.valueOf(request.getString("trigger")).title
                 "runOnce" -> "临时执行"
                 "refresh" -> "刷新精灵"
                 "detail" -> when (request.optString("part")) {
