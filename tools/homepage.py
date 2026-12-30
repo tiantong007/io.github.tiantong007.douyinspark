@@ -41,7 +41,10 @@ def statistics(store):
         (f"{SOURCE}/stargazers", "stars", "主仓 Star"),
         (f"{SOURCE}/issues", "issues", "主仓未关闭的问题"),
     ]
-    lines = ['<p align="center">']
+    lines = [
+        '<p align="center">',
+        f'  <a href="{SOURCE}"><img src="{RAW}/icons/badges/repository.svg" height="32" alt="仓库地址"></a>',
+    ]
     for href, image, alt in badges:
         lines.append(f'  <a href="{href}"><img src="{STATS}/{image}.svg" height="32" alt="{alt}"></a>')
     return "\n".join(lines + ["</p>"])

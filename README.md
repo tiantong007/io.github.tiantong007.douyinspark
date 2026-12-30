@@ -2,6 +2,7 @@
 
 <!-- homepage:start -->
 <p align="center">
+  <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/main/icons/badges/repository.svg" height="32" alt="仓库地址"></a>
   <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/badges/icons/badges/main_version.svg" height="32" alt="最新版本"></a>
   <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/releases/latest"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/badges/icons/badges/main_downloads.svg" height="32" alt="本仓附件总下载量"></a>
   <a href="https://github.com/tiantong007/io.github.tiantong007.douyinspark/stargazers"><img src="https://raw.githubusercontent.com/tiantong007/io.github.tiantong007.douyinspark/badges/icons/badges/stars.svg" height="32" alt="主仓 Star"></a>
